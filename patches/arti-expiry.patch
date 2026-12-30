@@ -1,0 +1,52 @@
+--- a/tor-circmgr/src/mgr.rs
++++ b/tor-circmgr/src/mgr.rs
+@@ -1854,7 +1854,8 @@
+             } else {
+                 return;
+             };
+-            match cm.consider_expiring_tunnel(&circ_id, exp_inst).await {
++            // 0.49.0 asked about `exp_inst` for ever: past the real deadline the pause became zero.
++            match cm.consider_expiring_tunnel(&circ_id, rt_copy.now()).await {
+                 Ok(None) => return,
+                 Ok(Some(when)) => {
+                     duration = when.saturating_duration_since(rt_copy.now());
+--- a/tor-circmgr/src/lib.rs
++++ b/tor-circmgr/src/lib.rs
+@@ -745,6 +745,7 @@
+     {
+         while sched.next().await.is_some() {
+             if let (Some(cm), Some(dm)) = (Weak::upgrade(&circmgr), Weak::upgrade(&dirmgr)) {
++                let mut events = dm.events();
+                 if let Ok(netdir) = dm.netdir(Timeliness::Unchecked) {
+                     if let Err(e) = cm
+                         .launch_timeout_testing_circuit_if_appropriate(&netdir)
+@@ -763,7 +764,9 @@
+                 } else {
+                     // wait for the provider to announce some event, which will probably be
+                     // NewConsensus; this is therefore a decent yardstick for rechecking
+-                    let _ = dm.events().next().await;
++                    // Without holding them: a client whose bootstrap has failed would never go away.
++                    drop((cm, dm));
++                    let _ = events.next().await;
+                     sched.fire();
+                 }
+             } else {
+@@ -906,6 +909,7 @@
+ 
+         while sched.next().await.is_some() {
+             if let (Some(cm), Some(dm)) = (Weak::upgrade(&circmgr), Weak::upgrade(&dirmgr)) {
++                let mut events = dm.events();
+                 if let Ok(netdir) = dm.netdir(Timeliness::Timely) {
+                     let result = cm
+                         .launch_circuits_preemptively(DirInfo::Directory(&netdir))
+@@ -923,7 +927,9 @@
+                 } else {
+                     // wait for the provider to announce some event, which will probably be
+                     // NewConsensus; this is therefore a decent yardstick for rechecking
+-                    let _ = dm.events().next().await;
++                    // Without holding them: a client whose bootstrap has failed would never go away.
++                    drop((cm, dm));
++                    let _ = events.next().await;
+                     sched.fire();
+                 }
+             } else {

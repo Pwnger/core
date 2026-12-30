@@ -1,0 +1,10 @@
+[package]
+name = "msgr-words"
+description = "Texts of the programs in other languages"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true

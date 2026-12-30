@@ -1,0 +1,269 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: ru\n"
+"X-Name: Русский\n"
+
+#: lib.rs
+msgid "New contact {id}"
+msgstr "Новый контакт {id}"
+
+#: lib.rs
+msgid "{count} wk"
+msgstr "{count} нед."
+
+#: lib.rs
+msgid "{count} d"
+msgstr "{count} дн."
+
+#: lib.rs
+msgid "{count} h"
+msgstr "{count} ч"
+
+#: lib.rs
+msgid "{count} min"
+msgstr "{count} мин"
+
+#: lib.rs
+msgid "{count} s"
+msgstr "{count} с"
+
+#: first.rs
+msgid "Privacy policy"
+msgstr "Политика приватности"
+
+#: first.rs
+msgid "Terms of use"
+msgstr "Условия использования"
+
+#: first.rs
+msgid "Talk without a middleman"
+msgstr "Разговор без посредников"
+
+#: first.rs
+msgid "By going on you confirm that you are 16 or older and accept the terms and the privacy policy. There is no warranty, and you alone are responsible for what you do and for obeying the law."
+msgstr "Продолжая, вы подтверждаете, что вам есть 16 лет, и принимаете условия и политику приватности. Гарантий нет, за свои действия и соблюдение законов отвечаете только вы."
+
+#: first.rs
+msgid "No ads"
+msgstr "Без рекламы"
+
+#: first.rs
+msgid "There is no advertising in the app and no place for it."
+msgstr "В приложении нет ни рекламы, ни места для неё."
+
+#: first.rs
+msgid "No tracking"
+msgstr "Без слежки"
+
+#: first.rs
+msgid "No analytics, no counters, no reports of what you do."
+msgstr "Ни аналитики, ни счётчиков, ни отчётов о том, что вы делаете."
+
+#: first.rs
+msgid "No personal data collected"
+msgstr "Без сбора личных данных"
+
+#: first.rs
+msgid "No phone number, no e-mail, no account. Only your contacts see your profile."
+msgstr "Ни телефона, ни почты, ни учётной записи. Профиль видят только ваши контакты."
+
+#: first.rs
+msgid "No centre"
+msgstr "Без центра"
+
+#: first.rs
+msgid "There is no main server: devices find each other through the Tor network."
+msgstr "Главного сервера нет: устройства находят друг друга через сеть Tor."
+
+#: first.rs
+msgid "Military-class encryption"
+msgstr "Шифрование военного класса"
+
+#: first.rs
+msgid "Algorithms of CNSA 2.0, the set for US state secrets. Nobody independent has audited the app yet."
+msgstr "Алгоритмы CNSA 2.0 — набора для гостайны США. Независимой проверки приложения ещё не было."
+
+#: first.rs
+msgid "Slower than usual"
+msgstr "Медленнее обычного"
+
+#: first.rs
+msgid "The way through Tor is longer: messages, and files above all, can take noticeably more time."
+msgstr "Путь через Tor длиннее: сообщения, а особенно файлы, могут идти заметно дольше."
+
+#: first.rs
+msgid "Uses more battery"
+msgstr "Батарея садится быстрее"
+
+#: first.rs
+msgid "There is no push server of somebody else: the device itself stays connected and waits for messages."
+msgstr "Чужого сервера уведомлений нет: устройство само держит связь и ждёт письма."
+
+#: first.rs
+msgid "Uses more data"
+msgstr "Больше трафика"
+
+#: first.rs
+msgid "Tor and encryption add their own, and a little goes out even in silence. You may notice it on a limited plan."
+msgstr "Tor и шифрование добавляют своё, немного уходит даже в тишине. На тарифе с лимитом это может быть заметно."
+
+#: first.rs
+msgid "Few people here yet"
+msgstr "Нас пока мало"
+
+#: first.rs
+msgid "You will hardly find friends here: invite each of them with a link."
+msgstr "Знакомых здесь, скорее всего, ещё нет: каждого зовут ссылкой."
+
+#: client.rs
+msgid "Wrong password"
+msgstr "Неверный пароль"
+
+#: client.rs
+msgid "The real password and the duress password must differ"
+msgstr "Настоящий пароль и пароль под принуждением должны различаться"
+
+#: client.rs
+msgid "Database not found"
+msgstr "База не найдена"
+
+#: client.rs
+msgid "Database already exists"
+msgstr "База уже существует"
+
+#: client.rs
+msgid "Another copy is using this database"
+msgstr "Программа уже запущена с этой базой"
+
+#: client.rs
+msgid "Database is damaged"
+msgstr "База повреждена"
+
+#: client.rs
+msgid "The database was made by another version of the program"
+msgstr "Базу создала другая версия программы"
+
+#: client.rs
+msgid "Disk error"
+msgstr "Ошибка диска"
+
+#: client.rs
+msgid "Not recognized"
+msgstr "Не удалось распознать"
+
+#: client.rs
+msgid "The invitation has expired, or this device has a wrong date"
+msgstr "Приглашение просрочено, или на устройстве неверная дата"
+
+#: client.rs
+msgid "The exchange was interrupted"
+msgstr "Обмен оборвался"
+
+#: client.rs
+msgid "This needs a mailbox: add its link first"
+msgstr "Для этого нужен почтовый ящик"
+
+#: client.rs
+msgid "Nobody is in the group yet: wait until someone accepts the invitation"
+msgstr "В группе пока никого: дождитесь, пока приглашённые согласятся"
+
+#: client.rs
+msgid "The group came back from a backup: look through its members and confirm the list first"
+msgstr "Группа вернулась из резервной копии: сначала просмотрите участников и подтвердите список"
+
+#: client.rs
+msgid "Add bridges first"
+msgstr "Сначала добавьте мосты"
+
+#: client.rs
+msgid "This is your own invitation"
+msgstr "Это ваше собственное приглашение"
+
+#: client.rs
+msgid "Too large"
+msgstr "Слишком большой размер"
+
+#: client.rs
+msgid "There are too many already"
+msgstr "Их уже слишком много"
+
+#: client.rs
+msgid "Nobody would see it: choose who is shown your stories"
+msgstr "Её никто не увидит: выберите, кому показывать ваши истории"
+
+#: client.rs
+msgid "Not found"
+msgstr "Не найдено"
+
+#: client.rs
+msgid "Only the owner can write here"
+msgstr "Писать сюда может только владелец канала"
+
+#: client.rs
+msgid "This invitation belongs to somebody else: the link you opened before may have been replaced on the way. Delete that contact and try again"
+msgstr "Это приглашение от другого человека: ссылку, которую вы открыли раньше, могли подменить по пути. Удалите тот контакт и попробуйте снова"
+
+#: client.rs
+msgid "A big file goes only directly: receiving without a mailbox must be on until it arrives"
+msgstr "Большой файл идёт только напрямую: пока он не дойдёт, приём без ящика должен быть включён"
+
+#: client.rs
+msgid "The backup did not open: the words are of another identity, or the file was changed"
+msgstr "Копия не открылась: слова от другой личности или файл изменён"
+
+#: client.rs
+msgid "Internal error"
+msgstr "Внутренняя ошибка"
+
+#: net.rs
+msgid "Looking for a way into Tor directly"
+msgstr "Ищем путь в Tor напрямую"
+
+#: net.rs
+msgid "Looking for a way into Tor through bridges"
+msgstr "Ищем путь в Tor через мосты"
+
+#: net.rs
+msgid "Looking for a way into Tor through built-in bridges"
+msgstr "Ищем путь в Tor через встроенные мосты"
+
+#: net.rs
+msgid "Online"
+msgstr "На связи"
+
+#: net.rs
+msgid "This way did not work"
+msgstr "Этим путём не вышло"
+
+#: net.rs
+msgid "The network went silent"
+msgstr "Сеть замолчала"
+
+#: net.rs
+msgid "The connection was lost"
+msgstr "Связь потерялась"
+
+#: net.rs
+msgid "The network has changed"
+msgstr "Сеть сменилась"
+
+#: net.rs
+msgid "Starting over at your request"
+msgstr "Начинаем заново по вашей просьбе"
+
+#: net.rs
+msgid "The program for bridges does not work"
+msgstr "Программа для мостов не работает"
+
+#: net.rs
+msgid "There is no internet, waiting for it"
+msgstr "Интернета нет, ждём его"
+
+#: net.rs
+msgid "Something is blocking Tor: sign in to this Wi-Fi or add bridges"
+msgstr "Что-то не пускает к Tor: войдите в этот Wi-Fi через браузер или добавьте мосты"
+
+#: net.rs
+msgid "The clock is wrong: set the right date, time and time zone"
+msgstr "Часы врут: поставьте верную дату, время и часовой пояс"

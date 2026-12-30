@@ -1,0 +1,441 @@
+//! §10: photos and voice. Only a newly created file goes out: no EXIF, no coordinates, no camera name. Pictures from others are
+//! parsed by safe Rust with size limits.
+
+use std::io::{Cursor, Read};
+use std::path::Path;
+
+use image::codecs::jpeg::{JpegDecoder, JpegEncoder};
+use image::imageops::FilterType;
+use image::{DynamicImage, ImageDecoder, ImageReader, Limits};
+use zeroize::Zeroizing;
+
+use crate::client::{ClientError, Result};
+use crate::files::SMALL;
+use crate::model::Kind;
+
+const MAX_SIDE: u32 = 2048;
+/// The side of the photo of a person.
+pub const FACE: u16 = 512;
+/// The source from a phone: up to 100 MP, otherwise a "bomb" would take all the memory.
+const MAX_SOURCE_SIDE: u32 = 16_384;
+const MAX_DECODE: u64 = 400 << 20;
+
+pub const VOICE_RATE: u32 = 16_000;
+/// 20 ms.
+pub const VOICE_FRAME: usize = 320;
+const FRAME_MS: u32 = 20;
+const VOICE_BITS: i32 = 16_000;
+const MAX_VOICE_FRAMES: usize = 5 * 60 * 50;
+/// The longest recording that can be sent, in samples.
+pub const MAX_SAMPLES: usize = MAX_VOICE_FRAMES * VOICE_FRAME;
+/// Bigger than a shot of any good camera.
+pub const MAX_PICTURE: usize = 64 << 20;
+
+/// A file a person has picked, unless it is bigger than `max` bytes: otherwise it would take all the memory.
+pub fn read_most(path: &Path, max: usize) -> Result<Vec<u8>> {
+    let gone = |_| ClientError::NotFound;
+    let mut raw = Vec::new();
+    // Counts what was really read: the declared size may be wrong.
+    let file = crate::files::open_file(path)?;
+    file.take(max as u64 + 1).read_to_end(&mut raw).map_err(gone)?;
+    if raw.len() > max { Err(ClientError::TooLarge) } else { Ok(raw) }
+}
+
+fn decode(raw: &[u8], side: u32) -> Result<DynamicImage> {
+    let bad = |_| ClientError::BadInput;
+    let mut reader = ImageReader::new(Cursor::new(raw))
+        .with_guessed_format()
+        .map_err(|_| ClientError::BadInput)?;
+    let mut limits = Limits::default();
+    limits.max_image_width = Some(side);
+    limits.max_image_height = Some(side);
+    limits.max_alloc = Some(MAX_DECODE);
+    reader.limits(limits);
+    let mut decoder = reader.into_decoder().map_err(bad)?;
+    // The rotation is stored in EXIF, which we throw away: we apply it to the pixels themselves.
+    let orientation = decoder.orientation().map_err(bad)?;
+    let mut image = DynamicImage::from_decoder(decoder).map_err(bad)?;
+    image.apply_orientation(orientation);
+    Ok(image)
+}
+
+/// Prepares a photo for sending: rotation, downscaling, a new JPEG without metadata.
+pub fn prepare_photo(raw: &[u8]) -> Result<(Vec<u8>, Kind)> {
+    let mut image = decode(raw, MAX_SOURCE_SIDE)?;
+    if image.width().max(image.height()) > MAX_SIDE {
+        image = image.resize(MAX_SIDE, MAX_SIDE, FilterType::Triangle);
+    }
+    let side = |n: u32| u16::try_from(n).map_err(|_| ClientError::Internal);
+    let kind = Kind::Photo { width: side(image.width())?, height: side(image.height())? };
+    Ok((to_jpeg(&image, SMALL)?, kind))
+}
+
+/// The middle of a picture for the photo of a person: `FACE` × `FACE`, JPEG without metadata.
+pub fn prepare_face(raw: &[u8]) -> Result<Vec<u8>> {
+    let side = u32::from(FACE);
+    let image = decode(raw, MAX_SOURCE_SIDE)?.resize_to_fill(side, side, FilterType::Triangle);
+    to_jpeg(&image, 64 << 10)
+}
+
+/// Whether this is what `prepare_face` makes: one plain JPEG of that size and nothing else in the file. Somebody else's
+/// program could send anything, and it is looked at here before anybody sees it.
+pub fn is_face(raw: &[u8]) -> bool {
+    // Without a look at the kind by itself: the decoders of other pictures are not even asked.
+    let decode = || {
+        let mut decoder = JpegDecoder::new(Cursor::new(raw)).ok()?;
+        let mut limits = Limits::default();
+        limits.max_alloc = Some(8 << 20);
+        (decoder.dimensions() == (FACE.into(), FACE.into())).then_some(())?;
+        decoder.set_limits(limits).ok()?;
+        DynamicImage::from_decoder(decoder).ok()
+    };
+    bare(raw).is_some() && decode().is_some_and(|image| matches!(image, DynamicImage::ImageRgb8(_)))
+}
+
+/// A baseline JPEG with nothing but what it takes to draw it: no notes, no place, no preview, no other picture behind it.
+fn bare(raw: &[u8]) -> Option<()> {
+    let mut rest = raw.strip_prefix(&[0xff, 0xd8])?;
+    loop {
+        let (&[0xff, marker, a, b], _) = rest.split_first_chunk()? else { return None };
+        let len = usize::from(u16::from_be_bytes([a, b]));
+        match marker {
+            // The head of a JFIF file, in its place and without the small picture it could hold.
+            0xe0 if rest.len() + 2 == raw.len()
+                && len == 16
+                && rest.get(4..9)? == b"JFIF\0"
+                && rest.get(16..18)? == [0, 0] => {}
+            0xc0 | 0xc4 | 0xdb | 0xda => {}
+            _ => return None,
+        }
+        rest = rest.get(len.checked_add(2)?..)?;
+        if marker == 0xda {
+            // In the picture itself this byte is always followed by zero.
+            let end = rest.array_windows().position(|[a, b]| *a == 0xff && *b != 0)?;
+            return (rest.get(end..)? == [0xff, 0xd9]).then_some(());
+        }
+    }
+}
+
+fn to_jpeg(image: &image::DynamicImage, most: usize) -> Result<Vec<u8>> {
+    // JPEG has no transparency: without white paper beneath, colours that were rubbed out would show again.
+    let mut rgb = image.to_rgb8();
+    if image.color().has_alpha() {
+        for (to, from) in rgb.pixels_mut().zip(image.to_rgba8().pixels()) {
+            let [r, g, b, a] = from.0.map(u16::from);
+            to.0 = [r, g, b].map(|c| ((c * a + 255 * (255 - a)) / 255) as u8);
+        }
+    }
+    for quality in [82, 65, 45, 25] {
+        let mut out = Vec::new();
+        JpegEncoder::new_with_quality(&mut out, quality)
+            .encode_image(&rgb)
+            .map_err(|_| ClientError::Internal)?;
+        if out.len() <= most {
+            return Ok(out);
+        }
+    }
+    Err(ClientError::TooLarge)
+}
+
+pub struct Picture {
+    pub width: u32,
+    pub height: u32,
+    /// RGBA, 4 bytes per pixel, no padding.
+    pub rgba: Vec<u8>,
+}
+
+/// A received photo, to be shown.
+pub fn open_photo(raw: &[u8]) -> Result<Picture> {
+    let rgba = decode(raw, MAX_SIDE)?.into_rgba8();
+    Ok(Picture { width: rgba.width(), height: rgba.height(), rgba: rgba.into_raw() })
+}
+
+/// A smaller one for a list, where many of them are kept in memory at once.
+pub fn preview_photo(raw: &[u8], side: u32) -> Result<Picture> {
+    let image = decode(raw, MAX_SIDE)?;
+    let fits = image.width().max(image.height()) <= side;
+    let rgba = if fits { image } else { image.thumbnail(side, side) }.into_rgba8();
+    Ok(Picture { width: rgba.width(), height: rgba.height(), rgba: rgba.into_raw() })
+}
+
+/// Voice compressed while it is being spoken: mono, 16 kHz. The bit rate is constant, otherwise the size
+/// would tell what the speech is like.
+pub struct Speech {
+    encoder: opus::Encoder,
+    /// Less than a frame, waits for the rest.
+    rest: Vec<i16>,
+    frames: usize,
+}
+
+impl Speech {
+    pub fn new() -> Result<Self> {
+        let bad = |_| ClientError::Internal;
+        let voip = opus::Application::Voip;
+        let mut encoder =
+            opus::Encoder::new(VOICE_RATE, opus::Channels::Mono, voip).map_err(bad)?;
+        encoder.set_bitrate(opus::Bitrate::Bits(VOICE_BITS)).map_err(bad)?;
+        encoder.set_vbr(false).map_err(bad)?;
+        Ok(Self { encoder, rest: Vec::new(), frames: 0 })
+    }
+
+    /// The next bytes of the file. `TooLarge` once the longest message is over.
+    pub fn add(&mut self, samples: &[i16]) -> Result<Vec<u8>> {
+        self.rest.extend_from_slice(samples);
+        let whole = self.rest.len() / VOICE_FRAME * VOICE_FRAME;
+        let ready: Vec<i16> = self.rest.drain(..whole).collect();
+        let mut out = Vec::new();
+        let mut packet = [0; 255];
+        for frame in ready.as_chunks::<VOICE_FRAME>().0 {
+            if self.frames == MAX_VOICE_FRAMES {
+                return Err(ClientError::TooLarge);
+            }
+            self.frames += 1;
+            let n = self.encoder.encode(frame, &mut packet).map_err(|_| ClientError::Internal)?;
+            out.push(u8::try_from(n).map_err(|_| ClientError::Internal)?);
+            out.extend_from_slice(packet.get(..n).unwrap_or_default());
+        }
+        Ok(out)
+    }
+
+    /// The last frame, filled up with silence.
+    pub fn finish(&mut self) -> Result<Vec<u8>> {
+        let short = self.rest.len().next_multiple_of(VOICE_FRAME) - self.rest.len();
+        self.add(&vec![0; short])
+    }
+}
+
+/// Packs a whole recording.
+pub fn encode_voice(samples: &[i16]) -> Result<(Vec<u8>, Kind)> {
+    if samples.is_empty() || samples.len() > MAX_SAMPLES {
+        return Err(ClientError::TooLarge);
+    }
+    let mut speech = Speech::new()?;
+    let mut out = speech.add(samples)?;
+    out.extend(speech.finish()?);
+    let ms = u32::try_from(samples.len() as u64 * 1000 / u64::from(VOICE_RATE)).unwrap_or(0);
+    Ok((out, Kind::Voice { ms }))
+}
+
+/// The part of a voice message between two moments. Frames are taken as they are, not compressed again.
+pub fn trim_voice(raw: &[u8], from_ms: u32, to_ms: u32) -> Result<(Vec<u8>, Kind)> {
+    let (mut out, mut at, mut ms, mut rest) = (Vec::new(), 0, 0, raw);
+    while let Some((len, tail)) = rest.split_first() {
+        // A recording cut off by a crash may end in the middle of a frame.
+        let Some((packet, tail)) = tail.split_at_checked(usize::from(*len)) else { break };
+        rest = tail;
+        if at >= from_ms && at < to_ms {
+            out.push(*len);
+            out.extend_from_slice(packet);
+            ms += FRAME_MS;
+        }
+        at += FRAME_MS;
+    }
+    if out.is_empty() { Err(ClientError::BadInput) } else { Ok((out, Kind::Voice { ms })) }
+}
+
+pub fn decode_voice(raw: &[u8]) -> Result<Zeroizing<Vec<i16>>> {
+    let mut decoder =
+        opus::Decoder::new(VOICE_RATE, opus::Channels::Mono).map_err(|_| ClientError::Internal)?;
+    let (mut frames, mut rest) = (0, raw);
+    while let Some((len, tail)) = rest.split_first() {
+        rest = tail.get(usize::from(*len)..).ok_or(ClientError::BadInput)?;
+        frames += 1;
+    }
+    if frames * VOICE_FRAME > MAX_SAMPLES {
+        return Err(ClientError::TooLarge);
+    }
+    // All at once: a vector that grows leaves pieces of the sound behind.
+    let mut out = Zeroizing::new(Vec::with_capacity(frames * VOICE_FRAME));
+    rest = raw;
+    while let Some((len, tail)) = rest.split_first() {
+        let (packet, tail) =
+            tail.split_at_checked(usize::from(*len)).ok_or(ClientError::BadInput)?;
+        rest = tail;
+        // A packet of another duration does not fit into a 20 ms buffer, and the decoder returns an error.
+        let mut frame = Zeroizing::new([0; VOICE_FRAME]);
+        let n = decoder.decode(packet, &mut frame[..], false).map_err(|_| ClientError::BadInput)?;
+        // A shorter one fits, but then the length on the screen would be wrong.
+        if n != VOICE_FRAME {
+            return Err(ClientError::BadInput);
+        }
+        out.extend_from_slice(&frame[..]);
+    }
+    Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A 40×20 JPEG with EXIF: orientation 6 (90° to the right), camera and coordinates.
+    fn photo_with_exif() -> Vec<u8> {
+        let img = image::RgbImage::from_fn(40, 20, |x, _| {
+            if x < 20 { image::Rgb([250, 0, 0]) } else { image::Rgb([0, 0, 250]) }
+        });
+        let mut jpeg = Vec::new();
+        JpegEncoder::new_with_quality(&mut jpeg, 95).encode_image(&img).unwrap();
+        let mut tiff = b"II*\0\x08\0\0\0\x02\0".to_vec();
+        // Make = "SECRETCAM\0" at offset 38; Orientation = 6.
+        tiff.extend(b"\x0f\x01\x02\0\x0a\0\0\0\x26\0\0\0");
+        tiff.extend(b"\x12\x01\x03\0\x01\0\0\0\x06\0\0\0");
+        tiff.extend([0; 4]);
+        tiff.extend(b"SECRETCAM\0");
+        let body = [b"Exif\0\0", &tiff[..]].concat();
+        let len = (body.len() as u16 + 2).to_be_bytes();
+        [&jpeg[..2], &[0xff, 0xe1], &len, &body, &jpeg[2..]].concat()
+    }
+
+    #[test]
+    fn a_file_that_never_ends_is_not_read_whole() {
+        let (dir, ..) = crate::testkit::setup("endless");
+        let path = dir.0.join("big");
+        std::fs::File::create(&path).unwrap().set_len(1 << 33).unwrap();
+        assert_eq!(read_most(&path, 1000).err(), Some(ClientError::TooLarge));
+        assert_eq!(read_most(Path::new("/dev/zero"), 1000).err(), Some(ClientError::NotFound));
+        assert_eq!(read_most(Path::new("/nowhere"), 9).err(), Some(ClientError::NotFound));
+    }
+
+    #[test]
+    fn metadata_is_gone_but_rotation_is_kept() {
+        let source = photo_with_exif();
+        let has = |data: &[u8], s: &[u8]| data.windows(s.len()).any(|w| w == s);
+        assert!(has(&source, b"SECRETCAM"));
+        let (out, kind) = prepare_photo(&source).unwrap();
+        assert_eq!(kind, Kind::Photo { width: 20, height: 40 }, "rotation applied");
+        for tag in [&b"SECRETCAM"[..], b"Exif", b"\xff\xe1"] {
+            assert!(!has(&out, tag));
+        }
+        let small = preview_photo(&out, 10).unwrap();
+        assert_eq!((small.width, small.height, small.rgba.len()), (5, 10, 200));
+        let shown = open_photo(&out).unwrap();
+        assert_eq!((shown.width, shown.height), (20, 40));
+        assert!(shown.rgba[0] > 200 && shown.rgba[2] < 60, "red on top");
+        assert!(shown.rgba[shown.rgba.len() - 2] > 200, "blue at the bottom");
+    }
+
+    #[test]
+    fn only_a_bare_photo_of_its_size_is_a_face() {
+        let square = |side| {
+            DynamicImage::from(image::RgbImage::from_fn(side, side, |x, y| {
+                image::Rgb([x as u8, y as u8, (x * y) as u8])
+            }))
+        };
+        let png = |image: &DynamicImage| {
+            let mut out = Vec::new();
+            image.write_to(&mut Cursor::new(&mut out), image::ImageFormat::Png).unwrap();
+            out
+        };
+        let face = prepare_face(&png(&square(700))).unwrap();
+        assert!(is_face(&face));
+        // Notes of any kind before the picture, another one after it, a cut, another size, another format, no colours.
+        let with = |kind: u8| [&face[..2], &[0xff, kind, 0, 6], b"note", &face[2..]].concat();
+        for kind in [0xe1, 0xe2, 0xec, 0xee, 0xfe] {
+            assert!(open_photo(&with(kind)).is_ok() && !is_face(&with(kind)), "{kind:x}");
+        }
+        // Neither is a head that says it is one but holds something else, stands twice or not in its place.
+        let head = &face[2..20];
+        assert_eq!(&head[..4], [0xff, 0xe0, 0, 16]);
+        assert!(!is_face(&[&face[..2], head, &face[2..]].concat()));
+        for at in [6, 18] {
+            let mut other = face.clone();
+            other[at] ^= 1;
+            assert!(!is_face(&other), "{at}");
+        }
+        assert!(!is_face(&[&face[..], &face].concat()) && !is_face(&[&face[..], b"\0"].concat()));
+        assert!(!is_face(&face[..face.len() / 2]) && !is_face(&face[..face.len() - 2]));
+        assert!(!is_face(&to_jpeg(&square(511), SMALL).unwrap()));
+        assert!(!is_face(&png(&square(512))) && !is_face(&[]));
+        let mut gray = Vec::new();
+        JpegEncoder::new(&mut gray).encode_image(&square(512).to_luma8()).unwrap();
+        assert!(!is_face(&gray));
+        for at in (2..face.len()).step_by(97) {
+            let mut torn = face.clone();
+            torn[at] ^= 0x55;
+            is_face(&torn);
+        }
+    }
+
+    #[test]
+    fn transparent_becomes_white_and_keeps_nothing_hidden() {
+        let hidden = image::RgbaImage::from_fn(40, 40, |x, _| {
+            image::Rgba(if x < 20 { [200, 0, 0, 0] } else { [0, 0, 0, 255] })
+        });
+        let mut png = Vec::new();
+        hidden.write_to(&mut Cursor::new(&mut png), image::ImageFormat::Png).unwrap();
+        let shown = open_photo(&prepare_photo(&png).unwrap().0).unwrap();
+        assert!(shown.rgba[..3].iter().all(|c| *c > 240), "{:?}", &shown.rgba[..3]);
+        assert!(shown.rgba[39 * 4..39 * 4 + 3].iter().all(|c| *c < 15), "black stays black");
+    }
+
+    #[test]
+    fn large_and_hostile_pictures() {
+        let big = DynamicImage::new_rgb8(5000, 100);
+        let mut png = Vec::new();
+        big.write_to(&mut Cursor::new(&mut png), image::ImageFormat::Png).unwrap();
+        assert_eq!(prepare_photo(&png).unwrap().1, Kind::Photo { width: 2048, height: 41 });
+        assert!(open_photo(&png).is_err(), "the recipient does not accept big ones");
+        for bad in [&b""[..], b"\xff\xd8\xff", b"GIF89a", &png[..100]] {
+            assert!(prepare_photo(bad).is_err());
+        }
+        // A PNG bomb: the header promises 60000×60000.
+        let mut bomb = png.clone();
+        bomb[16..24].copy_from_slice(&[0, 0, 0xea, 0x60, 0, 0, 0xea, 0x60]);
+        assert!(prepare_photo(&bomb).is_err());
+    }
+
+    #[test]
+    fn voice_round_trip_has_constant_size() {
+        let tone = |f: f32| -> Vec<i16> {
+            (0..VOICE_RATE).map(|i| ((i as f32 * f).sin() * 9000.0) as i16).collect()
+        };
+        let (loud, kind) = encode_voice(&tone(0.2)).unwrap();
+        let (quiet, _) = encode_voice(&vec![0; VOICE_RATE as usize]).unwrap();
+        assert_eq!(kind, Kind::Voice { ms: 1000 });
+        assert_eq!(loud.len(), quiet.len(), "silence is no shorter than speech");
+        assert_eq!(loud.len(), 50 * 41);
+        let back = decode_voice(&loud).unwrap();
+        assert_eq!(back.len(), VOICE_RATE as usize);
+        let energy = |s: &[i16]| s.iter().map(|v| f64::from(*v).powi(2)).sum::<f64>();
+        let ratio = energy(&back) / energy(&tone(0.2));
+        assert!((0.5..1.5).contains(&ratio), "{ratio}");
+        assert!(decode_voice(&loud[..loud.len() - 1]).is_err());
+        let half = (opus::Encoder::new(VOICE_RATE, opus::Channels::Mono, opus::Application::Voip)
+            .unwrap())
+        .encode_vec(&[0; VOICE_FRAME / 2], 100)
+        .unwrap();
+        assert!(
+            decode_voice(&[&[half.len() as u8], &half[..]].concat()).is_err(),
+            "a half of a frame"
+        );
+        assert!(encode_voice(&[]).is_err());
+    }
+
+    #[test]
+    fn voice_grows_as_it_is_spoken_and_is_cut_without_loss() {
+        // Two seconds and a part of a frame.
+        let samples: Vec<i16> = (0..VOICE_RATE * 2 + 90).map(|i| (i % 300) as i16 * 40).collect();
+        let (whole, _) = encode_voice(&samples).unwrap();
+        let mut speech = Speech::new().unwrap();
+        let mut live: Vec<u8> = samples.chunks(777).flat_map(|c| speech.add(c).unwrap()).collect();
+        live.extend(speech.finish().unwrap());
+        assert_eq!((live.len(), speech.finish().unwrap().len()), (101 * 41, 0));
+        assert_eq!(live, whole);
+        // The middle, the end that was not written to its end, and nothing at all.
+        let (part, kind) = trim_voice(&whole, 500, 1500).unwrap();
+        assert_eq!((part.len(), kind), (50 * 41, Kind::Voice { ms: 1000 }));
+        assert_eq!(part, whole[25 * 41..75 * 41]);
+        let (torn, kind) = trim_voice(&whole[..99 * 41 + 7], 0, u32::MAX).unwrap();
+        assert_eq!((torn.len(), kind), (99 * 41, Kind::Voice { ms: 1980 }));
+        assert!(decode_voice(&torn).is_ok());
+        for nothing in [trim_voice(&whole, 900, 900), trim_voice(&[], 0, 9), trim_voice(&[9], 0, 9)]
+        {
+            assert!(nothing.is_err());
+        }
+        let minute = vec![0; VOICE_RATE as usize * 60];
+        let mut speech = Speech::new().unwrap();
+        for _ in 0..5 {
+            speech.add(&minute).unwrap();
+        }
+        assert_eq!(speech.add(&minute).err(), Some(ClientError::TooLarge));
+    }
+}

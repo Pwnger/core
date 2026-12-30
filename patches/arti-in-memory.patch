@@ -1,0 +1,357 @@
+--- a/tor-dirmgr/src/lib.rs
++++ b/tor-dirmgr/src/lib.rs
+@@ -1605,3 +1605,5 @@
+         });
+     }
+ }
++
++pub use storage::sqlite::sweep;
+--- a/tor-dirmgr/src/storage/sqlite.rs
++++ b/tor-dirmgr/src/storage/sqlite.rs
+@@ -23,14 +23,13 @@
+ pub(crate) use {crate::storage::CachedBridgeDescriptor, tor_guardmgr::bridge::BridgeConfig};
+ 
+ use std::collections::{HashMap, HashSet};
+-use std::fs::OpenOptions;
+ use std::path::{Path, PathBuf};
+ use std::result::Result as StdResult;
+-use std::sync::Arc;
++use std::sync::{Arc, LazyLock, Mutex, MutexGuard};
+ use std::time::SystemTime;
+ 
+ use fslock_guard::LockFileGuard;
+-use rusqlite::{OpenFlags, OptionalExtension, Transaction, params};
++use rusqlite::{OptionalExtension, Transaction, params};
+ use time::OffsetDateTime;
+ use tracing::{trace, warn};
+ 
+@@ -61,6 +60,19 @@
+     ),
+ }
+ 
++/// msgr: contents of the blob files, by absolute path. Nothing is written to disk.
++static BLOBS: LazyLock<Mutex<HashMap<PathBuf, Vec<u8>>>> = LazyLock::new(Mutex::default);
++
++/// msgr: lock [`BLOBS`]
++fn blobs() -> MutexGuard<'static, HashMap<PathBuf, Vec<u8>>> {
++    BLOBS.lock().unwrap_or_else(|e| e.into_inner())
++}
++
++/// msgr: the owner of a cache directory removes it when done: forget what was in it.
++pub fn sweep() {
++    blobs().retain(|p, _| p.parent().is_some_and(Path::exists));
++}
++
+ /// Local directory cache using a Sqlite3 connection.
+ pub(crate) struct SqliteStore {
+     /// Connection to the sqlite3 database.
+@@ -230,14 +242,10 @@
+             LockFile::Unlocked(lockpath)
+         };
+ 
+-        let flags = if readonly {
+-            OpenFlags::SQLITE_OPEN_READ_ONLY
+-        } else {
+-            OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_CREATE
+-        };
+-        let conn = rusqlite::Connection::open_with_flags(&sqlpath, flags)?;
++        // msgr: the database and its temporary tables stay in memory.
++        let conn = rusqlite::Connection::open_in_memory()?;
++        conn.pragma_update(None, "temp_store", "MEMORY")?;
+         let mut store = SqliteStore::from_conn_internal(conn, blob_dir, readonly)?;
+-        store.sql_path = Some(sqlpath);
+         store.lockfile = lockfile;
+         Ok(store)
+     }
+@@ -356,25 +364,12 @@
+     ///
+     /// (See [`blob_consistency`] for information on why the blob might be absent.)
+     fn read_blob(&self, path: &str) -> Result<StdResult<InputString, AbsentBlob>> {
+-        let file = match self.blob_dir.open(path, OpenOptions::new().read(true)) {
+-            Ok(file) => file,
+-            Err(fs_mistrust::Error::NotFound(_)) => {
+-                warn!(
+-                    "{:?} was listed in the database, but its corresponding file had been deleted",
+-                    path
+-                );
+-                return Ok(Err(AbsentBlob::VanishedFile));
+-            }
+-            Err(e) => return Err(e.into()),
++        let Some(bytes) = blobs().get(&self.blob_dir.join(path)?).cloned() else {
++            warn!("{path:?} was listed in the database, but its contents are gone");
++            return Ok(Err(AbsentBlob::VanishedFile));
+         };
+-
+-        InputString::load(file)
+-            .map_err(|err| Error::CacheFile {
+-                action: "loading",
+-                fname: PathBuf::from(path),
+-                error: Arc::new(err),
+-            })
+-            .map(Ok)
++        let validated = std::cell::RefCell::new(false);
++        Ok(Ok(InputString::UncheckedBytes { bytes, validated }))
+     }
+ 
+     /// Write a file to disk as a blob, and record it in the ExtDocs table.
+@@ -397,16 +392,8 @@
+ 
+         let full_path = self.blob_dir.join(&fname)?;
+         let unlinker = blob_handle::Unlinker::new(&full_path);
+-        self.blob_dir
+-            .write_and_replace(&fname, contents)
+-            .map_err(|e| match e {
+-                fs_mistrust::Error::Io { err, .. } => Error::CacheFile {
+-                    action: "saving",
+-                    fname: full_path,
+-                    error: err,
+-                },
+-                err => err.into(),
+-            })?;
++        blobs().insert(full_path, contents.to_vec());
++        sweep();
+ 
+         let tx = self.conn.unchecked_transaction()?;
+         tx.execute(INSERT_EXTDOC, params![digeststr, expires, doctype, fname])?;
+@@ -478,8 +465,9 @@
+     /// that the blob is removed from the ExtDocs table.
+     fn remove_blob_or_warn<P: AsRef<Path>>(&self, fname: P) {
+         let fname = fname.as_ref();
+-        if let Err(e) = self.blob_dir.remove_file(fname) {
+-            warn_report!(e, "Unable to remove {}", fname.display_lossy());
++        match self.blob_dir.join(fname) {
++            Ok(path) => drop(blobs().remove(&path)),
++            Err(e) => warn_report!(e, "Unable to remove {}", fname.display_lossy()),
+         }
+     }
+ 
+@@ -492,46 +480,8 @@
+         now: OffsetDateTime,
+         expiration: &ExpirationConfig,
+     ) -> Result<()> {
+-        // Now, look for any unreferenced blobs that are a bit old.
+-        for ent in self.blob_dir.read_directory(".")?.flatten() {
+-            let md_error = |io_error| Error::CacheFile {
+-                action: "getting metadata",
+-                fname: ent.file_name().into(),
+-                error: Arc::new(io_error),
+-            };
+-            let ent_modified: OffsetDateTime = ent
+-                .metadata()
+-                .map_err(md_error)?
+-                .modified()
+-                .map_err(md_error)?
+-                .into();
+-            if ent_modified.saturating_add(expiration.consensuses) >= now {
+-                // this file is sufficiently recent that we should not remove it, just to be cautious.
+-                continue;
+-            }
+-            let filename = match ent.file_name().into_string() {
+-                Ok(s) => s,
+-                Err(os_str) => {
+-                    // This filename wasn't utf-8.  We will never create one of these.
+-                    warn!(
+-                        "Removing bizarre file '{}' from blob store.",
+-                        os_str.to_string_lossy()
+-                    );
+-                    self.remove_blob_or_warn(ent.file_name());
+-                    continue;
+-                }
+-            };
+-            let found: (u32,) =
+-                self.conn
+-                    .query_row(COUNT_EXTDOC_BY_PATH, params![&filename], |row| {
+-                        row.try_into()
+-                    })?;
+-            if found == (0,) {
+-                warn!("Removing unreferenced file '{}' from blob store", &filename);
+-                self.remove_blob_or_warn(ent.file_name());
+-            }
+-        }
+-
++        // msgr: blobs live no longer than the process, and `expire_all` drops the known ones.
++        let _ = (now, expiration);
+         Ok(())
+     }
+ 
+@@ -543,10 +493,9 @@
+         blob_dir: &CheckedDir,
+         tx: &Transaction<'a>,
+     ) -> Result<usize> {
+-        let in_directory: HashSet<PathBuf> = blob_dir
+-            .read_directory(".")?
+-            .flatten()
+-            .map(|dir_entry| PathBuf::from(dir_entry.file_name()))
++        let in_directory: HashSet<PathBuf> = blobs()
++            .keys()
++            .filter_map(|p| p.strip_prefix(blob_dir.as_path()).ok().map(Path::to_owned))
+             .collect();
+         let in_db: Vec<String> = tx
+             .prepare(FIND_ALL_EXTDOC_FILENAMES)?
+@@ -671,16 +620,7 @@
+         remove_blob_files.extend(remove_consensus_blobs.iter());
+ 
+         for name in remove_blob_files {
+-            let fname = self.blob_dir.join(name);
+-            if let Ok(fname) = fname {
+-                if let Err(e) = std::fs::remove_file(&fname) {
+-                    warn_report!(
+-                        e,
+-                        "Couldn't remove orphaned blob file {}",
+-                        fname.display_lossy()
+-                    );
+-                }
+-            }
++            self.remove_blob_or_warn(name);
+         }
+ 
+         self.remove_unreferenced_blobs(now, expiration)?;
+@@ -1044,8 +984,6 @@
+ 
+     use crate::Result;
+     use rusqlite::Transaction;
+-    use tor_basic_utils::PathExt as _;
+-    use tor_error::warn_report;
+ 
+     /// Handle to a blob that we have saved to disk but
+     /// not yet committed to
+@@ -1140,13 +1078,7 @@
+     impl Drop for Unlinker {
+         fn drop(&mut self) {
+             if let Some(p) = self.p.take() {
+-                if let Err(e) = std::fs::remove_file(&p) {
+-                    warn_report!(
+-                        e,
+-                        "Couldn't remove rolled-back blob file {}",
+-                        p.display_lossy()
+-                    );
+-                }
++                super::blobs().remove(&p);
+             }
+         }
+     }
+--- a/tor-hsservice/src/lib.rs
++++ b/tor-hsservice/src/lib.rs
+@@ -1112,3 +1112,6 @@
+         drop(temp_dir); // prove that this is still live
+     }
+ }
++
++/// msgr: the patch that keeps everything in memory has been applied to this crate.
++pub const IN_MEMORY: () = ();
+--- a/tor-hsservice/src/publish/reactor.rs
++++ b/tor-hsservice/src/publish/reactor.rs
+@@ -1947,6 +1947,10 @@
+     M: Mockable,
+ {
+     use rand::distr::{Alphanumeric, SampleString};
++    // msgr: nothing is written to disk, not even for debugging.
++    if true {
++        return Ok(());
++    }
+     // If multiple upload tasks have an invalid
+     // descriptor, they will all race to write to "filename.tmp",
+     // so we need a unique id for the temporary file
+--- a/tor-hsservice/src/replay.rs
++++ b/tor-hsservice/src/replay.rs
+@@ -155,7 +155,15 @@
+     }
+ 
+     /// Inner function for `new_logged`, with reified arguments and raw error type
+-    fn new_logged_inner(path: impl AsRef<Path>, lock: Arc<LockFileGuard>) -> io::Result<Self> {
++    ///
++    /// msgr: the log stays in memory, since introduction points do not outlive the process.
++    fn new_logged_inner(_path: impl AsRef<Path>, _lock: Arc<LockFileGuard>) -> io::Result<Self> {
++        Ok(Self::new_ephemeral())
++    }
++
++    /// The original of `new_logged_inner`
++    #[allow(dead_code)]
++    fn new_on_disk(path: impl AsRef<Path>, lock: Arc<LockFileGuard>) -> io::Result<Self> {
+         let mut file = {
+             let mut options = OpenOptions::new();
+             options.read(true).write(true).create(true);
+--- a/tor-persist/src/lib.rs
++++ b/tor-persist/src/lib.rs
+@@ -182,3 +182,5 @@
+         Self::Understandable(inner)
+     }
+ }
++
++pub use load_store::sweep;
+--- a/tor-persist/src/load_store.rs
++++ b/tor-persist/src/load_store.rs
+@@ -9,16 +9,30 @@
+ //! The entrypoints are methods on `[Target]`,
+ //! which the caller is supposed to construct.
+ 
+-use std::path::Path;
++use std::collections::HashMap;
++use std::path::{Path, PathBuf};
++use std::sync::{LazyLock, Mutex, MutexGuard};
+ 
+ use fs_mistrust::CheckedDir;
+ use serde::{Serialize, de::DeserializeOwned};
+ use tor_basic_utils::PathExt;
+-use tor_error::ErrorReport as _;
+ use tracing::trace;
+ 
+ use crate::err::ErrorSource;
+ 
++/// msgr: contents of the files, by absolute path. Nothing is written to disk.
++static FILES: LazyLock<Mutex<HashMap<PathBuf, String>>> = LazyLock::new(Mutex::default);
++
++/// msgr: lock [`FILES`]
++fn files() -> MutexGuard<'static, HashMap<PathBuf, String>> {
++    FILES.lock().unwrap_or_else(|e| e.into_inner())
++}
++
++/// msgr: the owner of a state directory removes it when done: forget what was in it.
++pub fn sweep() {
++    files().retain(|p, _| p.parent().is_some_and(Path::exists));
++}
++
+ /// Common arguments to load/store operations
+ #[derive(derive_more::Display)]
+ #[display("{:?}", dir.as_path().join(rel_fname).as_path().display_lossy())]
+@@ -38,16 +52,10 @@
+     ///
+     /// Returns `None` if the file doesn't exist.
+     pub(crate) fn load<D: DeserializeOwned>(&self) -> Result<Option<D>, ErrorSource> {
+-        let string = match self.dir.read_to_string(self.rel_fname) {
+-            Ok(string) => string,
+-            Err(fs_mistrust::Error::NotFound(_)) => {
+-                trace!("loading {self} (not found)");
+-                return Ok(None);
+-            }
+-            Err(e) => {
+-                trace!("loading {self}, error {}", e.report());
+-                return Err(e.into());
+-            }
++        let path = self.dir.join(self.rel_fname)?;
++        let Some(string) = files().get(&path).cloned() else {
++            trace!("loading {self} (not found)");
++            return Ok(None);
+         };
+ 
+         let r = serde_json::from_str(&string)?;
+@@ -75,7 +83,9 @@
+         trace!("storing {self}");
+         let output = serde_json::to_string_pretty(val)?;
+ 
+-        self.dir.write_and_replace(self.rel_fname, output)?;
++        let path = self.dir.join(self.rel_fname)?;
++        files().insert(path, output);
++        sweep();
+ 
+         Ok(())
+     }
+@@ -83,7 +93,7 @@
+     /// Delete the file specified by `self`
+     pub(crate) fn delete(&self) -> Result<(), ErrorSource> {
+         trace!("deleting {self}");
+-        self.dir.remove_file(self.rel_fname)?;
++        files().remove(&self.dir.join(self.rel_fname)?);
+ 
+         Ok(())
+     }
