@@ -1,0 +1,37 @@
+[package]
+name = "msgr-core"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+msgr-net = { path = "../net" }
+argon2 = "0.6.0"
+bip39 = { version = "3.0.0", features = ["zeroize"] }
+unicode-normalization = "0.1.26"
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp"] }
+opus = "0.4.0"
+postcard = { version = "1.2.0", default-features = false, features = ["alloc"] }
+redb = "5.0.1"
+serde = { version = "1", features = ["derive"] }
+socket2 = { version = "0.6.7", features = ["all"] }
+url = "2.5.9"
+tokio = { version = "1.55.1", features = ["io-util", "macros", "net", "rt", "sync", "time"] }
+zeroize = { version = "1.9.2", features = ["derive", "serde"] }
+
+[target.'cfg(not(windows))'.dependencies]
+if-addrs = "0.16.0"
+
+# It also tells the kind and the maker of an adapter.
+[target.'cfg(windows)'.dependencies]
+ipconfig = { version = "0.3.5", default-features = false }
+
+[dev-dependencies]
+serde_json = "1"
+msgr-net = { path = "../net", features = ["testnet"] }
+tokio = { version = "1.55.1", features = ["rt-multi-thread", "test-util"] }

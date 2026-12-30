@@ -1,0 +1,26 @@
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /
+    schedule: {interval: weekly}
+    cooldown: {default-days: 3}
+    # They move together with vendor/: .github/workflows/update.yml
+    ignore:
+      - dependency-name: 'arti*'
+      - dependency-name: 'tor-*'
+    groups:
+      rust: {patterns: ['*']}
+  - package-ecosystem: cargo
+    directory: /fuzz
+    schedule: {interval: weekly}
+    cooldown: {default-days: 3}
+    groups:
+      fuzz: {patterns: ['*']}
+  - package-ecosystem: rust-toolchain
+    directory: /
+    schedule: {interval: weekly}
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: {interval: weekly}
+    groups:
+      actions: {patterns: ['*']}

@@ -1,0 +1,28 @@
+--- a/tor-dirclient/src/lib.rs
++++ b/tor-dirclient/src/lib.rs
+@@ -347,6 +347,9 @@
+ /// Chosen more or less arbitrarily.
+ const MAX_HEADERS_LEN: usize = 16384;
+ 
++/// msgr: a slow download is not cut off while bytes come.
++pub const PATIENT: () = ();
++
+ /// Read and parse HTTP/1 headers from `stream`.
+ ///
+ /// Wraps around [`read_headers_internal()`] with a timeout.
+@@ -492,10 +495,13 @@
+     // individually across multiple requests or potentially not at all, in the
+     // case of an authority, which may even get the descriptor POSTed to them.
+     let read_timeout = Duration::from_secs(60);
+-    let timer = runtime.sleep(read_timeout).fuse();
+-    futures::pin_mut!(timer);
++    // msgr: a minute for every piece and ten for the whole: over 64 kbit/s the list of relays alone takes longer than one.
++    let began = runtime.now();
+ 
+     loop {
++        let left = (read_timeout * 10).saturating_sub(runtime.now() - began);
++        let timer = runtime.sleep(read_timeout.min(left)).fuse();
++        futures::pin_mut!(timer);
+         // allocate buffer for next read
+         result.resize(written_total + buffer_window_size, 0);
+         let buf: &mut [u8] = &mut result[written_total..written_total + buffer_window_size];

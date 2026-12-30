@@ -1,0 +1,21 @@
+[package]
+name = "pwnger-mailbox"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+msgr-net = { path = "../net" }
+msgr-words = { path = "../words" }
+qrcode = { version = "0.15.0", default-features = false }
+rpassword = "8.0.0"
+rustix = { version = "1.1.7", features = ["process"] }
+tokio = { version = "1.55.1", features = ["macros", "rt-multi-thread", "signal", "time"] }
+zeroize = "1.9.2"
+
+[dev-dependencies]
+msgr-net = { path = "../net", features = ["testnet"] }

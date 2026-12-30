@@ -1,0 +1,20 @@
+[package]
+name = "msgr-bluetooth"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+msgr-core = { path = "../core" }
+msgr-net = { path = "../net" }
+bluer = { version = "0.17.4", features = ["bluetoothd", "l2cap"] }
+futures-util = { version = "0.3", default-features = false }
+tokio = { version = "1.55.1", features = ["macros", "rt", "time"] }
+
+[dev-dependencies]
+msgr-net = { path = "../net", features = ["testnet"] }
+tokio = { version = "1.55.1", features = ["rt-multi-thread"] }

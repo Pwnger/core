@@ -1,0 +1,49 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: ru\n"
+"X-Name: Русский\n"
+
+#: main.rs
+msgid ""
+"pwnger-mailbox new                                a new mailbox secret: write it down\n"
+"pwnger-mailbox link [--days 365] [--megabytes 50] a link for one owner and its QR code\n"
+"pwnger-mailbox run [--megabytes 512]              keep the mailbox, all mail stays in memory\n"
+"link and run ask for the secret or read it from the standard input."
+msgstr ""
+"pwnger-mailbox new                                новый секрет ящика: запишите его\n"
+"pwnger-mailbox link [--days 365] [--megabytes 50] ссылка для одного владельца и её QR-код\n"
+"pwnger-mailbox run [--megabytes 512]              держать ящик, вся почта в памяти\n"
+"Секрет для link и run спрашивается или читается из стандартного ввода."
+
+#: main.rs
+msgid "This is not a mailbox secret"
+msgstr "Это не секрет ящика"
+
+#: main.rs
+msgid "Mailbox secret: "
+msgstr "Секрет ящика: "
+
+#: main.rs
+msgid "--megabytes: at least 16, otherwise files do not fit"
+msgstr "--megabytes: не меньше 16, иначе файлы не поместятся"
+
+#: main.rs
+msgid "the folder for temporary files cannot be written to"
+msgstr "в каталог для временных файлов нельзя писать"
+
+#: main.rs
+msgid "online through Tor"
+msgstr "на связи через Tor"
+
+#: main.rs
+msgid "there is no internet, waiting for it"
+msgstr "интернета нет, ждём"
+
+#: main.rs
+msgid "cannot reach Tor, trying again"
+msgstr "до сети Tor не достучаться, пробуем снова"
+
+#: main.rs
+msgid "used: {size} MB, owners with mail: {owners}"
+msgstr "занято: {size} МБ, владельцев с почтой: {owners}"

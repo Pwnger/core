@@ -1,0 +1,163 @@
+[package]
+name = "msgr-fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license = "AGPL-3.0-only"
+
+[package.metadata]
+cargo-fuzz = true
+
+[workspace]
+
+[dependencies]
+libfuzzer-sys = "0.4"
+msgr-core = { path = "../crates/core" }
+msgr-net = { path = "../crates/net" }
+image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp"] }
+zeroize = "1.9.2"
+
+[[bin]]
+name = "seeds"
+path = "src/seeds.rs"
+
+[[bin]]
+name = "store_request"
+path = "src/target.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "store_response"
+path = "src/target.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "sealed"
+path = "src/target.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "pass"
+path = "src/target.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "bridges"
+path = "src/target.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "invite"
+path = "src/target.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "content"
+path = "src/target.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "post"
+path = "src/target.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "roster"
+path = "src/target.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fragment"
+path = "src/target.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "ratchet"
+path = "src/target.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "handshake"
+path = "src/target.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "offline"
+path = "src/target.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "photo"
+path = "src/target.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "voice"
+path = "src/target.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "beacon"
+path = "src/target.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "hpke"
+path = "src/target.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "nearby"
+path = "src/target.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "styled"
+path = "src/target.rs"
+test = false
+doc = false
+bench = false
+
+# The same changes as in the core: tools/vendor.py.
+[patch.crates-io]
+tor-circmgr = { path = "../vendor/tor-circmgr" }
+tor-dirclient = { path = "../vendor/tor-dirclient" }
+tor-dirmgr = { path = "../vendor/tor-dirmgr" }
+tor-hsservice = { path = "../vendor/tor-hsservice" }
+tor-persist = { path = "../vendor/tor-persist" }

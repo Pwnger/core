@@ -1,0 +1,1 @@
+include!("../words/build.rs");

@@ -1,0 +1,37 @@
+[workspace]
+resolver = "3"
+members = ["crates/net", "crates/core", "crates/bluetooth", "crates/words", "crates/bridge", "crates/mailbox"]
+exclude = ["vendor"]
+
+[workspace.package]
+version = "0.1.2"
+edition = "2024"
+publish = false
+license = "AGPL-3.0-only"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+# Set by cargo-fuzz.
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(fuzzing)"] }
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
+
+# What we change in `arti` and why: tools/vendor.py.
+[patch.crates-io]
+tor-circmgr = { path = "vendor/tor-circmgr" }
+tor-dirclient = { path = "vendor/tor-dirclient" }
+tor-dirmgr = { path = "vendor/tor-dirmgr" }
+tor-hsservice = { path = "vendor/tor-hsservice" }
+tor-persist = { path = "vendor/tor-persist" }
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+strip = "symbols"
+
+[profile.dev.package."*"]
+opt-level = 2

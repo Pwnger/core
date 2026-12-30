@@ -1,0 +1,38 @@
+[package]
+name = "msgr-bridge"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lib]
+name = "msgr"
+crate-type = ["cdylib"]
+
+[features]
+# A network on 127.0.0.1 for tests. It must not be in released programs.
+testnet = ["msgr-net/testnet"]
+
+# As in the workspace, only `unsafe` is not forbidden: UniFFI writes some, and a socket comes to us as a number.
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
+
+[dependencies]
+msgr-core = { path = "../core" }
+msgr-net = { path = "../net" }
+msgr-words = { path = "../words" }
+thiserror = "2"
+tokio = { version = "1.55.1", features = ["net", "rt-multi-thread", "sync", "time"] }
+uniffi = "0.33.0"
+zeroize = "1.9.2"
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "bindgen.rs"
+required-features = ["uniffi/cli"]

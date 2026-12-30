@@ -1,0 +1,43 @@
+# Once a week takes what Dependabot does not see: the built-in bridges, the tools that scripts download, `arti` with our changes.
+name: Update
+on:
+  schedule:
+    - cron: '17 3 * * 1'
+  workflow_dispatch:
+permissions:
+  actions: write
+  contents: write
+  pull-requests: write
+jobs:
+  take:
+    runs-on: ubuntu-24.04
+    strategy:
+      # Our changes may not fit a new `arti`: then only its job is red, until somebody looks at patches/.
+      fail-fast: false
+      matrix:
+        include:
+          - branch: tools
+            title: Newest bridges and tools
+            run: python3 tools/bridges.py && python3 tools/deps.py --take
+          - branch: arti
+            title: Newest arti
+            run: python3 tools/vendor.py newest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: ${{ matrix.run }}
+      # A pull request made with this token starts no checks, so they are started by name.
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ matrix.branch }}
+          TITLE: ${{ matrix.title }}
+        run: |
+          git add -A
+          git diff --cached --quiet && exit
+          git checkout -q -b "$BRANCH"
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -qm "$TITLE"
+          git push -qf origin "$BRANCH"
+          gh pr view "$BRANCH" --json state --jq .state 2> /dev/null | grep -qx OPEN ||
+            gh pr create --head "$BRANCH" --title "$TITLE" --body 'Merged by itself once the checks have passed.'
+          gh workflow run ci.yml --ref "$BRANCH"
+          gh pr merge "$BRANCH" --auto --squash
