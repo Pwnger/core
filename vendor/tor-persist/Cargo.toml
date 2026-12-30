@@ -97,7 +97,7 @@ version = "0.9.0"
 version = "0.3.34"
 
 [dependencies.itertools]
-version = "0.15.0"
+version = "0.16.0"
 
 [dependencies.oneshot-fused-workaround]
 version = "0.8.0"
@@ -157,7 +157,7 @@ features = [
 version = "2"
 
 [dev-dependencies.itertools]
-version = "0.15.0"
+version = "0.16.0"
 
 [dev-dependencies.tempfile]
 version = "3"
