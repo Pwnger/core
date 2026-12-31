@@ -10,7 +10,7 @@
 flowchart TB
     subgraph clients [Clients]
         AN[Android<br/>Kotlin] --- BR[UniFFI bridge]
-        AP[iOS<br/>Swift] --- BR
+        AP[iOS, planned<br/>Swift] --- BR
         LG[Linux, Windows, macOS<br/>Rust, GTK 4]
         LC[Console<br/>Rust]
     end
@@ -96,4 +96,4 @@ flowchart LR
     D[Duress password] --> X[Destroys the key,<br/>opens an empty app]
 ```
 
-Next to the database lie the keys of files that open once, encrypted too, and the settings of the program: its look, the lock, the notifications. The settings are not encrypted and hold no names or messages. The entry relays of Tor are kept in the database. The rest of the Tor state, the keys and open files are in memory only.
+Next to the database lie the keys of files that open once, encrypted too, and the settings of the program: its look, the lock, the notifications. The settings are not encrypted and hold no names or messages. On Android, with the fingerprint turned on, the password lies there too, under a key of the system's Keystore that only the fingerprint opens. The entry relays of Tor are kept in the database. The rest of the Tor state, the keys and open files are in memory only.
