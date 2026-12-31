@@ -9,7 +9,7 @@ use std::io::{ErrorKind, Read, Write};
 use std::os::unix::net::UnixStream;
 use std::ptr::NonNull;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use dispatch2::{DispatchQueue, DispatchRetained};
 use msgr_core::client::Client;
@@ -166,8 +166,8 @@ fn listen(central: &CBCentralManager) {
 
 fn beacon(data: &NSDictionary<NSString, AnyObject>) -> Option<(PeerId, u16)> {
     // SAFETY: a constant of the system.
-    let open = data.objectForKey(unsafe { CBAdvertisementDataIsConnectable })?;
-    if !open.downcast_ref::<NSNumber>()?.as_bool() {
+    let open = data.objectForKey(unsafe { CBAdvertisementDataIsConnectable });
+    if open.is_some_and(|o| o.downcast_ref::<NSNumber>().is_some_and(|open| !open.as_bool())) {
         return None;
     }
     // SAFETY: a constant of the system.
@@ -325,18 +325,22 @@ async fn talk(client: Arc<Client>, channel: Ours<CBL2CAPChannel>) -> Option<()> 
             // SAFETY: the channel is open, and its ends are used only here.
             let ends = unsafe { (channel.0.inputStream(), channel.0.outputStream()) };
             if let (Some(from), Some(to)) = ends {
-                carry(&from, &to, &theirs);
+                carry(&from, &to, &theirs, &over);
             }
-            drop(over);
         })
         .ok()?;
     session(client, stream, true).await;
-    // It ends by itself, soon after the session.
-    let _ = ended.await;
+    // Dropped here, or with the whole talk when the mode is switched off, `ended` lets the thread go, stuck or not.
+    let _ = timeout(LINGER, ended).await;
     Some(())
 }
 
-fn carry(from: &NSInputStream, to: &NSOutputStream, socket: &UnixStream) {
+fn carry(
+    from: &NSInputStream,
+    to: &NSOutputStream,
+    socket: &UnixStream,
+    over: &oneshot::Sender<()>,
+) {
     let here = NSRunLoop::currentRunLoop();
     // SAFETY: a constant of the system; this thread owns both ends and the run loop.
     let mode = unsafe {
@@ -346,8 +350,10 @@ fn carry(from: &NSInputStream, to: &NSOutputStream, socket: &UnixStream) {
     };
     from.open();
     to.open();
-    let mut pump = Pump { from, to, socket, inward: vec![], outward: vec![], over: None };
-    while let Some(moved) = autoreleasepool(|_| pump.turn()) {
+    let mut pump = Pump { from, to, socket, inward: vec![], outward: vec![], over: false };
+    while !over.is_closed()
+        && let Some(moved) = autoreleasepool(|_| pump.turn())
+    {
         // shortcut: what we send waits up to 10 ms, for the run loop does not see the socket. A source of its own would,
         // if the radio ever becomes faster than that.
         let soon = || NSDate::dateWithTimeIntervalSinceNow(0.01);
@@ -366,8 +372,8 @@ struct Pump<'a> {
     socket: &'a UnixStream,
     inward: Vec<u8>,
     outward: Vec<u8>,
-    /// Since when our side has nothing more to say.
-    over: Option<Instant>,
+    /// Our side has nothing more to say.
+    over: bool,
 }
 
 impl Pump<'_> {
@@ -396,11 +402,11 @@ impl Pump<'_> {
                 Err(_) => self.inward.clear(),
             }
         }
-        if self.outward.is_empty() && self.over.is_none() {
+        if self.outward.is_empty() && !self.over {
             match socket.read(&mut buf) {
                 Ok(n) if n > 0 => self.outward.extend(buf.get(..n)?),
                 Err(e) if e.kind() == ErrorKind::WouldBlock => {}
-                _ => self.over = Some(Instant::now()),
+                _ => self.over = true,
             }
         }
         if !self.outward.is_empty() && self.to.hasSpaceAvailable() {
@@ -409,16 +415,15 @@ impl Pump<'_> {
             let n = unsafe { self.to.write_maxLength(all, self.outward.len()) };
             moved |= self.outward.drain(..usize::try_from(n).ok()?).count() > 0;
         }
-        if ended(self.to.streamStatus()) {
-            return None;
-        }
-        self.over.is_none_or(|since| since.elapsed() < LINGER).then_some(moved)
+        (!ended(self.to.streamStatus())).then_some(moved)
     }
 }
 
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
+    use std::time::Instant;
+
     use objc2_foundation::NSStream;
 
     use super::*;
@@ -434,36 +439,63 @@ mod tests {
         (from.unwrap(), to.unwrap())
     }
 
-    #[test]
-    fn everything_is_carried_and_then_it_ends() {
-        let (from, to) = bound();
+    /// `carry` with one who lets it go after `patience`. Says how long it took.
+    fn within(
+        patience: Duration,
+        from: &NSInputStream,
+        to: &NSOutputStream,
+        socket: &UnixStream,
+    ) -> Duration {
+        let (over, ended) = oneshot::channel();
+        let (done, wait) = std::sync::mpsc::channel::<()>();
+        std::thread::spawn(move || {
+            let _ = wait.recv_timeout(patience);
+            drop(ended);
+        });
+        let started = Instant::now();
+        carry(from, to, socket, &over);
+        drop(done);
+        started.elapsed()
+    }
+
+    fn sockets() -> (UnixStream, UnixStream) {
         let (ours, theirs) = UnixStream::pair().unwrap();
+        ours.set_read_timeout(Some(Duration::from_secs(20))).unwrap();
         theirs.set_nonblocking(true).unwrap();
+        (ours, theirs)
+    }
+
+    #[test]
+    fn everything_is_carried() {
+        let ((from, to), (ours, theirs)) = (bound(), sockets());
         let sent: Vec<u8> = (0..300_000_u32).map(|n| (n % 251) as u8).collect();
+        let mut got = vec![0; sent.len()];
         std::thread::scope(|all| {
             all.spawn(|| {
                 (&ours).write_all(&sent).unwrap();
                 ours.shutdown(std::net::Shutdown::Write).unwrap();
             });
-            all.spawn(|| {
-                let mut got = vec![];
-                (&ours).read_to_end(&mut got).unwrap();
-                assert!(got == sent, "{} of {} bytes", got.len(), sent.len());
-            });
-            let started = Instant::now();
-            carry(&from, &to, &theirs);
-            drop(theirs);
-            assert!(started.elapsed() > LINGER, "our last words need time");
+            all.spawn(|| (&ours).read_exact(&mut got).unwrap());
+            within(Duration::from_secs(10), &from, &to, &theirs);
         });
+        assert!(got == sent);
     }
 
     #[test]
     fn whoever_hangs_up_ends_it() {
-        let ((from, far), (_near, to)) = (bound(), bound());
-        let (_ours, theirs) = UnixStream::pair().unwrap();
-        theirs.set_nonblocking(true).unwrap();
+        let ((from, far), (_near, to), (_ours, theirs)) = (bound(), bound(), sockets());
         far.open();
         far.close();
-        carry(&from, &to, &theirs);
+        let took = within(Duration::from_secs(20), &from, &to, &theirs);
+        assert!(took < Duration::from_secs(10), "{took:?}");
+    }
+
+    #[test]
+    fn whoever_stops_reading_does_not_hold_it() {
+        let ((from, _far), (_near, to), (ours, theirs)) = (bound(), bound(), sockets());
+        (&ours).write_all(&[7; 6000]).unwrap();
+        drop(ours);
+        let took = within(Duration::from_secs(1), &from, &to, &theirs);
+        assert!(took < Duration::from_secs(5), "{took:?}");
     }
 }
