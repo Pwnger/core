@@ -18,6 +18,7 @@ use crate::model::{
     Spot,
 };
 use crate::outbox;
+use crate::sets::Pack;
 
 /// Seven chunks: with its nonce, tag and key a piece fits a 128 KiB page of the database. Eight would
 /// be a few bytes too long and take twice the room.
@@ -69,6 +70,8 @@ pub(crate) fn most(kind: Kind) -> usize {
         Kind::Photo { .. } | Kind::Voice { .. } => SMALL,
         Kind::Video { .. } | Kind::Circle { .. } | Kind::File => MAX_FILE,
         Kind::Spot => 12,
+        Kind::Sticker { .. } => 256 << 10,
+        Kind::Set { .. } => msgr_pack::MOST,
     }
 }
 
@@ -78,8 +81,9 @@ pub fn advised(people: usize) -> u32 {
     u32::try_from(220_000 * 300 / people.max(1)).unwrap_or(u32::MAX).min(MAX_FILE as u32)
 }
 
-/// Bytes of a file's name.
-pub(crate) const NAME: usize = 200;
+/// Bytes of a file's name. Encrypted home folders take 143, and on Windows many programs open nothing whose whole path is
+/// longer than 260 signs: a name must leave room for the folders.
+pub(crate) const NAME: usize = 120;
 
 type Raw = std::result::Result<Option<Zeroizing<Vec<u8>>>, DbError>;
 
@@ -230,12 +234,11 @@ pub(crate) fn keep(t: &mut Tx<'_>, blob: u64, draft: &Draft) -> Result<Blob> {
     Ok(header)
 }
 
-/// Names come from other people: no paths, nothing invisible, nothing hidden.
+/// Names come from other people: no paths, nothing invisible, nothing hidden, no piles of marks over a letter.
 pub fn file_name(name: &str) -> String {
-    let shown = |c: &char| !crate::content::unseen(*c);
-    let plain =
+    let path =
         |c| if matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|') { '_' } else { c };
-    let name: String = name.chars().filter(shown).map(plain).collect();
+    let name: String = crate::content::plain(name, usize::MAX).chars().map(path).collect();
     let edge = |c: char| c.is_whitespace() || c == '.';
     let name = name.trim_matches(edge);
     let (stem, ext) = match name.rsplit_once('.') {
@@ -261,13 +264,19 @@ pub fn file_name(name: &str) -> String {
     }
 }
 
+fn disk(e: std::io::Error) -> ClientError {
+    match e.kind() {
+        std::io::ErrorKind::NotFound => ClientError::NotFound,
+        _ => DbError::from(e).into(),
+    }
+}
+
 /// Only a file: a pipe would never open.
 pub(crate) fn open_file(path: &Path) -> Result<File> {
-    let gone = |_| ClientError::NotFound;
-    if !std::fs::metadata(path).map_err(gone)?.is_file() {
+    if !std::fs::metadata(path).map_err(disk)?.is_file() {
         return Err(ClientError::NotFound);
     }
-    File::open(path).map_err(gone)
+    File::open(path).map_err(disk)
 }
 
 impl Client {
@@ -277,15 +286,15 @@ impl Client {
         if self.db.is_at(to) || to.file_name().is_none() {
             return Err(ClientError::BadInput);
         }
-        let mut draft = to.as_os_str().to_owned();
-        draft.push(format!(".{:08x}.part", u32::from_be_bytes(random()?)));
-        let draft = Path::new(&draft);
-        let io = |_| ClientError::Db(DbError::Io);
+        // Its own short name: a long one with something added might not fit where the name itself does. In sight, because
+        // after a power cut a piece of an opened file is left there.
+        let draft = to.with_file_name(format!("pwnger-{:08x}.part", u32::from_be_bytes(random()?)));
+        let draft = draft.as_path();
         // What has this name already is not ours to delete.
-        let file = private().create_new(true).open(draft).map_err(io)?;
-        let made = file.try_clone().map_err(io).and_then(fill).and_then(|()| {
-            file.sync_all().map_err(io)?;
-            std::fs::rename(draft, to).map_err(io)
+        let file = private().create_new(true).open(draft).map_err(disk)?;
+        let made = file.try_clone().map_err(disk).and_then(fill).and_then(|()| {
+            file.sync_all().map_err(disk)?;
+            std::fs::rename(draft, to).map_err(disk)
         });
         match made {
             // Not every disk can do it, and the file is there anyway.
@@ -297,9 +306,7 @@ impl Client {
 
     /// Saves to the device what the program has made of a file itself, a sound in a common format.
     pub fn save_made(&self, data: &[u8], to: &Path) -> Result<()> {
-        self.write_out(to, |mut file| {
-            file.write_all(data).map_err(|_| ClientError::Db(DbError::Io))
-        })
+        self.write_out(to, |mut file| file.write_all(data).map_err(disk))
     }
 
     /// Saves a file from a chat to the device, part by part: it may be bigger than the memory.
@@ -310,10 +317,18 @@ impl Client {
         self.write_out(to, |mut file| {
             for at in (0..size).step_by(PIECE) {
                 let part = Zeroizing::new(self.read_part(blob, at, PIECE as u32, whole)?);
-                file.write_all(&part).map_err(|_| ClientError::Db(DbError::Io))?;
+                file.write_all(&part).map_err(disk)?;
             }
             Ok(())
-        })
+        })?;
+        // Windows asks before it runs what has come from other people, and only this mark tells it. Not every disk keeps it.
+        #[cfg(windows)]
+        {
+            let mut mark = to.as_os_str().to_owned();
+            mark.push(":Zone.Identifier");
+            let _ = std::fs::write(mark, "[ZoneTransfer]\r\nZoneId=3\r\n");
+        }
+        Ok(())
     }
 
     /// An empty file. It lives until the restart unless a letter or a draft takes it.
@@ -336,10 +351,13 @@ impl Client {
 
     /// Copies a file of the device into the database by parts and sends it as it is.
     pub fn send_path(&self, chat: u32, to: Option<u64>, path: &Path) -> Result<()> {
-        let io = |_| ClientError::Db(DbError::Io);
+        // A set of stickers goes as what it is, or not at all: as a mere file it could not be added.
+        if path.extension().is_some_and(|e| e.eq_ignore_ascii_case(msgr_pack::EXTENSION)) {
+            return self.send_set(chat, to, &Pack::at(path)?);
+        }
         let mut from = open_file(path)?;
         // Before copying hundreds of megabytes.
-        let size = from.metadata().map_err(io)?.len().try_into().unwrap_or(u32::MAX);
+        let size = from.metadata().map_err(disk)?.len().try_into().unwrap_or(u32::MAX);
         if size as usize > MAX_FILE {
             return Err(ClientError::TooLarge);
         }
@@ -347,7 +365,7 @@ impl Client {
         let blob = self.new_file()?;
         let sent = (|| {
             let (mut at, mut part) = (0u32, Vec::new());
-            while (&mut from).take(1 << 20).read_to_end(&mut part).map_err(io)? > 0 {
+            while (&mut from).take(1 << 20).read_to_end(&mut part).map_err(disk)? > 0 {
                 self.write_file(blob, at, &part)?;
                 // Fits: the limit has just been checked.
                 at += part.len() as u32;
@@ -555,6 +573,41 @@ mod tests {
         assert!(a.db.write(|t| t.keys(&m::piece(blob, 0)[..9])).unwrap().is_empty());
     }
 
+    /// Names have limits of their own on every system, and the path to them another.
+    #[test]
+    fn long_names_and_paths_are_told_apart_from_a_broken_disk() {
+        let (dir, a, b) = friends("names");
+        let long = |end: &str| dir.0.join(format!("{}{end}", "я".repeat((255 - end.len()) / 2)));
+        let from = long("a.pdf");
+        std::fs::write(&from, [7; 9]).unwrap();
+        a.send_path(1, None, &from).unwrap();
+        carry(&a, &b);
+        let Body::Media { blob, name, .. } = last(&b).body else { panic!() };
+        assert!(name.len() <= NAME && name.ends_with("я.pdf") && name == file_name(&name));
+        // The longest name there can be is written as well, and nothing else stays beside it.
+        let to = long("b.pdf");
+        b.save_file(blob, &to).unwrap();
+        assert_eq!(std::fs::read(&to).unwrap(), [7; 9]);
+        let parts = std::fs::read_dir(&dir.0).unwrap().flatten();
+        assert!(!parts.into_iter().any(|e| e.file_name().to_string_lossy().ends_with(".part")));
+        let too_long = Some(ClientError::Db(DbError::LongName));
+        let deep = "folder/".repeat(700);
+        for to in [dir.0.join("я".repeat(128)), dir.0.join(deep)] {
+            assert_eq!(b.save_file(blob, &to).err(), too_long);
+            assert_eq!(a.send_path(1, None, &to).err(), too_long);
+        }
+        assert_eq!(b.save_file(blob, &dir.0.join("none/x")).err(), Some(ClientError::NotFound));
+        for (kind, told) in [
+            (std::io::ErrorKind::StorageFull, DbError::Full),
+            (std::io::ErrorKind::QuotaExceeded, DbError::Full),
+            (std::io::ErrorKind::PermissionDenied, DbError::Denied),
+            (std::io::ErrorKind::ReadOnlyFilesystem, DbError::Denied),
+            (std::io::ErrorKind::TimedOut, DbError::Io),
+        ] {
+            assert_eq!(DbError::from(std::io::Error::from(kind)), told);
+        }
+    }
+
     #[test]
     fn a_piece_fits_its_page() {
         // Page 128 KiB: 12 bytes of its own, the key, the nonce and the tag.
@@ -644,7 +697,7 @@ mod tests {
         drop(a);
         let a = Client::open(&dir.0.join("0"), "x", crate::testkit::options(&dir)).unwrap();
         assert!(a.file_size(lost).is_err(), "nobody took it");
-        let draft = Draft { text: "и слова".into(), file: Some(file.clone()) };
+        let draft = Draft { text: "и слова".into(), file: Some(file.clone()), list: None };
         assert_eq!(a.draft(1).unwrap(), draft);
         assert_eq!(a.file_size(file.blob).unwrap() as usize, PIECE + 2);
         // Cut shorter: the whole one is no longer needed.
@@ -652,7 +705,7 @@ mod tests {
         a.attach(1, Some(new.clone())).unwrap();
         assert!(a.file_size(file.blob).is_err());
         a.send_file(1, None, new.clone()).unwrap();
-        assert_eq!(a.draft(1).unwrap(), Draft { text: "и слова".into(), file: None });
+        assert_eq!(a.draft(1).unwrap(), Draft { text: "и слова".into(), ..Draft::default() });
         assert_eq!(a.media(new.blob).unwrap(), Some(vec![9; 9]));
         a.attach(1, Some(film(&a, &[1]))).unwrap();
         a.remove_contact(1).unwrap();
@@ -840,7 +893,7 @@ mod tests {
             std::fs::remove_file(file).unwrap();
         }
         let b = Client::open(&dir.0.join("1"), "x", crate::testkit::options(&dir)).unwrap();
-        assert_eq!(b.draft(1).unwrap(), Draft { text: "и слова".into(), file: None });
+        assert_eq!(b.draft(1).unwrap(), Draft { text: "и слова".into(), ..Draft::default() });
         let all = b.messages(1, 9).unwrap();
         assert_eq!(b.media(all[0].seq).unwrap(), Some(bytes(SMALL + 5)), "ordinary files stay");
         assert_eq!(all[1].status, MessageStatus::Failed);
@@ -872,7 +925,8 @@ mod tests {
             ("../../etc/passwd", "_.._etc_passwd"),
             (" .bashrc", "bashrc"),
             ("фото\u{202e}gpj.exe", "фотоgpj.exe"),
-            ("a\nb\0.txt", "ab.txt"),
+            ("a\nb\0.txt", "a b.txt"),
+            ("a\u{301}\u{301}\u{301}\u{301}\u{301}.txt", "á\u{301}\u{301}.txt"),
             ("...", "file"),
             ("CON.pdf", "_CON.pdf"),
             ("aux", "_aux"),
@@ -886,13 +940,14 @@ mod tests {
         assert!(long.len() <= NAME && long.ends_with("ы.docx"));
         assert_eq!(file_name(&long), long);
         // It becomes a device only when the end is cut off.
-        assert_eq!(file_name(&format!("CON{}X", " ".repeat(NAME - 3))), "_CON");
+        let far = format!("CON{}{}", " .".repeat(NAME / 2), "X".repeat(20));
+        assert_eq!(file_name(&far), "_CON");
         let device = file_name(&format!("con.{}.pdf", "a".repeat(NAME)));
         assert!(device.len() == NAME && device.starts_with("_con.") && device.ends_with(".pdf"));
         let cut = file_name(&format!("{}. {}", "a".repeat(NAME - 2), "b".repeat(40)));
         assert_eq!(cut, "a".repeat(NAME - 2));
         // A space that is not of ASCII is one too.
-        assert_eq!(file_name(&format!("{}\u{a0}b", "a".repeat(NAME - 2))), "a".repeat(NAME - 2));
+        assert_eq!(file_name(&format!("{}\u{a0}b", "a".repeat(NAME - 1))), "a".repeat(NAME - 1));
     }
 
     #[test]

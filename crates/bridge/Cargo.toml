@@ -25,6 +25,9 @@ panic = "deny"
 indexing_slicing = "deny"
 
 [dependencies]
+msgr-stickers = { path = "../stickers" }
+msgr-pack = { path = "../pack" }
+msgr-emoji = { path = "../emoji" }
 msgr-core = { path = "../core" }
 msgr-net = { path = "../net" }
 msgr-words = { path = "../words" }
@@ -32,6 +35,9 @@ thiserror = "2"
 tokio = { version = "1.55.1", features = ["net", "rt-multi-thread", "sync", "time"] }
 uniffi = "0.33.0"
 zeroize = "1.9.2"
+
+[dev-dependencies]
+image = { version = "0.25.10", default-features = false, features = ["png"] }
 
 [[bin]]
 name = "uniffi-bindgen"

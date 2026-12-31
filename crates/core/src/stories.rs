@@ -721,6 +721,7 @@ impl Client {
         if reaction && !is_emoji(text.raw()) {
             return Err(ClientError::BadInput);
         }
+        let text = text.hide_marked();
         self.post_as(contact, None, Some(About { id: *id, reaction }), |t, _| {
             // Its author may have taken it back this very moment.
             if t.has(&key)? { Ok(Body::Text(text)) } else { Err(ClientError::NotFound) }

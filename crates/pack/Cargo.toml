@@ -1,0 +1,15 @@
+[package]
+name = "msgr-pack"
+description = "Stickers and sets of them: one strict form, its check and its making. Builds for WebAssembly too"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+msgr-emoji = { path = "../emoji" }
+image = { version = "0.25.10", default-features = false, features = ["gif", "jpeg", "png", "webp"] }
+image-webp = "0.2.5"

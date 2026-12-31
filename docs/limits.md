@@ -46,7 +46,9 @@ What Pwnger does not protect from, and what does not work the way people may exp
 - Contacts added after a backup was made are not in it.
 - The file of the database shows the number of chats and messages, but no names and no content.
 - One identity must not run on two devices at once.
+- The name of a received file is cut to 120 bytes, its ending stays.
+- A set of stickers holds up to 30 of them. One heavier than 2 MiB moves only while both people are online. Its author can mark it: the pictures are checked for their form, not for what they show.
 
 ## Features that are missing
 
-Calls, stickers, message editing, several devices with one identity.
+Calls, message editing, several devices with one identity.

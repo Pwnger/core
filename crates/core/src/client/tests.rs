@@ -285,7 +285,7 @@ fn what_is_sent_leaves_the_draft_with_it() {
     let (whole, cut) = (file(b"long voice"), file(b"voice"));
     a.attach(1, Some(whole.clone())).unwrap();
     a.send_made(1, None, cut, Some(whole.blob)).unwrap();
-    assert_eq!(a.draft(1).unwrap(), Draft { text: "другое".into(), file: None });
+    assert_eq!(a.draft(1).unwrap(), Draft { text: "другое".into(), ..Draft::default() });
     assert!(a.file_size(whole.blob).is_err());
 }
 

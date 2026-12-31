@@ -53,8 +53,8 @@ pub(crate) fn beside(db: &Path) -> [PathBuf; 2] {
     })
 }
 
-fn disk(_: std::io::Error) -> DbError {
-    DbError::Io
+fn disk(e: std::io::Error) -> DbError {
+    e.into()
 }
 
 /// Without this a new file may lose its name together with the power.

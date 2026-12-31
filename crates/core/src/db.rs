@@ -55,7 +55,26 @@ pub enum DbError {
     Damaged,
     /// The database of another version of the program.
     Version,
+    /// The name or the whole path is longer than the system or this disk takes.
+    LongName,
+    /// No room is left, or no more of it is given to this person.
+    Full,
+    /// The place cannot be read or written by this person.
+    Denied,
     Io,
+}
+
+/// What a person can do something about is told apart, the rest is "a disk error".
+impl From<std::io::Error> for DbError {
+    fn from(e: std::io::Error) -> Self {
+        use std::io::ErrorKind as Kind;
+        match e.kind() {
+            Kind::InvalidFilename => Self::LongName,
+            Kind::StorageFull | Kind::QuotaExceeded => Self::Full,
+            Kind::PermissionDenied | Kind::ReadOnlyFilesystem => Self::Denied,
+            _ => Self::Io,
+        }
+    }
 }
 
 impl std::fmt::Display for DbError {
@@ -67,7 +86,11 @@ impl std::fmt::Display for DbError {
 impl std::error::Error for DbError {}
 
 macro_rules! io_errors {
-    ($($t:ty),*) => { $(impl From<$t> for DbError { fn from(_: $t) -> Self { Self::Io } })* };
+    ($($t:ty),*) => { $(impl From<$t> for DbError {
+        fn from(e: $t) -> Self {
+            if let redb::Error::Io(e) = e.into() { e.into() } else { Self::Io }
+        }
+    })* };
 }
 io_errors!(redb::TransactionError, redb::TableError, redb::StorageError, redb::CommitError);
 
@@ -264,7 +287,7 @@ impl Db {
             if matches!(held, Err(redb::DatabaseError::DatabaseAlreadyOpen)) {
                 return Err(DbError::Busy);
             }
-            let old = set_aside(path).map_err(|_| DbError::Io)?;
+            let old = set_aside(path)?;
             // shortcut: killed right between the two renames, only `.oldN` is there. Android forbids hard links.
             let named = publish(draft, path);
             if let (Err(_), Some(old)) = (&named, old) {
@@ -313,7 +336,7 @@ impl Db {
     ) -> Result<Self, DbError> {
         let key = Zeroizing::new(random()?);
         let keys = Keyring::new(draft, &key);
-        private().create_new(true).open(draft).map_err(|_| DbError::Io)?;
+        private().create_new(true).open(draft)?;
         let db = builder().create(draft).map_err(|_| DbError::Io)?;
         let tx = db.begin_write()?;
         {
@@ -353,10 +376,10 @@ impl Db {
             return Err(DbError::Missing);
         }
         // The files of keys lie beside the database itself, not beside a link to it.
-        let path = &std::fs::canonicalize(path).map_err(|_| DbError::Io)?;
+        let path = &std::fs::canonicalize(path)?;
         let db = builder().open(path).map_err(|e| match e {
             redb::DatabaseError::DatabaseAlreadyOpen => DbError::Busy,
-            redb::DatabaseError::Storage(redb::StorageError::Io(_)) => DbError::Io,
+            redb::DatabaseError::Storage(redb::StorageError::Io(e)) => e.into(),
             _ => DbError::Damaged,
         })?;
         let opened = try_password(&db.begin_read()?.open_table(DATA)?, password)?;
@@ -820,7 +843,7 @@ fn replace(
             lock,
             fresh,
             |t| fresh(t, quiet),
-            |draft, path| std::fs::rename(draft, path).map_err(|_| DbError::Io),
+            |draft, path| std::fs::rename(draft, path).map_err(DbError::from),
         )
     };
     let made = make().or_else(|_| {
@@ -993,7 +1016,7 @@ fn publish(draft: &Path, path: &Path) -> Result<(), DbError> {
         Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => Err(DbError::Exists),
         // A file system without hard links.
         Err(_) if path.exists() => Err(DbError::Exists),
-        Err(_) => std::fs::rename(draft, path).map_err(|_| DbError::Io),
+        Err(_) => std::fs::rename(draft, path).map_err(DbError::from),
     }
 }
 
@@ -1731,7 +1754,7 @@ mod tests {
             full.store(true, std::sync::atomic::Ordering::Relaxed);
             *db.db.lock().unwrap() = Some(Arc::new(broken));
             let put = |t: &mut Tx<'_>| t.put(b"b", &vec![7u8; 1 << 20]);
-            assert_eq!(db.write::<_, DbError>(put).err(), Some(DbError::Io));
+            assert_eq!(db.write::<_, DbError>(put).err(), Some(DbError::Full));
         };
         fail();
         assert_eq!(db.get::<u8>(b"c").unwrap(), Some(1));

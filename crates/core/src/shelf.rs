@@ -9,7 +9,7 @@ use msgr_net::crypto::{Key, expand};
 
 use crate::client::{Client, ClientError, Event, Result, chats, now_ms};
 use crate::db::{DbError, argon2id};
-use crate::model::{self as m, Body, Channel, Corner, Fading, Group, Message, Settings};
+use crate::model::{self as m, Body, Channel, Corner, Fading, Group, Kind, Message, Settings};
 use crate::stories::Loaded;
 
 /// Anything shorter, and an ordinary search would keep opening what is hidden.
@@ -255,7 +255,14 @@ impl Client {
         if words.is_empty() {
             return Ok(Vec::new());
         }
-        let has = |msg: &Message| matches!(&msg.body, Body::Text(t) if t.plain().to_lowercase().contains(&words));
+        let has = |msg: &Message| {
+            let text = match &msg.body {
+                Body::Text(text) => text.plain(),
+                Body::List(list) => list.lines(),
+                _ => return false,
+            };
+            text.to_lowercase().contains(&words)
+        };
         let mut all = Vec::new();
         let newest = |all: &mut Vec<Found>| {
             all.sort_by_key(|f| std::cmp::Reverse((f.message.time_ms, f.message.seq)));
@@ -271,11 +278,29 @@ impl Client {
         })?;
         newest(&mut all);
         for found in &mut all {
-            if let Body::Text(text) = &found.message.body {
-                found.excerpt = excerpt(&text.plain(), &words);
+            match &found.message.body {
+                Body::Text(text) => found.excerpt = excerpt(&text.veiled(), &words),
+                Body::List(list) => found.excerpt = excerpt(&list.lines(), &words),
+                _ => {}
             }
         }
         self.name_authors(all.iter_mut().map(|f| &mut f.message))?;
+        Ok(all)
+    }
+
+    /// All photos, voices, videos and files of a chat that lie here, the earliest first. What opens only once is not among them.
+    pub fn gallery(&self, chat: u32) -> Result<Vec<Message>> {
+        self.shown(chat)?;
+        let mut all = Vec::new();
+        self.look_through(Some(chat), |_, message| {
+            if let Body::Media { kind, ready: true, once: false, .. } = message.body
+                && !matches!(kind, Kind::Sticker { .. } | Kind::Set { .. })
+            {
+                all.push(message);
+            }
+        })?;
+        all.sort_by_key(|m| (m.time_ms, m.seq));
+        self.name_authors(&mut all)?;
         Ok(all)
     }
 
@@ -472,6 +497,37 @@ mod tests {
         assert!(!a.shows_file(blob).unwrap());
         a.reveal("тихий омут").unwrap();
         assert!(a.shows_file(blob).unwrap());
+    }
+
+    #[test]
+    fn the_gallery_has_what_can_be_opened_again_from_the_earliest_on() {
+        use crate::model::Kind;
+        let (_dir, a, _b) = friends("gallery");
+        let send = |kind, once| a.answer_media(1, None, vec![7; 100], kind, once).unwrap();
+        send(Kind::File, false);
+        a.send_text(1, "между ними").unwrap();
+        send(Kind::Voice { ms: 5 }, true);
+        send(Kind::Voice { ms: 7 }, false);
+        let kinds = || {
+            let kind =
+                |m: Message| if let Body::Media { kind, .. } = m.body { Some(kind) } else { None };
+            a.gallery(1).unwrap().into_iter().map(kind).collect::<Vec<_>>()
+        };
+        assert_eq!(kinds(), [Some(Kind::File), Some(Kind::Voice { ms: 7 })]);
+        a.hide(1, "тихий омут").unwrap();
+        assert_eq!(a.gallery(1).err(), Some(ClientError::NotFound));
+    }
+
+    #[test]
+    fn hidden_words_are_found_and_stay_hidden() {
+        let (_dir, a, _b) = friends("search-hidden");
+        a.set_draft(1, "код **семь семь** ").unwrap();
+        a.send_text(1, "код **семь семь**").unwrap();
+        assert!(a.draft(1).unwrap().text.is_empty(), "the draft that was sent is forgotten");
+        let found = a.search("семь", None).unwrap();
+        assert_eq!(found[0].excerpt, "код ▒▒▒▒ ▒▒▒▒");
+        let Body::Text(text) = &found[0].message.body else { panic!() };
+        assert_eq!(text.plain(), "код семь семь");
     }
 
     /// Many that are over already do not push out the one that is still here.

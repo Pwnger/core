@@ -105,12 +105,12 @@ fn letters_fade_once_read_and_delivered() {
     // A reaction that comes later than that.
     let late = crate::model::Reaction {
         peer: b.fingerprint(),
-        emoji: "👍".into(),
+        said: crate::model::Said::Smile("👍".into()),
         time_ms: u64::MAX,
         id: [9; 16],
     };
     let put = |t: &mut Tx<'_>| {
-        crate::reactions::put(t, 1, &newest.tag, late.clone(), &mut Default::default())
+        crate::reactions::put(t, 1, &newest.tag, late.clone(), false, &mut Default::default())
     };
     a.db.write(put).unwrap();
     assert_eq!(traces(&a, 1), [1, 0, 0, 0]);

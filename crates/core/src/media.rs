@@ -6,7 +6,7 @@ use std::path::Path;
 
 use image::codecs::jpeg::{JpegDecoder, JpegEncoder};
 use image::imageops::FilterType;
-use image::{DynamicImage, ImageDecoder, ImageReader, Limits};
+use image::{DynamicImage, ImageDecoder, ImageFormat, ImageReader, Limits};
 use zeroize::Zeroizing;
 
 use crate::client::{ClientError, Result};
@@ -18,9 +18,6 @@ const MAX_SIDE: u32 = 2048;
 const DRAFT_SIDE: u32 = 3072;
 /// The side of the photo of a person.
 pub const FACE: u16 = 512;
-/// The source from a phone: up to 100 MP, otherwise a "bomb" would take all the memory.
-const MAX_SOURCE_SIDE: u32 = 16_384;
-const MAX_DECODE: u64 = 400 << 20;
 
 pub const VOICE_RATE: u32 = 16_000;
 /// 20 ms.
@@ -43,27 +40,21 @@ pub fn read_most(path: &Path, max: usize) -> Result<Vec<u8>> {
     if raw.len() > max { Err(ClientError::TooLarge) } else { Ok(raw) }
 }
 
-fn decode(raw: &[u8], side: u32) -> Result<DynamicImage> {
-    let bad = |_| ClientError::BadInput;
-    let mut reader = ImageReader::new(Cursor::new(raw))
-        .with_guessed_format()
-        .map_err(|_| ClientError::BadInput)?;
-    let mut limits = Limits::default();
-    limits.max_image_width = Some(side);
-    limits.max_image_height = Some(side);
-    limits.max_alloc = Some(MAX_DECODE);
-    reader.limits(limits);
-    let mut decoder = reader.into_decoder().map_err(bad)?;
-    // The rotation is stored in EXIF, which we throw away: we apply it to the pixels themselves.
-    let orientation = decoder.orientation().map_err(bad)?;
-    let mut image = DynamicImage::from_decoder(decoder).map_err(bad)?;
-    image.apply_orientation(orientation);
-    Ok(image)
+/// Any picture of the person themselves.
+fn decode(raw: &[u8]) -> Result<DynamicImage> {
+    msgr_pack::decode(raw).ok_or(ClientError::BadInput)
+}
+
+/// A photo from somebody. Ours are always JPEG: the decoders of other forms are none of a stranger's business, and that of
+/// animated WebP panics on a file made for it.
+fn received(raw: &[u8]) -> Result<DynamicImage> {
+    let reader = ImageReader::with_format(Cursor::new(raw), ImageFormat::Jpeg);
+    msgr_pack::pixels(reader, MAX_SIDE).ok_or(ClientError::BadInput)
 }
 
 /// Prepares a photo for sending: rotation, downscaling, a new JPEG without metadata.
 pub fn prepare_photo(raw: &[u8]) -> Result<(Vec<u8>, Kind)> {
-    ready(decode(raw, MAX_SOURCE_SIDE)?)
+    ready(decode(raw)?)
 }
 
 /// The same for a photo that has been changed on the screen.
@@ -87,7 +78,7 @@ fn ready(mut image: DynamicImage) -> Result<(Vec<u8>, Kind)> {
 /// The middle of a picture for the photo of a person: `FACE` × `FACE`, JPEG without metadata.
 pub fn prepare_face(raw: &[u8]) -> Result<Vec<u8>> {
     let side = u32::from(FACE);
-    let image = decode(raw, MAX_SOURCE_SIDE)?.resize_to_fill(side, side, FilterType::Triangle);
+    let image = decode(raw)?.resize_to_fill(side, side, FilterType::Triangle);
     to_jpeg(&image, 64 << 10)
 }
 
@@ -160,13 +151,13 @@ pub struct Picture {
 
 /// A received photo, to be shown.
 pub fn open_photo(raw: &[u8]) -> Result<Picture> {
-    let rgba = decode(raw, MAX_SIDE)?.into_rgba8();
+    let rgba = received(raw)?.into_rgba8();
     Ok(Picture { width: rgba.width(), height: rgba.height(), rgba: rgba.into_raw() })
 }
 
 /// A photo of our own as it is before it is changed and sent, turned the way it was taken.
 pub fn draft_photo(raw: &[u8]) -> Result<Picture> {
-    let image = decode(raw, MAX_SOURCE_SIDE)?;
+    let image = decode(raw)?;
     let fits = image.width().max(image.height()) <= DRAFT_SIDE;
     let side = DRAFT_SIDE;
     let image = if fits { image } else { image.resize(side, side, FilterType::Triangle) };
@@ -176,7 +167,7 @@ pub fn draft_photo(raw: &[u8]) -> Result<Picture> {
 
 /// A smaller one for a list, where many of them are kept in memory at once.
 pub fn preview_photo(raw: &[u8], side: u32) -> Result<Picture> {
-    let image = decode(raw, MAX_SIDE)?;
+    let image = received(raw)?;
     let fits = image.width().max(image.height()) <= side;
     let rgba = if fits { image } else { image.thumbnail(side, side) }.into_rgba8();
     Ok(Picture { width: rgba.width(), height: rgba.height(), rgba: rgba.into_raw() })

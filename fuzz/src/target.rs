@@ -12,6 +12,7 @@ use msgr_core::envelope::{Assembly, parse_fragment};
 use msgr_core::handshake::{Pending, Prekey, accept, finish, respond};
 use msgr_core::identity::{Identity, Seed};
 use msgr_core::invite::Invite;
+use msgr_core::model::Checklist;
 use msgr_core::ratchet::Ratchet;
 use msgr_core::styled::{Styled, links};
 use msgr_core::{lan, media, offline};
@@ -42,6 +43,8 @@ static TARGET: LazyLock<Target> = LazyLock::new(|| {
         "handshake" => handshake,
         "offline" => offline_records,
         "photo" => photo,
+        "sticker" => sticker,
+        "pack" => pack,
         "voice" => voice,
         "beacon" => beacon,
         "hpke" => hpke,
@@ -61,6 +64,16 @@ fn styled(d: &[u8]) {
     assert!(plain.chars().all(|c| !c.is_control() || c == '\n' || c == '\t'));
     assert_eq!(Styled::new(&plain, &one.runs()), one);
     assert_eq!(one.trim().plain(), plain.trim());
+    assert_eq!(one.veiled().chars().count(), plain.chars().count());
+    assert!(one.head().is_none_or(|head| plain.starts_with(&head.plain()) && head != one));
+    // Whatever is typed, only asterisks go.
+    let words = |t: &str| t.chars().filter(|c| *c != '*').collect::<String>();
+    assert_eq!(words(&one.hide_marked().plain()), words(&plain));
+    // Everybody has to see the same points under the same numbers.
+    if let Some(list) = Checklist::read(&text) {
+        assert!((1..=32).contains(&list.points.len()));
+        assert_eq!(Checklist::read(&list.lines()).as_ref(), Some(&list));
+    }
     let mut before = 0;
     for link in links(&plain) {
         assert!(before <= link.start && !plain[link.start..link.end].is_empty());
@@ -239,6 +252,52 @@ fn photo(d: &[u8]) {
     }
     // What is taken for the photo of a person has to be drawn afterwards.
     assert!(!media::is_face(d) || open.is_ok_and(|p| (p.width, p.height) == (512, 512)));
+}
+
+/// With a right length and weight: otherwise hardly anything would get past them. Whatever passes the check, the decoder must
+/// not panic, though that would be caught.
+fn sticker(d: &[u8]) {
+    use msgr_pack::{Player, WEIGHTS, check};
+    let mut file = d.to_vec();
+    let Some(weight) = WEIGHTS.into_iter().find(|w| file.len() <= *w) else { return };
+    let len = (file.len() as u32).saturating_sub(8).to_le_bytes();
+    if let Some(place) = file.get_mut(4..8) {
+        place.copy_from_slice(&len);
+    }
+    file.resize(weight, 0);
+    let Some(kind) = check(&file) else { return };
+    if let Some(mut player) = Player::open(file, kind, false) {
+        while let Some(frame) = player.next(320) {
+            assert_eq!(frame.rgba.len(), frame.width as usize * frame.height as usize * 4);
+        }
+    }
+}
+
+/// The table of a set. For the same contents there is only one: written anew it is the same.
+fn pack(d: &[u8]) {
+    use msgr_pack::{HEAD, MOST, Set};
+    let mut head = d.to_vec();
+    head.resize(HEAD, 0);
+    // Whole files are read by the same function and then by that of `sticker`.
+    let _ = Set::read(d);
+    let Some(set) = Set::table(&head) else { return };
+    let mut again = b"pwngerStick\x01".to_vec();
+    let text = |out: &mut Vec<u8>, text: &str| {
+        out.push(text.len() as u8);
+        out.extend_from_slice(text.as_bytes());
+    };
+    again.push(set.stickers.len() as u8);
+    text(&mut again, &set.name);
+    for (n, sticker) in set.stickers.iter().enumerate() {
+        let place = set.place(n).unwrap();
+        assert!(place.end <= MOST);
+        again.push((place.len() >> 16) as u8);
+        text(&mut again, &sticker.word);
+        again.push(sticker.emoji.len() as u8);
+        sticker.emoji.iter().for_each(|e| text(&mut again, e));
+    }
+    again.resize(HEAD, 0);
+    assert!(again == head);
 }
 
 fn voice(d: &[u8]) {

@@ -145,12 +145,28 @@ msgid "The database was made by another version of the program"
 msgstr "Базу создала другая версия программы"
 
 #: client.rs
+msgid "The name of the file or the path to it is too long: choose a shorter one"
+msgstr "Имя файла или путь к нему слишком длинные: выберите короче"
+
+#: client.rs
+msgid "There is no room left on the disk"
+msgstr "На диске не осталось места"
+
+#: client.rs
+msgid "There is no permission to read or write here"
+msgstr "Нет прав читать или писать в этом месте"
+
+#: client.rs
 msgid "Disk error"
 msgstr "Ошибка диска"
 
 #: client.rs
 msgid "Not recognized"
 msgstr "Не удалось распознать"
+
+#: client.rs
+msgid "This is not a set of stickers, or the file is damaged"
+msgstr "Это не набор стикеров, или файл повреждён"
 
 #: client.rs
 msgid "The invitation has expired, or this device has a wrong date"

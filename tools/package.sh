@@ -62,6 +62,8 @@ if echo "$linked" | grep -q libgtk-4; then
     # linuxdeploy believes that every system has these; a bare Debian or Fedora does not.
     for lib in libgpg-error.so.0 libgmp.so.10 libcom_err.so.2; do set -- "$@" --library "$libs/$lib"; done
     share=$app/usr/share
+    install -Dm644 core/crates/emoji/font/PwngerEmoji.ttf -t "$share/pwnger/"
+    install -Dm644 core/crates/emoji/LICENSES/* -t "$share/doc/$bin/emoji/"
     mkdir -p "$share/icons/Adwaita" "$share/icons/hicolor" "$share/glib-2.0/schemas" "$share/mime" "$app/usr/lib/gio"
     # Without it an SVG that begins with an XML line is not taken for a picture.
     cp /usr/share/mime/mime.cache "$share/mime/"

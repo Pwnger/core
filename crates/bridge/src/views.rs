@@ -7,7 +7,8 @@ use msgr_core::client::ContactView;
 use msgr_core::groups::{GroupView, MemberView};
 use msgr_core::media;
 use msgr_core::model::{
-    Attached, Body, Draft, Kind, Message, MessageStatus, Spot, Standing as InGroup,
+    Attached, Body, Checklist, Draft, Kind, Message, MessageStatus, Spot, Standing as InGroup,
+    Sticker,
 };
 use msgr_core::{model, shelf, stories};
 use msgr_net::net::State;
@@ -17,7 +18,7 @@ use crate::text::{Address, Words, addresses};
 /// The core counts in ten-millionths of a degree.
 pub const DEGREE: f64 = 1e7;
 
-fn count(n: impl TryInto<i32>) -> i32 {
+pub fn count(n: impl TryInto<i32>) -> i32 {
     n.try_into().unwrap_or(i32::MAX)
 }
 
@@ -350,6 +351,10 @@ pub enum Content {
     Text {
         words: Words,
         links: Vec<Address>,
+        /// The words for a list of chats, a quote or a notification: what is hidden cannot be read in them.
+        veiled: String,
+        /// The beginning, if it is a long one: the whole is shown when the person asks.
+        short: Option<Words>,
     },
     Photo {
         blob: i64,
@@ -397,6 +402,10 @@ pub enum Content {
     },
     Joined,
     Left,
+    /// Points that everybody in the chat can tick. Not `List`: in Kotlin it would hide the one of the language.
+    Checklist {
+        list: Listed,
+    },
     /// The lifetime of new messages was changed; 0 means they no longer disappear.
     Timer {
         seconds: i32,
@@ -405,6 +414,70 @@ pub enum Content {
     Called {
         name: String,
     },
+    /// Drawn by the program itself. The emoji stands for it where it is not known or not drawn.
+    Sticker {
+        set: i32,
+        number: i32,
+        emoji: String,
+    },
+    /// A sticker that somebody made of a picture. `ms` is zero if it does not move.
+    OwnSticker {
+        blob: i64,
+        width: i32,
+        height: i32,
+        ms: i64,
+        ready: bool,
+    },
+    /// A set of stickers that somebody has made, opened by `Session.set_in`.
+    Pack {
+        blob: i64,
+        name: String,
+        count: i32,
+        ready: bool,
+    },
+    /// Somebody has pinned this letter to the top of the chat or taken it off. It may be gone by now.
+    Pinned {
+        seq: i64,
+        on: bool,
+    },
+}
+
+/// A list with points. The title may be empty.
+#[derive(Clone, uniffi::Record)]
+pub struct Listed {
+    pub title: String,
+    pub points: Vec<String>,
+}
+
+impl From<Checklist> for Listed {
+    fn from(Checklist { title, points }: Checklist) -> Self {
+        Self { title, points }
+    }
+}
+
+impl From<Listed> for Checklist {
+    fn from(Listed { title, points }: Listed) -> Self {
+        Self { title, points }
+    }
+}
+
+/// Who has ticked which points of a list.
+#[derive(uniffi::Record)]
+pub struct Ticked {
+    pub mine: bool,
+    /// Empty: somebody we do not know any more.
+    pub name: String,
+    /// Their chat, if it may be shown.
+    pub contact: Option<i64>,
+    /// The numbers of the points.
+    pub points: Vec<i32>,
+}
+
+impl From<model::Ticked> for Ticked {
+    fn from(t: model::Ticked) -> Self {
+        let points = (0..32).filter(|point| t.marks >> point & 1 != 0).collect();
+        Self { mine: t.mine, name: t.name, contact: t.contact.map(Into::into), points }
+    }
 }
 
 /// Identical reactions to a message.
@@ -442,6 +515,8 @@ pub struct Letter {
     pub lasts: i32,
     pub due_ms: Option<i64>,
     pub reactions: Vec<Reacted>,
+    /// In a list: who ticked something, the earliest first.
+    pub ticks: Vec<Ticked>,
     /// This is a reply. The original message may have disappeared, then `quote` is empty.
     pub answers: bool,
     pub quote: Option<Quote>,
@@ -501,7 +576,13 @@ impl From<Spot> for Content {
 impl From<Body> for Content {
     fn from(body: Body) -> Self {
         match body {
-            Body::Text(text) => Self::Text { links: addresses(&text), words: text.into() },
+            Body::Text(text) => Self::Text {
+                links: addresses(&text),
+                veiled: text.veiled(),
+                short: text.head().map(Into::into),
+                words: text.into(),
+            },
+            Body::List(list) => Self::Checklist { list: list.into() },
             Body::Media { kind, blob, size, name, ready, once: _ } => {
                 let (blob, size) = (blob.cast_signed(), size.into());
                 match kind {
@@ -520,12 +601,24 @@ impl From<Body> for Content {
                     Kind::Circle { ms } => Self::Circle { blob, ms: ms.into(), size, ready },
                     Kind::File => Self::File { blob, name, size, ready },
                     Kind::Spot => Self::Place { blob, ready },
+                    Kind::Sticker { width, height, ms } => Self::OwnSticker {
+                        blob,
+                        width: width.into(),
+                        height: height.into(),
+                        ms: ms.into(),
+                        ready,
+                    },
+                    Kind::Set { count } => Self::Pack { blob, name, count: count.into(), ready },
                 }
             }
             Body::Spot(spot) => spot.into(),
             Body::Joined => Self::Joined,
             Body::Left => Self::Left,
             Body::Called(name) => Self::Called { name },
+            Body::Sticker(Sticker { set, number, emoji }) => {
+                Self::Sticker { set: set.into(), number: number.into(), emoji }
+            }
+            Body::Pinned { seq, on } => Self::Pinned { seq: seq.cast_signed(), on },
             Body::Timer(seconds) => Self::Timer { seconds: seconds.try_into().unwrap_or(i32::MAX) },
         }
     }
@@ -576,6 +669,7 @@ impl From<Message> for Letter {
                 .into_iter()
                 .map(|r| Reacted { emoji: r.emoji, count: count(r.count), mine: r.mine })
                 .collect(),
+            ticks: m.ticks.into_iter().map(Into::into).collect(),
         }
     }
 }
@@ -615,6 +709,8 @@ pub struct Unsent {
     pub shape: Option<Shape>,
     /// It goes for one viewing.
     pub once: bool,
+    /// The list that is being written.
+    pub list: Option<Listed>,
 }
 
 impl From<Draft> for Unsent {
@@ -623,11 +719,17 @@ impl From<Draft> for Unsent {
             Kind::Voice { ms } => Some(Shape::Voice { ms: ms.into() }),
             Kind::Circle { ms } => Some(Shape::Circle { ms: ms.into() }),
             // Nothing else is ever left waiting.
-            Kind::Photo { .. } | Kind::Video { .. } | Kind::File | Kind::Spot => None,
+            Kind::Photo { .. }
+            | Kind::Video { .. }
+            | Kind::File
+            | Kind::Spot
+            | Kind::Sticker { .. }
+            | Kind::Set { .. } => None,
         });
         let file = d.file.filter(|_| shape.is_some());
         let once = file.as_ref().is_some_and(|f| f.once);
-        Self { words: d.text.into(), blob: file.map(|f| f.blob.cast_signed()), shape, once }
+        let (blob, list) = (file.map(|f| f.blob.cast_signed()), d.list.map(Into::into));
+        Self { words: d.text.into(), blob, shape, once, list }
     }
 }
 

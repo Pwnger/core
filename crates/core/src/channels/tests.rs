@@ -4,7 +4,7 @@ use futures_util::future::join_all;
 
 use super::*;
 use crate::db::DbError;
-use crate::model::{Download, Kind, Spot};
+use crate::model::{Download, Kind, Spot, Sticker};
 use crate::places::Owner;
 use crate::styled::{BOLD, Run};
 use crate::testkit::{Dir, friends, people};
@@ -45,6 +45,7 @@ fn texts(c: &Client, id: u32) -> Vec<String> {
         Body::Text(text) => text.plain(),
         Body::Media { ready, .. } => format!("файл {ready}"),
         Body::Spot(spot) => format!("место {}", spot.lat),
+        Body::Sticker(sticker) => format!("стикер {}", sticker.emoji),
         _ => "?".into(),
     };
     c.messages(id, 500).unwrap().into_iter().map(text).collect()
@@ -76,13 +77,14 @@ async fn posts_reach_the_reader_and_only_the_owner_writes() {
     assert_eq!(a.send_text(own, "я".repeat(9_000)), Err(ClientError::TooLarge));
     assert_eq!(a.send_text(own, "  "), Err(ClientError::BadInput));
     a.send_spot(own, None, Spot { lat: -5, lon: 7, accuracy: 0 }, false).unwrap();
-    until(&all, || texts(b, there) == ["первая", "файл true", "место -5"]).await;
+    a.send_sticker(own, None, Sticker { set: 1, number: 2, emoji: "👌".into() }).unwrap();
+    until(&all, || texts(b, there) == ["первая", "файл true", "место -5", "стикер 👌"]).await;
     let view = &b.channels().unwrap()[0];
-    assert_eq!((view.name.as_str(), view.mine, view.unread), ("Новости", false, 3));
+    assert_eq!((view.name.as_str(), view.mine, view.unread), ("Новости", false, 4));
     assert!(view.online && !view.broken);
-    let first = b.messages(there, 3).unwrap().remove(0).body;
+    let first = b.messages(there, 4).unwrap().remove(0).body;
     assert!(matches!(first, Body::Text(t) if t.runs() == bold));
-    let Body::Media { blob, .. } = b.messages(there, 2).unwrap()[0].body else { panic!() };
+    let Body::Media { blob, .. } = b.messages(there, 3).unwrap()[0].body else { panic!() };
     assert_eq!(b.media(blob).unwrap().unwrap(), [7; 40_000]);
     crate::testkit::read(b, there, u64::MAX);
     assert_eq!(b.channels().unwrap()[0].unread, 0);
@@ -92,9 +94,9 @@ async fn posts_reach_the_reader_and_only_the_owner_writes() {
     for n in 0..20 {
         a.send_text(own, format!("{n}")).unwrap();
     }
-    until(&all, || texts(b, there).len() == 23).await;
+    until(&all, || texts(b, there).len() == 24).await;
     let numbers: Vec<_> = (0..20).map(|n| n.to_string()).collect();
-    assert_eq!(texts(b, there)[3..], numbers);
+    assert_eq!(texts(b, there)[4..], numbers);
     // Posts stand by their numbers, whatever the clock of the owner says.
     let first = b.messages(there, 500).unwrap().remove(0);
     let key = m::message(there, first.seq);

@@ -17,7 +17,7 @@ use zeroize::Zeroizing;
 
 use crate::attachments::{self, File, chunk_id};
 use crate::client::{Client, ClientError, Event, Result, clean_name};
-use crate::content::{Body as Wire, SPOT, put_name, read_name};
+use crate::content::{Body as Wire, SPOT, STICKER, put_name, read_name};
 use crate::db::Tx;
 use crate::envelope::Queue;
 use crate::groups::wipe;
@@ -94,7 +94,7 @@ impl Post {
         // The owner's signature under them is valid, so data we do not understand is a future version: reading must not stop
         // because of it.
         let body = match kind {
-            1 | 3 | SPOT => {
+            1 | 3 | SPOT | STICKER => {
                 Wire::read(kind, &[0; 16], &mut data).ok().filter(|_| data.end().is_ok())
             }
             _ => None,
@@ -307,6 +307,7 @@ pub(crate) fn publish(
             Wire::Text { part: 0, parts: 1, bytes: text.raw().into() }
         }
         Body::Spot(spot) => Wire::Spot(*spot),
+        Body::Sticker(sticker) => Wire::Sticker(sticker.clone()),
         // Its readers are many, and the key stays in the journal: nothing to vanish.
         Body::Media { kind, blob, name, once: false, .. } => {
             let u = File::new(t, seq, *kind, *blob, name)?.send(t.next(m::COUNTER)?, c.id, c.id)?;
@@ -469,6 +470,7 @@ fn show(t: &mut Tx<'_>, id: u32, post: Post, digest: &Digest) -> Result<bool> {
             Err(_) => return Ok(false),
         },
         Wire::Spot(spot) => Body::Spot(spot),
+        Wire::Sticker(sticker) => Body::Sticker(sticker),
         Wire::Media(media) if !media.once => {
             let mut letter = [0; 16];
             letter.copy_from_slice(digest.0.split_at(16).0);

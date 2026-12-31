@@ -1,0 +1,111 @@
+use std::io::Cursor;
+
+use image::{DynamicImage, ImageFormat, Rgba, RgbaImage};
+use msgr_pack::Sticker;
+
+use super::*;
+use crate::model::MessageStatus;
+use crate::testkit::{carry, force, friends, outbox};
+
+fn picture(red: u8) -> Vec<u8> {
+    let mut png = Cursor::new(Vec::new());
+    let image = DynamicImage::from(RgbaImage::from_pixel(70, 70, Rgba([red, 0, 0, 255])));
+    image.write_to(&mut png, ImageFormat::Png).unwrap();
+    msgr_pack::prepare(png.get_ref()).unwrap().0
+}
+
+fn file(name: &str) -> Vec<u8> {
+    let one = |word: &str, emoji: &str, red| {
+        (Sticker { word: word.into(), emoji: vec![emoji.into()] }, picture(red))
+    };
+    Set::write(name, &[one("Hi", "👋", 200), one("So tired", "😴", 90)]).unwrap()
+}
+
+fn last(c: &Client) -> Message {
+    c.messages(1, 1).unwrap().remove(0)
+}
+
+#[test]
+fn a_set_goes_from_hand_to_hand() {
+    let (dir, a, b) = friends("sets");
+    let pack = Pack::open(file("Black cat"), None).unwrap();
+    let id = a.add_set(&pack).unwrap();
+    assert_eq!(a.add_set(&pack).unwrap(), id, "the same one");
+    assert!(a.add_set(&Pack::open(file("Hamster"), None).unwrap()).unwrap() > id);
+    let kept = a.sets().unwrap();
+    assert_eq!((kept.len(), &kept[0].full, kept[0].id), (2, &pack.full, id));
+    assert!(kept[0].set == pack.set && pack.full.starts_with("Black_cat__"));
+
+    a.send_set(1, None, &a.set(id).unwrap()).unwrap();
+    carry(&a, &b);
+    let got = last(&b);
+    let Body::Media { kind: Kind::Set { count: 2 }, name, ready: true, .. } = &got.body else {
+        panic!("{:?}", got.body)
+    };
+    assert_eq!(name, "Black cat");
+    assert!(b.gallery(1).unwrap().is_empty() && b.sets().unwrap().is_empty());
+    let theirs = b.set_in(1, got.seq).unwrap();
+    assert!(theirs.full == pack.full && theirs.sticker(1).is_some() && theirs.sticker(2).is_none());
+    let id = b.add_set(&theirs).unwrap();
+    // It is a copy: the letter may go.
+    b.remove_message(1, got.seq).unwrap();
+    assert_eq!(b.set(id).unwrap().raw, pack.raw);
+    assert_eq!(b.set_sticker(id, 1).unwrap().next(8).unwrap().rgba[..4], [90, 0, 0, 255]);
+    b.send_set_sticker(1, None, id, 1).unwrap();
+    assert!(b.send_set_sticker(1, None, id, 2).is_err());
+    carry(&b, &a);
+    assert!(matches!(last(&a).body, Body::Media { kind: Kind::Sticker { width: 70, .. }, .. }));
+    assert!(a.sticker(1, last(&a).seq).is_ok());
+
+    // As a file: it is sent as a set, unless its name tells of another one.
+    let (name, raw) = pack.file();
+    let path = dir.0.join(&name);
+    std::fs::write(&path, raw).unwrap();
+    a.send_path(1, None, &path).unwrap();
+    assert!(matches!(last(&a).body, Body::Media { kind: Kind::Set { count: 2 }, .. }));
+    let other = dir.0.join(name.replace("__", "__0"));
+    std::fs::write(&other, raw).unwrap();
+    std::fs::write(dir.0.join("plain.pwngerStick"), &raw[1..]).unwrap();
+    for bad in [&other, &dir.0.join("plain.pwngerStick")] {
+        assert_eq!(a.send_path(1, None, bad), Err(ClientError::BadSet));
+    }
+    b.remove_set(id).unwrap();
+    assert!(b.sets().unwrap().is_empty() && b.set(id).is_err() && b.remove_set(id).is_err());
+}
+
+#[test]
+fn nothing_wrong_is_kept() {
+    let (_dir, a, b) = friends("sets-bad");
+    let raw = file("Hamster");
+    let kind = Kind::Set { count: 2 };
+    let mut torn = raw.clone();
+    // Behind the end of the second picture.
+    *torn.last_mut().unwrap() = 1;
+    let whole = [&raw[..], &[0; 65536]].concat();
+    for (file, kind, name) in [
+        (&raw, kind, "Cat"),
+        (&torn, kind, "Hamster"),
+        (&whole, kind, "Hamster"),
+        (&whole, Kind::Set { count: 3 }, "Hamster"),
+    ] {
+        force(&a, file, kind, name);
+        carry(&a, &b);
+        carry(&b, &a);
+        let bad = last(&b);
+        let Body::Media { blob, ready: false, .. } = bad.body else { panic!("{name}") };
+        assert!(bad.status == MessageStatus::Failed && b.media(blob).unwrap().is_none());
+        assert!(b.set_in(1, bad.seq).is_err());
+        assert_eq!(last(&a).status, MessageStatus::Delivered, "what is wrong with it is not told");
+        assert!(outbox(&a).is_empty());
+    }
+    // Every part is in its place, and only the pixels are not.
+    let half = (msgr_pack::HEAD + 90..raw.len()).find_map(|at| {
+        let mut torn = raw.clone();
+        torn[at..at + 9].fill(0xff);
+        Pack::open(torn, None).ok().filter(|p| p.sticker(0).is_none())
+    });
+    assert_eq!(b.add_set(&half.unwrap()).err(), Some(ClientError::BadSet));
+    assert!(b.sets().unwrap().is_empty());
+    let loose = Attached { kind, blob: b.store(&raw).unwrap(), name: "Hamster".into(), once: true };
+    assert_eq!(b.send_file(1, None, loose), Err(ClientError::BadInput), "not for one look");
+}

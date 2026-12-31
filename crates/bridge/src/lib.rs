@@ -17,12 +17,14 @@ use msgr_core::media::{
 };
 use msgr_core::model::{Attached, Draft, Spot};
 use msgr_core::nearby::Near;
+use msgr_core::sets::Pack;
 use msgr_core::stories::OURS;
 use msgr_core::{content, fading, reactions, shelf, stories};
 use msgr_net::crypto::Bytes;
 use msgr_net::tor::{
     Country, EYES, Rules, missing, parse_bridges, parse_countries, show_countries,
 };
+use msgr_pack::Frame;
 use msgr_words::{SHARED, choose, closest, tr};
 use tokio::runtime::Runtime;
 use tokio::sync::broadcast::error::RecvError;
@@ -30,8 +32,8 @@ use zeroize::Zeroizing;
 
 use text::Words;
 use views::{
-    Audience, Card, Channel, Contact, Content, Finding, Group, Letter, Network, Own, Picture,
-    Roster, Shape, Status, Story, Unsent,
+    Audience, Card, Channel, Contact, Content, Finding, Group, Letter, Listed, Network, Own,
+    Picture, Roster, Shape, Status, Story, Unsent, count,
 };
 
 uniffi::setup_scaffolding!("msgr");
@@ -79,6 +81,230 @@ pub fn usual_reactions() -> Vec<String> {
     reactions::USUAL.map(Into::into).into()
 }
 
+/// All emoji of a kind, in the language of the screen.
+#[derive(uniffi::Record)]
+pub struct Smiles {
+    pub name: String,
+    /// The one that stands for the whole kind.
+    pub sign: String,
+    pub all: Vec<Smile>,
+}
+
+#[derive(uniffi::Record)]
+pub struct Smile {
+    pub text: String,
+    pub name: String,
+    /// The same with other colours of the skin, as a man and as a woman.
+    pub others: Vec<String>,
+}
+
+#[uniffi::export]
+pub fn all_smiles(language: &str) -> Vec<Smiles> {
+    let smile = |e: &msgr_emoji::Emoji| Smile {
+        text: e.text.into(),
+        name: e.name(language).into(),
+        others: e.others.iter().copied().map(Into::into).collect(),
+    };
+    let kind = |group: &msgr_emoji::Group| Smiles {
+        name: group.name(language).into(),
+        sign: group.sign.into(),
+        all: group.all.iter().map(smile).collect(),
+    };
+    msgr_emoji::groups().iter().map(kind).collect()
+}
+
+/// Emoji with these words, in any of our languages.
+#[uniffi::export]
+pub fn find_smiles(words: &str) -> Vec<String> {
+    msgr_emoji::search(words).into_iter().map(|e| e.text.into()).collect()
+}
+
+/// Which set a sticker belongs to.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, uniffi::Enum)]
+pub enum Source {
+    /// One of the program itself.
+    Ours { set: i32 },
+    /// One that the person has added.
+    Kept { id: i64 },
+}
+
+impl From<msgr_stickers::Source> for Source {
+    fn from(s: msgr_stickers::Source) -> Self {
+        match s {
+            msgr_stickers::Source::Ours(set) => Self::Ours { set: set.into() },
+            msgr_stickers::Source::Kept(id) => Self::Kept { id: id.cast_signed() },
+        }
+    }
+}
+
+impl TryFrom<Source> for msgr_stickers::Source {
+    type Error = ClientError;
+
+    fn try_from(s: Source) -> std::result::Result<Self, ClientError> {
+        match s {
+            Source::Ours { set } => {
+                set.try_into().map(Self::Ours).map_err(|_| ClientError::NotFound)
+            }
+            Source::Kept { id } => Ok(Self::Kept(id.cast_unsigned())),
+        }
+    }
+}
+
+#[derive(uniffi::Record)]
+pub struct StickerSet {
+    pub source: Source,
+    /// In English: a name to be shown, not to be translated.
+    pub name: String,
+    /// The name with a part of the hash of its file, if it is not one of the program itself.
+    pub full: Option<String>,
+    pub stickers: Vec<StickerAbout>,
+}
+
+#[derive(uniffi::Record)]
+pub struct StickerAbout {
+    pub name: String,
+    /// What it goes with. The first one stands for it in a letter.
+    pub emoji: Vec<String>,
+}
+
+impl From<msgr_pack::Sticker> for StickerAbout {
+    fn from(s: msgr_pack::Sticker) -> Self {
+        Self { name: s.word, emoji: s.emoji }
+    }
+}
+
+#[derive(uniffi::Record)]
+pub struct StickerPlace {
+    pub source: Source,
+    pub number: i32,
+}
+
+/// What can be offered for an emoji.
+#[derive(uniffi::Record)]
+pub struct StickerFit {
+    pub place: StickerPlace,
+    pub about: StickerAbout,
+}
+
+/// A set of stickers from a letter or from a file: everything in it but the pixels has been checked.
+#[derive(uniffi::Object)]
+pub struct StickerPack(Pack);
+
+/// A set as a file of the device.
+#[derive(uniffi::Record)]
+pub struct PackFile {
+    pub name: String,
+    pub bytes: Vec<u8>,
+}
+
+/// `name` is what the file is called: the part of the hash in it has to be right.
+#[uniffi::export]
+pub fn open_pack(name: Option<String>, file: Vec<u8>) -> Result<Arc<StickerPack>> {
+    Ok(Arc::new(StickerPack(Pack::open(file, name.as_deref())?)))
+}
+
+/// The heaviest file of a set.
+#[uniffi::export]
+pub fn heaviest_pack() -> i32 {
+    count(msgr_pack::MOST)
+}
+
+#[uniffi::export]
+impl StickerPack {
+    pub fn name(&self) -> String {
+        self.0.set.name.clone()
+    }
+
+    pub fn full(&self) -> String {
+        self.0.full.clone()
+    }
+
+    pub fn stickers(&self) -> Vec<StickerAbout> {
+        self.0.set.stickers.iter().cloned().map(Into::into).collect()
+    }
+
+    /// One of them, decoded to the last frame. `None`: its pixels are damaged.
+    pub fn open(&self, number: i32) -> Option<Arc<Moving>> {
+        let player = self.0.sticker(number.try_into().ok()?)?;
+        Some(Moving::new(msgr_stickers::Moving::Theirs(player)))
+    }
+
+    pub fn file(&self) -> PackFile {
+        let (name, bytes) = self.0.file();
+        PackFile { name, bytes: bytes.to_vec() }
+    }
+}
+
+/// Our page where people make sets of their own.
+#[uniffi::export]
+pub fn sticker_maker() -> String {
+    msgr_stickers::MAKER.into()
+}
+
+/// What a sticker of ours is called. `None`: a newer version of the program has more of them.
+#[uniffi::export]
+pub fn sticker_name(set: i32, number: i32) -> Option<String> {
+    let about = msgr_stickers::about(set.try_into().ok()?, number.try_into().ok()?)?;
+    Some(about.name.into())
+}
+
+/// A sticker of ours. `None`: a newer version of the program has more of them.
+#[uniffi::export]
+pub fn our_sticker(set: i32, number: i32) -> Option<Arc<Moving>> {
+    let (set, number) = (set.try_into().ok()?, number.try_into().ok()?);
+    Some(Moving::new(msgr_stickers::Moving::ours(set, number)?))
+}
+
+/// A sticker on the screen. Every call draws a picture: not for the thread of the screen.
+#[derive(uniffi::Object)]
+pub struct Moving(Mutex<msgr_stickers::Moving>);
+
+/// A frame: the colours are multiplied by the alpha already.
+#[derive(uniffi::Record)]
+pub struct Shot {
+    pub picture: Picture,
+    /// How long it stays.
+    pub ms: i64,
+}
+
+impl Moving {
+    fn new(moving: msgr_stickers::Moving) -> Arc<Self> {
+        Arc::new(Self(Mutex::new(moving)))
+    }
+}
+
+impl From<Frame> for Shot {
+    fn from(f: Frame) -> Self {
+        let picture = Picture { width: count(f.width), height: count(f.height), rgba: f.rgba };
+        Self { picture, ms: f.ms.into() }
+    }
+}
+
+#[uniffi::export]
+impl Moving {
+    /// How it stands, no wider and no higher than `side`.
+    pub fn still(&self, side: i32) -> Option<Shot> {
+        Some(
+            self.0
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .still(side.unsigned_abs().max(1))?
+                .into(),
+        )
+    }
+
+    /// The next frame. `None` after the last one, and then it begins anew.
+    pub fn next(&self, side: i32) -> Option<Shot> {
+        Some(
+            self.0
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .next(side.unsigned_abs().max(1))?
+                .into(),
+        )
+    }
+}
+
 /// Lifetimes of disappearing messages in seconds offered as a choice; 0 means off.
 #[uniffi::export]
 pub fn usual_spans() -> Vec<i32> {
@@ -107,6 +333,18 @@ pub fn ours() -> i64 {
 #[uniffi::export]
 pub fn longest_about() -> i32 {
     content::ABOUT.try_into().unwrap_or(i32::MAX)
+}
+
+/// How many points a list holds.
+#[uniffi::export]
+pub fn most_points() -> i32 {
+    content::MAX_POINTS.try_into().unwrap_or(i32::MAX)
+}
+
+/// How many characters a point of a list and its title hold.
+#[uniffi::export]
+pub fn longest_point() -> i32 {
+    content::POINT.try_into().unwrap_or(i32::MAX)
 }
 
 /// How many characters the name holds that a person gives themselves.
@@ -427,6 +665,36 @@ impl Session {
         Ok(self.client.react(id(chat)?, seq.cast_unsigned(), emoji)?)
     }
 
+    /// Ticks a point of a list or takes our own tick away.
+    pub fn tick(&self, chat: i64, seq: i64, point: i32, on: bool) -> Result<()> {
+        let point = point.try_into().map_err(|_| ClientError::BadInput)?;
+        Ok(self.client.tick(id(chat)?, seq.cast_unsigned(), point, on)?)
+    }
+
+    /// Pins a letter to the top of the chat for everybody, or takes it off.
+    pub fn pin_letter(&self, chat: i64, seq: i64, on: bool) -> Result<()> {
+        Ok(self.client.pin_letter(id(chat)?, seq.cast_unsigned(), on)?)
+    }
+
+    /// The pinned letters of a chat in the order they came.
+    pub fn pinned(&self, chat: i64) -> Result<Vec<Letter>> {
+        Ok(self.client.pinned(id(chat)?)?.into_iter().map(Into::into).collect())
+    }
+
+    pub fn send_list(&self, chat: i64, to: Option<i64>, list: Listed) -> Result<()> {
+        Ok(self.client.send_list(id(chat)?, to.map(i64::cast_unsigned), &list.into())?)
+    }
+
+    /// A list that is being written, as it is now. `None`: there is none.
+    pub fn keep_list(&self, chat: i64, list: Option<Listed>) -> Result<()> {
+        Ok(self.client.draft_list(id(chat)?, list.map(Into::into))?)
+    }
+
+    /// Photos, videos, voices and files of a chat, the earliest first.
+    pub fn gallery(&self, chat: i64) -> Result<Vec<Letter>> {
+        Ok(self.client.gallery(id(chat)?)?.into_iter().map(Into::into).collect())
+    }
+
     pub fn draft(&self, chat: i64) -> Result<Unsent> {
         Ok(self.client.draft(id(chat)?)?.into())
     }
@@ -469,6 +737,85 @@ impl Session {
     pub fn send_photo(&self, chat: i64, to: Option<i64>, file: Vec<u8>, once: bool) -> Result<()> {
         let (photo, kind) = prepare_photo(&file)?;
         Ok(self.client.answer_media(id(chat)?, to.map(i64::cast_unsigned), photo, kind, once)?)
+    }
+
+    /// Our sets, and after them those the person has added.
+    pub fn sticker_sets(&self) -> Result<Vec<StickerSet>> {
+        let set = |shelf: msgr_stickers::Shelf| StickerSet {
+            source: shelf.source.into(),
+            name: shelf.name,
+            full: shelf.full,
+            stickers: shelf.stickers.into_iter().map(Into::into).collect(),
+        };
+        Ok(msgr_stickers::shelves(&self.client)?.into_iter().map(set).collect())
+    }
+
+    /// What can be offered to somebody who has written one emoji and nothing else.
+    pub fn matching_stickers(&self, text: &str) -> Result<Vec<StickerFit>> {
+        if msgr_emoji::find(text.trim()).is_none() {
+            return Ok(Vec::new());
+        }
+        let shelves = msgr_stickers::shelves(&self.client)?;
+        let fit = |(source, number): (msgr_stickers::Source, usize)| {
+            let about = shelves.iter().find(|s| s.source == source)?.stickers.get(number)?;
+            let place = StickerPlace { source: source.into(), number: count(number) };
+            Some(StickerFit { place, about: about.clone().into() })
+        };
+        Ok(msgr_stickers::matching(&shelves, text).into_iter().filter_map(fit).collect())
+    }
+
+    /// A sticker from the panel.
+    pub fn sticker_at(&self, place: StickerPlace) -> Result<Arc<Moving>> {
+        let number = place.number.try_into().map_err(|_| ClientError::NotFound)?;
+        let source = place.source.try_into()?;
+        Ok(Moving::new(msgr_stickers::Moving::at(&self.client, source, number)?))
+    }
+
+    pub fn send_sticker(&self, chat: i64, to: Option<i64>, place: StickerPlace) -> Result<()> {
+        let number = place.number.try_into().map_err(|_| ClientError::NotFound)?;
+        let (chat, to) = (id(chat)?, to.map(i64::cast_unsigned));
+        Ok(msgr_stickers::send(&self.client, chat, to, place.source.try_into()?, number)?)
+    }
+
+    /// The set in a letter.
+    pub fn set_in(&self, chat: i64, seq: i64) -> Result<Arc<StickerPack>> {
+        Ok(Arc::new(StickerPack(self.client.set_in(id(chat)?, seq.cast_unsigned())?)))
+    }
+
+    /// A set that has been added, to be passed on, saved or looked at.
+    pub fn kept_set(&self, id: i64) -> Result<Arc<StickerPack>> {
+        Ok(Arc::new(StickerPack(self.client.set(id.cast_unsigned())?)))
+    }
+
+    /// Decodes every frame of it first: may take a while.
+    pub fn add_set(&self, pack: &StickerPack) -> Result<i64> {
+        Ok(self.client.add_set(&pack.0)?.cast_signed())
+    }
+
+    pub fn remove_set(&self, id: i64) -> Result<()> {
+        Ok(self.client.remove_set(id.cast_unsigned())?)
+    }
+
+    pub fn send_set(&self, chat: i64, to: Option<i64>, pack: &StickerPack) -> Result<()> {
+        Ok(self.client.send_set(id(chat)?, to.map(i64::cast_unsigned), &pack.0)?)
+    }
+
+    /// Makes a sticker of any picture, also of one that moves. Takes a second or two.
+    pub fn send_own_sticker(&self, chat: i64, to: Option<i64>, file: &[u8]) -> Result<()> {
+        let (file, shape) = msgr_pack::prepare(file).map_err(ClientError::from)?;
+        Ok(self.client.answer_media(
+            id(chat)?,
+            to.map(i64::cast_unsigned),
+            file,
+            shape.into(),
+            false,
+        )?)
+    }
+
+    /// Somebody's sticker, checked to the last frame.
+    pub fn open_sticker(&self, chat: i64, seq: i64) -> Result<Arc<Moving>> {
+        let player = self.client.sticker(id(chat)?, seq.cast_unsigned())?;
+        Ok(Moving::new(msgr_stickers::Moving::Theirs(player)))
     }
 
     /// A voice message that waits in the chat from its first second.
@@ -1129,6 +1476,75 @@ mod tests {
             left.filter(|name| name.to_string_lossy().contains("messages")).collect();
         assert!(left.is_empty(), "{left:?}");
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn stickers_and_emoji_come_to_the_screen() {
+        let dir = place("stickers");
+        let session = create(&dir.join("messages"), PASSWORD, None).unwrap();
+        let chat = session.invite("Анна").unwrap().contact;
+        let last = || session.messages(chat, 1).unwrap().remove(0);
+        let at = |set, number| StickerPlace { source: Source::Ours { set }, number };
+        session.send_sticker(chat, None, at(0, 19)).unwrap();
+        let Content::Sticker { set: 0, number: 19, emoji } = last().content else { panic!() };
+        let sets = session.sticker_sets().unwrap();
+        assert_eq!((sets.len(), sets[0].stickers[19].name.as_str()), (6, "Please"));
+        assert_eq!(sticker_name(0, 19).as_deref(), Some("Please"));
+        assert_eq!(emoji, sets[0].stickers[19].emoji[0]);
+        let fits = |text: &str| {
+            let found = session.matching_stickers(text).unwrap().into_iter();
+            found.map(|f| (f.place.source, f.place.number)).collect::<Vec<_>>()
+        };
+        assert!(fits("🥺").contains(&(Source::Ours { set: 0 }, 19)) && fits("ну 🥺").is_empty());
+        assert!(session.send_sticker(chat, None, at(6, 0)).is_err());
+        assert!(session.sticker_at(at(5, 0)).unwrap().still(64).is_some());
+        let ours = our_sticker(0, 0).unwrap();
+        let still = ours.still(64).unwrap();
+        assert_eq!((still.picture.rgba.len(), still.ms), (64 * 64 * 4, 0));
+        assert!(ours.next(64).unwrap().ms > 0 && our_sticker(-1, 0).is_none());
+
+        let mut png = std::io::Cursor::new(Vec::new());
+        let picture = image::RgbaImage::from_pixel(90, 70, image::Rgba([9, 200, 9, 255]));
+        picture.write_to(&mut png, image::ImageFormat::Png).unwrap();
+        session.send_own_sticker(chat, None, png.get_ref()).unwrap();
+        let Content::OwnSticker { width: 90, height: 70, ms: 0, ready: true, .. } = last().content
+        else {
+            panic!()
+        };
+        let theirs = session.open_sticker(chat, last().seq).unwrap();
+        assert_eq!(theirs.still(320).unwrap().picture.width, 90);
+        assert!(session.send_own_sticker(chat, None, b"GIF89a").is_err());
+
+        let named = msgr_pack::Sticker { word: "Green".into(), emoji: vec!["🥺".into()] };
+        let picture = msgr_pack::prepare(png.get_ref()).unwrap().0;
+        let file = msgr_pack::Set::write("Plain", &[(named, picture)]).unwrap();
+        let pack = open_pack(None, file.clone()).unwrap();
+        let PackFile { name, bytes } = pack.file();
+        assert!(
+            name.starts_with(&pack.full())
+                && bytes == file
+                && file.len() < heaviest_pack() as usize
+        );
+        assert!(open_pack(Some(name.replace("__", "__0")), file).is_err(), "other digits");
+        session.send_set(chat, None, &pack).unwrap();
+        let Content::Pack { name, count: 1, ready: true, .. } = last().content else { panic!() };
+        let sent = session.set_in(chat, last().seq).unwrap();
+        assert!(name == "Plain" && sent.full() == pack.full() && sent.open(1).is_none());
+        let id = session.add_set(&sent).unwrap();
+        let place = || StickerPlace { source: Source::Kept { id }, number: 0 };
+        assert!(fits("🥺").contains(&(Source::Kept { id }, 0)));
+        assert_eq!(session.sticker_at(place()).unwrap().still(320).unwrap().picture.width, 90);
+        session.send_sticker(chat, None, place()).unwrap();
+        assert!(matches!(last().content, Content::OwnSticker { width: 90, .. }));
+        assert_eq!(session.kept_set(id).unwrap().stickers()[0].name, "Green");
+        session.remove_set(id).unwrap();
+        assert!(session.kept_set(id).is_err() && session.sticker_sets().unwrap().len() == 6);
+        session.lock();
+        let _ = std::fs::remove_dir_all(dir);
+
+        let all = all_smiles("ru");
+        assert_eq!((all.len(), all[0].name.as_str()), (9, "Смайлики и эмоции"));
+        assert!(find_smiles("фейспалм").contains(&"🤦".to_owned()));
     }
 
     #[test]

@@ -1,0 +1,22 @@
+[package]
+name = "msgr-emoji"
+description = "The emoji of the programs: a font, their order and the search"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+# Our font for the emoji of a window: needs fontconfig.
+[features]
+font = []
+
+[lints.rust]
+warnings = { level = "deny", priority = -1 }
+# Only `font`, which speaks to fontconfig.
+unsafe_code = "deny"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"

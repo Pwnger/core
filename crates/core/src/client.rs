@@ -14,8 +14,8 @@ use tokio::sync::{Notify, Semaphore, broadcast};
 use zeroize::Zeroizing;
 
 use crate::content::{
-    AFFAIR, Body as Wire, Content, MessageId, NAME, PROFILE, STORY, TIMER, WATCHED, blank, unseen,
-    unsigned,
+    AFFAIR, Body as Wire, Content, MAX_POINTS, MessageId, NAME, PROFILE, STORY, TIMER, WATCHED,
+    blank, unseen, unsigned,
 };
 use crate::db::{self, Db, DbError, Tx};
 use crate::envelope::{Assembly, Queue, fragments};
@@ -25,9 +25,9 @@ use crate::identity::{Fingerprint, Identity, Seed, safety_code};
 use crate::inbox::After;
 use crate::invite::Invite;
 use crate::model::{
-    self as m, About, Attached, Body, Card, Channel, Contact, Corner, Download, Draft, Face,
-    Fading, Group, Inbox, Kind, Later, Mailbox, Message, MessageStatus, Outgoing, Payload, Place,
-    Quote, Settings, Spot, Stage, Standing, Upload,
+    self as m, About, Attached, Body, Card, Channel, Checklist, Contact, Corner, Download, Draft,
+    Face, Fading, Group, Inbox, Kind, Later, Mailbox, Message, MessageStatus, Outgoing, Payload,
+    Place, Quote, Settings, Spot, Stage, Standing, Upload,
 };
 use crate::nearby::{Neighbour, PeerId};
 use crate::network::{Peer, To};
@@ -53,6 +53,7 @@ pub enum ClientError {
     Db(DbError),
     /// The words, the link or the file are not recognized.
     BadInput,
+    BadSet,
     /// The invitation has expired, or the date on the device is wrong.
     Expired,
     /// The exchange was cut off.
@@ -96,8 +97,14 @@ impl ClientError {
             Self::Db(DbError::Busy) => "Another copy is using this database",
             Self::Db(DbError::Damaged) => "Database is damaged",
             Self::Db(DbError::Version) => "The database was made by another version of the program",
+            Self::Db(DbError::LongName) => {
+                "The name of the file or the path to it is too long: choose a shorter one"
+            }
+            Self::Db(DbError::Full) => "There is no room left on the disk",
+            Self::Db(DbError::Denied) => "There is no permission to read or write here",
             Self::Db(DbError::Io) => "Disk error",
             Self::BadInput => "Not recognized",
+            Self::BadSet => "This is not a set of stickers, or the file is damaged",
             Self::Expired => "The invitation has expired, or this device has a wrong date",
             Self::NoNetwork => "The exchange was interrupted",
             Self::NoAddress => "This needs a mailbox: add its link first",
@@ -135,6 +142,15 @@ impl std::fmt::Display for ClientError {
 }
 
 impl std::error::Error for ClientError {}
+
+impl From<msgr_pack::Bad> for ClientError {
+    fn from(bad: msgr_pack::Bad) -> Self {
+        match bad {
+            msgr_pack::Bad::Input => Self::BadInput,
+            msgr_pack::Bad::TooLarge => Self::TooLarge,
+        }
+    }
+}
 
 impl From<DbError> for ClientError {
     fn from(e: DbError) -> Self {
@@ -281,6 +297,8 @@ pub(crate) struct Live {
     pub given: HashMap<u64, u16>,
     /// Hashes of the encrypted chunks of each upload, for the exchange with people nearby.
     pub chunks: HashMap<u64, Arc<[Hash]>>,
+    /// Stickers of others whose every frame has been decoded once.
+    pub proved: HashSet<u64>,
     /// Hidden chats whose password was given: they are visible until leaving the screen.
     pub revealed: HashSet<u32>,
     /// How many times the program has left the screen.
@@ -1135,7 +1153,15 @@ impl Client {
             if let Some(old) = draft.blob().filter(|old| Some(*old) != new) {
                 files::drop_blob(t, old)?;
             }
-            self.put_draft(t, chat, Draft { text: draft.text, file })
+            self.put_draft(t, chat, Draft { file, ..draft })
+        })
+    }
+
+    /// A list that is being written, as it is now.
+    pub fn draft_list(&self, chat: u32, list: Option<Checklist>) -> Result<()> {
+        self.db.write(|t| {
+            let draft = t.get::<Draft>(&m::draft(chat))?.unwrap_or_default();
+            self.put_draft(t, chat, Draft { list, ..draft })
         })
     }
 
@@ -1269,6 +1295,9 @@ impl Client {
         let me = self.fingerprint();
         for msg in all.iter_mut().filter(|m| m.body.is_letter()) {
             msg.reactions = reactions::of(&self.db, chat, &msg.tag, &me)?;
+            if let Body::List(list) = &msg.body {
+                msg.ticks = reactions::ticks(&self.db, chat, &msg.tag, list.points.len(), &me)?;
+            }
             if let Some(to) = &msg.reply {
                 msg.quote = self.quote(chat, to, now)?;
             }
@@ -1378,7 +1407,12 @@ impl Client {
         let mut known: Option<Vec<Contact>> = None;
         for msg in all {
             let quoted = msg.quote.as_mut().and_then(|q| q.from.as_mut());
-            for (peer, name) in msg.from.as_mut().into_iter().chain(quoted) {
+            let authors = msg.from.as_mut().into_iter().chain(quoted);
+            let mut nobody = None;
+            let authors = authors.map(|(peer, name)| (&*peer, name, None));
+            let ticks = msg.ticks.iter_mut().filter(|t| !t.mine);
+            let ticks = ticks.map(|t| (&t.peer, &mut t.name, Some(&mut t.contact)));
+            for (peer, name, contact) in authors.chain(ticks) {
                 let known = match &mut known {
                     Some(known) => known,
                     None => {
@@ -1391,6 +1425,7 @@ impl Client {
                 if let Some(c) = known.iter().find(|c| c.peer == Some(*peer) && !c.name.is_empty())
                 {
                     name.clone_from(&c.name);
+                    *contact.unwrap_or(&mut nobody) = Some(c.id);
                 }
             }
         }
@@ -1414,14 +1449,33 @@ impl Client {
 
     /// The same in reply to letter `to`.
     pub fn answer_text(&self, chat: u32, to: Option<u64>, text: impl Into<Styled>) -> Result<()> {
-        let text = text.into().trim();
+        let typed = text.into().trim();
+        let text = typed.hide_marked();
         self.post(chat, to, |t, _| {
             // Together with the letter: closed between the two, the program would offer to send it again.
             let draft = t.get::<Draft>(&m::draft(chat))?.unwrap_or_default();
-            if !text.is_empty() && draft.text.trim() == text {
+            if !typed.is_empty() && draft.text.trim() == typed {
                 self.put_draft(t, chat, Draft { text: Styled::default(), ..draft })?;
             }
             Ok(Body::Text(text))
+        })
+    }
+
+    /// Sends a list, in answer to the letter `to` if there is one. The one that was being written goes from the draft.
+    pub fn send_list(&self, chat: u32, to: Option<u64>, list: &Checklist) -> Result<()> {
+        let list = list.clean();
+        if list.points.is_empty() {
+            return Err(ClientError::BadInput);
+        }
+        if list.points.len() > MAX_POINTS {
+            return Err(ClientError::TooLarge);
+        }
+        self.post(chat, to, |t, _| {
+            let draft = t.get::<Draft>(&m::draft(chat))?.unwrap_or_default();
+            if draft.list.is_some() {
+                self.put_draft(t, chat, Draft { list: None, ..draft })?;
+            }
+            Ok(Body::List(list))
         })
     }
 

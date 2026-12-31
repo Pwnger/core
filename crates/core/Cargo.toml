@@ -10,11 +10,12 @@ workspace = true
 
 [dependencies]
 msgr-net = { path = "../net" }
+msgr-pack = { path = "../pack" }
 argon2 = "0.6.0"
 bip39 = { version = "3.0.0", features = ["zeroize"] }
 unicode-normalization = "0.1.26"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
-image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp"] }
+image = { version = "0.25.10", default-features = false, features = ["jpeg"] }
 opus = "0.4.0"
 postcard = { version = "1.2.0", default-features = false, features = ["alloc"] }
 redb = "5.0.1"
@@ -32,6 +33,7 @@ if-addrs = "0.16.0"
 ipconfig = { version = "0.3.5", default-features = false }
 
 [dev-dependencies]
+image = { version = "0.25.10", default-features = false, features = ["gif", "png"] }
 serde_json = "1"
 msgr-net = { path = "../net", features = ["testnet"] }
 tokio = { version = "1.55.1", features = ["rt-multi-thread", "test-util"] }

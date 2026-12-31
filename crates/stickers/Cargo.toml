@@ -1,0 +1,17 @@
+[package]
+name = "msgr-stickers"
+description = "Our own stickers, drawn from vector frames"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+msgr-core = { path = "../core" }
+msgr-emoji = { path = "../emoji" }
+msgr-pack = { path = "../pack" }
+flate2 = "1.2.0"
+resvg = { version = "0.51.0", default-features = false }

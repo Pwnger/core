@@ -12,7 +12,7 @@ use crate::client::{
 };
 use crate::content::{
     AFFAIR, Affair, Body as Wire, Content, Entry, GroupId, MAX_MEMBERS, ROSTER, Roster, Seat,
-    group_id, leads, letter_tag, split_text, turn,
+    group_id, leads, letter_tag, split_list, split_text, turn,
 };
 use crate::db::Tx;
 use crate::fading;
@@ -707,7 +707,11 @@ fn load(t: &Tx<'_>, seq: u64, body: &Body, group: bool) -> Result<Load> {
             Ok(Load::File(File::new(t, seq, *kind, *blob, name)?))
         }
         Body::Spot(spot) => Ok(Load::Text(vec![Wire::Spot(*spot)])),
-        Body::Joined | Body::Left | Body::Timer(_) | Body::Called(_) => Err(ClientError::Internal),
+        Body::Sticker(sticker) => Ok(Load::Text(vec![Wire::Sticker(sticker.clone())])),
+        Body::List(list) => Ok(Load::Text(split_list(&list.lines(), group)?)),
+        Body::Joined | Body::Left | Body::Timer(_) | Body::Called(_) | Body::Pinned { .. } => {
+            Err(ClientError::Internal)
+        }
     }
 }
 
@@ -715,6 +719,7 @@ fn parts(body: &Body, group: bool) -> Result<u16> {
     Ok(match body {
         // There are at most MAX_PARTS parts.
         Body::Text(text) => split_text(text.raw(), group)?.len() as u16,
+        Body::List(list) => split_list(&list.lines(), group)?.len() as u16,
         _ => 1,
     })
 }

@@ -40,7 +40,7 @@ flowchart LR
 - **Only Tor.** The client is [arti](https://gitlab.torproject.org/tpo/core/arti), built in. It writes no state to the disk: only the chosen entry relays are kept, in the encrypted database. It knows a few bridges for blocked networks, and you can add your own.
 - **No accounts and no servers of the project.** Nobody holds a list of who talks to whom; what can still be guessed from the time of traffic is in [Limits](docs/limits.md). A mailbox for the time you are offline is optional and runs on a Linux computer of yours.
 - **Works without the internet.** Messages pass through other people's phones, which do not learn who writes to whom.
-- **Text, voice, photos, video, files up to 256 MB, places, stories, groups up to 32 people, channels.**
+- **Text, voice, photos, video, files up to 256 MB, places, stories, checklists, stickers and sets of them, groups up to 32 people, channels.**
 - **View once, disappearing messages, hidden chats, a duress password, an encrypted backup.**
 
 ## Clients
