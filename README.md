@@ -39,7 +39,7 @@ flowchart LR
 - **Hybrid encryption.** ML-KEM-1024 and ML-DSA-87 together with P-384, AES-256-GCM and SHA-384. Keys are renewed as the conversation goes on.
 - **Only Tor.** The client is [arti](https://gitlab.torproject.org/tpo/core/arti), built in. It writes no state to the disk: only the chosen entry relays are kept, in the encrypted database. It knows a few bridges for blocked networks, and you can add your own.
 - **No accounts and no servers of the project.** Nobody holds a list of who talks to whom; what can still be guessed from the time of traffic is in [Limits](docs/limits.md). A mailbox for the time you are offline is optional and runs on a Linux computer of yours.
-- **Works without the internet.** Messages pass through other people's phones, which cannot read them and are not told who wrote them. They do see the address a message goes to.
+- **Works without the internet.** Messages pass through other people's phones, which cannot read them but do see the address each one goes to.
 - **Text, voice, photos, video, files up to 256 MB, places, stories, checklists, stickers and sets of them, groups up to 32 people, channels.**
 - **View once, disappearing messages, hidden chats, a duress password, an encrypted backup.**
 
