@@ -1,4 +1,5 @@
 //! Exchange over Bluetooth LE between two virtual adapters of the kernel (needs root, btvirt and bluetoothd).
+#![cfg(target_os = "linux")]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
 
 use std::process::{Child, Command, Stdio};

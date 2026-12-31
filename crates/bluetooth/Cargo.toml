@@ -5,16 +5,32 @@ edition.workspace = true
 publish.workspace = true
 license.workspace = true
 
-[lints]
-workspace = true
+# As in the workspace, but a module that talks to the system in its own language may be unsafe.
+[lints.rust]
+warnings = { level = "deny", priority = -1 }
+unsafe_code = "deny"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
 
 [dependencies]
 msgr-core = { path = "../core" }
-msgr-net = { path = "../net" }
-bluer = { version = "0.17.4", features = ["bluetoothd", "l2cap"] }
-futures-util = { version = "0.3", default-features = false }
 tokio = { version = "1.55.1", features = ["macros", "rt", "time"] }
 
-[dev-dependencies]
+[target.'cfg(target_os = "linux")'.dependencies]
+bluer = { version = "0.17.4", features = ["bluetoothd", "l2cap"] }
+futures-util = { version = "0.3", default-features = false }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+dispatch2 = "0.3.1"
+objc2 = "0.6.5"
+objc2-core-bluetooth = { version = "0.3.2", default-features = false, features = ["std", "CBAdvertisementData", "CBCentralManager", "CBCentralManagerConstants", "CBL2CAPChannel", "CBManager", "CBPeer", "CBPeripheral", "CBUUID", "dispatch2"] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSArray", "NSData", "NSDate", "NSDictionary", "NSError", "NSObjCRuntime", "NSRunLoop", "NSStream", "NSString", "NSUUID", "NSValue"] }
+tokio = { version = "1.55.1", features = ["net", "sync"] }
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
 msgr-net = { path = "../net", features = ["testnet"] }
 tokio = { version = "1.55.1", features = ["rt-multi-thread"] }
