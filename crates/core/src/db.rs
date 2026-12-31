@@ -297,6 +297,10 @@ impl Db {
         for old in keyring::beside(path) {
             let _ = std::fs::remove_file(old);
         }
+        // Left by a creation that was cut off. Not overwritten: cut off between two names, it is this very database.
+        for old in put_aside(path).iter().filter(|p| p.extension().is_some_and(|e| e == "new")) {
+            let _ = std::fs::remove_file(old);
+        }
         let keys = Keyring::new(path, &db.key);
         Ok(Self { path: path.into(), keys, ..db })
     }
@@ -1680,6 +1684,14 @@ mod tests {
         std::fs::write(&p, "первый").unwrap();
         assert_eq!(publish(&draft, &p), Err(DbError::Exists));
         assert_eq!(std::fs::read(&p).unwrap(), "первый".as_bytes());
+        // What an earlier attempt left when it was cut off goes away with the first success.
+        std::fs::remove_file(&p).unwrap();
+        let left = dir.join("chat.db.00ff00ff00ff00ff.new");
+        std::fs::write(&left, "обрывок").unwrap();
+        std::fs::write(dir.join("chat.db.old1"), "отложенная").unwrap();
+        Db::create(&p, "", none, |_| Ok(())).unwrap();
+        assert!(!left.exists());
+        assert!(dir.join("chat.db.old1").exists());
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
