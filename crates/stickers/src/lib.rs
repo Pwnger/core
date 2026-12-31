@@ -124,6 +124,8 @@ pub enum Source {
     Ours(u8),
     /// One that the person has added: its number in `Client::sets`.
     Kept(u64),
+    /// Single ones, taken from letters. A sticker has the number of `Client::my_stickers` here, not its place in a set.
+    Mine,
 }
 
 /// A set as the panel shows it.
@@ -132,17 +134,25 @@ pub struct Shelf {
     pub name: String,
     /// The name with a part of the hash. Ours need none.
     pub full: Option<String>,
-    pub stickers: Vec<Told>,
+    /// Each with its number.
+    pub stickers: Vec<(u64, Told)>,
 }
 
-/// Our sets, and after them those the person has added.
+/// The person's own single stickers, if there are any: they have no names and no emoji. Then our sets, and after them those the
+/// person has added.
 pub fn shelves(client: &Client) -> Result<Vec<Shelf>> {
-    let mut all: Vec<Shelf> = (0..).zip(&SETS).map(|(number, set)| ours(number, set)).collect();
+    let mine = client.my_stickers()?.into_iter();
+    let mine: Vec<_> =
+        mine.map(|id| (id, Told { word: String::new(), emoji: Vec::new() })).collect();
+    let single = Shelf { source: Source::Mine, name: String::new(), full: None, stickers: mine };
+    let mut all: Vec<Shelf> =
+        Some(single).filter(|shelf| !shelf.stickers.is_empty()).into_iter().collect();
+    all.extend((0..).zip(&SETS).map(|(number, set)| ours(number, set)));
     all.extend(client.sets()?.into_iter().map(|kept| Shelf {
         source: Source::Kept(kept.id),
         name: kept.set.name,
         full: Some(kept.full),
-        stickers: kept.set.stickers,
+        stickers: (0..).zip(kept.set.stickers).collect(),
     }));
     Ok(all)
 }
@@ -152,23 +162,23 @@ fn ours(number: u8, set: &Set) -> Shelf {
         word: about.name.into(),
         emoji: about.emoji.iter().copied().map(Into::into).collect(),
     };
-    let stickers = set.stickers.iter().map(told).collect();
+    let stickers = (0..).zip(set.stickers.iter().map(told)).collect();
     Shelf { source: Source::Ours(number), name: set.name.into(), full: None, stickers }
 }
 
 /// The stickers that go with this emoji and nothing else in the text, set by set. Those it stands for come first.
-pub fn matching(shelves: &[Shelf], text: &str) -> Vec<(Source, usize)> {
+pub fn matching<'a>(shelves: &'a [Shelf], text: &str) -> Vec<(Source, u64, &'a Told)> {
     let Some(emoji) = msgr_emoji::find(text.trim()) else { return Vec::new() };
     let mut found = Vec::new();
     for shelf in shelves {
-        for (number, sticker) in shelf.stickers.iter().enumerate() {
+        for (number, sticker) in &shelf.stickers {
             if let Some(place) = sticker.emoji.iter().position(|e| e == emoji.text) {
-                found.push((place > 0, shelf.source, number));
+                found.push((place > 0, (shelf.source, *number, sticker)));
             }
         }
     }
-    found.sort_by_key(|(hint, ..)| *hint);
-    found.into_iter().map(|(_, source, number)| (source, number)).collect()
+    found.sort_by_key(|(hint, _)| *hint);
+    found.into_iter().map(|(_, sticker)| sticker).collect()
 }
 
 /// Sends a sticker from the panel, in answer to the letter `to` if there is one.
@@ -177,15 +187,20 @@ pub fn send(
     chat: u32,
     to: Option<u64>,
     source: Source,
-    number: usize,
+    number: u64,
 ) -> Result<()> {
     match source {
         Source::Ours(set) => {
             let named = u8::try_from(number).ok().and_then(|number| named(set, number));
             client.send_sticker(chat, to, named.ok_or(ClientError::NotFound)?)
         }
-        Source::Kept(id) => client.send_set_sticker(chat, to, id, number),
+        Source::Kept(id) => client.send_set_sticker(chat, to, id, place(number)?),
+        Source::Mine => client.send_my_sticker(chat, to, number),
     }
+}
+
+fn place(number: u64) -> Result<usize> {
+    usize::try_from(number).map_err(|_| ClientError::NotFound)
 }
 
 /// A sticker that is being played, ours or somebody's: it gives its frames one after another.
@@ -196,13 +211,14 @@ pub enum Moving {
 
 impl Moving {
     /// A sticker from the panel.
-    pub fn at(client: &Client, source: Source, number: usize) -> Result<Self> {
+    pub fn at(client: &Client, source: Source, number: u64) -> Result<Self> {
         match source {
             Source::Ours(set) => u8::try_from(number)
                 .ok()
                 .and_then(|number| Self::ours(set, number))
                 .ok_or(ClientError::NotFound),
-            Source::Kept(id) => client.set_sticker(id, number).map(Self::Theirs),
+            Source::Kept(id) => client.set_sticker(id, place(number)?).map(Self::Theirs),
+            Source::Mine => client.my_sticker(number).map(Self::Theirs),
         }
     }
 
@@ -212,6 +228,7 @@ impl Moving {
 
     /// How it looks when it does not move. The next frame is then the first one.
     pub fn still(&mut self, side: u32) -> Option<Frame> {
+        let side = side.clamp(1, MAX_SIDE);
         match self {
             Self::Ours { sticker, next } => {
                 *next = 0;
@@ -228,6 +245,7 @@ impl Moving {
 
     /// The next frame, no wider and no higher than `side`. `None` after the last one, and then it begins anew.
     pub fn next(&mut self, side: u32) -> Option<Frame> {
+        let side = side.clamp(1, MAX_SIDE);
         match self {
             Self::Ours { sticker, next } if *next < sticker.frames() => {
                 let rgba = sticker.draw(Some(*next), side)?;
@@ -276,9 +294,9 @@ mod tests {
         let all: Vec<Shelf> = (0..).zip(&SETS).map(|(number, set)| ours(number, set)).collect();
         let matching = |text| {
             let found = super::matching(&all, text).into_iter();
-            let place = |(source, number)| match source {
+            let place = |(source, number, _)| match source {
                 Source::Ours(set) => (set, number),
-                Source::Kept(_) => panic!(),
+                _ => panic!(),
             };
             found.map(place).collect::<Vec<_>>()
         };

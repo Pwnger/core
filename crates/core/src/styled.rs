@@ -28,7 +28,7 @@ const VEIL: char = '▒';
 /// More signs or lines than this push everything else off the screen, and only the beginning is shown.
 const LONG: (usize, usize) = (1200, 24);
 const HEAD: (usize, usize) = (800, 14);
-/// Every change of style costs the screen time. A text with more of them stays, and loses all of its styles.
+/// Every change of style costs the screen time. A text with more of them stays, and loses its styles, but hidden words hide it whole.
 const MAX_TURNS: usize = 500;
 const MAX_LINKS: usize = 100;
 const MAX_LINK: usize = 8192;
@@ -166,7 +166,12 @@ impl FromIterator<(char, Style)> for Styled {
             out.push(c);
         }
         let whole = Self(out);
-        if turns > MAX_TURNS { whole.plain().into() } else { whole }
+        if turns <= MAX_TURNS {
+            return whole;
+        }
+        // Nothing that was hidden may come to light.
+        let style = whole.letters().fold(0, |all, (_, style)| all | style & HIDDEN);
+        Self::new(&whole.plain(), &[Run { start: 0, end: usize::MAX, style }])
     }
 }
 
@@ -386,6 +391,9 @@ mod tests {
         assert_eq!(Styled::read(&many(MAX_TURNS)).runs().len(), MAX_TURNS / 2);
         let flat = Styled::read(&many(MAX_TURNS + 1));
         assert_eq!((flat.runs().len(), flat.plain().chars().count()), (0, MAX_TURNS + 1));
+        let secret = Styled::from(&*"**я** **ты** ".repeat(MAX_TURNS / 2)).hide_marked();
+        let whole = Run { start: 0, end: secret.plain().len(), style: HIDDEN };
+        assert_eq!(secret.runs(), [whole]);
     }
 
     #[test]

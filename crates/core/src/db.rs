@@ -337,7 +337,10 @@ impl Db {
         let key = Zeroizing::new(random()?);
         let keys = Keyring::new(draft, &key);
         private().create_new(true).open(draft)?;
-        let db = builder().create(draft).map_err(|_| DbError::Io)?;
+        let db = builder().create(draft).map_err(|e| match e {
+            redb::DatabaseError::Storage(redb::StorageError::Io(e)) => e.into(),
+            _ => DbError::Io,
+        })?;
         let tx = db.begin_write()?;
         {
             let mut table = tx.open_table(DATA)?;

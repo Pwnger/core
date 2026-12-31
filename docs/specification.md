@@ -350,7 +350,7 @@ tag = H("msgr/v1/letter" | FP of the author | id of the letter)[:16]          (t
 The sender chooses the `id`, so the `id` alone is not enough: a member of a group could give a letter of their own the `id` of another's, and for those who got it first replies and reactions would belong to the wrong letter.
 
 - A person has one reaction per letter. The later one by the sender's time wins, and the larger `id` if the times are equal. A time more than 5 minutes ahead is read as "now + 5 minutes". A removed reaction stays as an empty record: otherwise a late earlier one would come back.
-- An emoji is 1 to 10 characters and at most 40 bytes. The first is from the blocks 2300–23FF, 2600–27BF, 2B00–2BFF and 1F000–1FAFF, the others from the same blocks or the joiners 200D, FE0F and E0020–E007F. Anything else is a parsing error: text cannot be passed in the reaction field.
+- An emoji is 1 to 10 characters and at most 40 bytes. The first is from the blocks 2190–23FF, 25A0–27BF, 2900–297F, 2B00–2BFF and 1F000–1FAFF or one of 00A9, 00AE, 203C, 2049, 2122, 2139, 24C2, 3030, 303D, 3297 and 3299, the others are the same or the joiners 200D, FE0F and E0020–E007F. A key is an emoji too: a digit, `#` or `*`, then FE0F and 20E3. Anything else is a parsing error: text cannot be passed in the reaction field.
 - A reaction to a letter the recipient does not have waits for it up to 40 days. No more than 64 such letters are waited for from one person in one chat; a reaction to a letter somebody else already waits for is accepted beyond that number as well, but it counts the next time. A letter that was here and has been deleted or has disappeared leaves an empty mark for the same 40 days: reactions to it are dropped and take nobody's places.
 - In a group the reaction goes inside type 8 to every member with whom there is a connection already; those met later will not see it. Channels have no reactions: the owner does not know the readers.
 
@@ -388,8 +388,8 @@ The sender chooses the `id`, so the `id` alone is not enough: a member of a grou
 ### 9.7. Pinned letters
 
 - Anybody in a chat of two or in a group pins a letter for everybody, and anybody takes it off, whoever pinned it. Several letters can be pinned at once.
-- Everybody's last word about a letter is kept, with the same rules for the time, for a letter that is not here and for a group as in §9.2, but the state is one for all: whoever said something last is right. For that the time of a new word is at least one more than that of every known one about this letter.
-- When the state changes, a line in the chat says who did it. If the pin has overtaken its letter, the line comes together with the letter. Repeating the same changes nothing and leaves no line.
+- Everybody's last word about a letter is kept, with the same rules for the time, for a letter that is not here and for a group as in §9.2, but the state is one for all: whoever said something last is right. For that the time of a new word is at least one more than that of every known one about this letter, and a time ahead of the clock is not cut, as everybody has to keep one and the same number. A word more than 2^20 s ahead is dropped: only between clocks that far apart can the state differ.
+- When the state changes, a line in the chat says who did it. If the pin has overtaken its letter, the line comes together with the letter. Repeating the same changes nothing and leaves no line; a new word of the same person about the same letter takes the place of their line if that is the last thing in the chat. In a chat with a timer the line disappears by it.
 - A pinned letter disappears in its time like any other and leaves the top of the chat with that, and so does one that has been deleted here. Channels have no pinned letters: their posts have no tag.
 
 ### 9.8. Stickers
@@ -421,6 +421,7 @@ The first frame covers the whole picture, every other one replaces a rectangle i
 - A file that does not pass is erased, and its letter says that it is damaged. If its hash was right, the letter is acknowledged all the same: what we think of the file is not told to the sender.
 - The file is always downloaded, even if the same one lies here already: otherwise the sender would learn what we have.
 - A sticker is made from PNG, JPEG, WebP, GIF or APNG, and only the pixels of the source get into it; the colour of a pixel that is not seen is cleared.
+- A sticker from a letter can be kept: what is kept is a copy, up to 256 of them, the same file only once. It goes out as any other of kind 7, and the sender does not learn of it.
 
 ### 9.9. Sets of stickers
 

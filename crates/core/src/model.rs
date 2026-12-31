@@ -150,6 +150,8 @@ keys! {
     list(id: u32) = b'L';
     sets() = b'K';
     set(id: u64) = b'K';
+    mine() = b'M';
+    my(id: u64) = b'M';
 }
 
 /// Bytes of files: these records have no structure of their own.

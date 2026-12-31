@@ -1289,10 +1289,10 @@ fn those_without_a_name_have_a_stand_in() {
     name(a, "Борис Долги");
     a.remove_contact(1).unwrap();
     assert_eq!(crate::testkit::contact(a).name, "");
-    // In a group they may put any sign into their name; what stands in the list of contacts has none that is ours.
+    // They may put any sign into their name, but nobody sees one that is ours: it would look like a checked code.
     b.join_group(view(b).id, "Борис 🔒").unwrap();
     carry(b, a);
-    assert!(view(a).members.iter().any(|e| e.name == "Борис 🔒"));
+    assert!(view(a).members.iter().any(|e| e.name == "Борис"));
     a.remove_contact(1).unwrap();
     assert_eq!(crate::testkit::contact(a).name, "Борис");
 }

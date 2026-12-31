@@ -6,9 +6,10 @@ use crate::db::{Db, DbError, Name, Tx};
 use crate::identity::Fingerprint;
 use crate::inbox::{After, SEEN_MS};
 use crate::model::{
-    self as m, Body, Group, Message, Outgoing, Payload, Reacted, Reaction, Reactions, Said, Ticked,
+    self as m, Body, Fading, Group, Message, Outgoing, Payload, Reacted, Reaction, Reactions, Said,
+    Ticked,
 };
-use crate::{groups, outbox};
+use crate::{fading, groups, outbox};
 
 /// What the clients offer. Any emoji may come over the network.
 pub const USUAL: [&str; 24] = [
@@ -18,7 +19,19 @@ pub const USUAL: [&str; 24] = [
 /// This many reactions to letters we do not have are kept in one chat.
 const MAX_LOST: usize = 64;
 /// How far the sender's clock may run ahead.
-pub(crate) const AHEAD_MS: u64 = 300_000;
+const AHEAD_MS: u64 = 300_000;
+/// The same for a pin, where everybody has to keep one and the same number: 2^20 s, as for the lists of groups.
+const PIN_AHEAD_MS: u64 = 1000 << 20;
+
+/// The time to keep for what somebody `said`. The order is set by the sender's clock, but nothing could beat a time from the
+/// far future. A person competes only with themselves, and theirs is cut. Pins of all people compete, and with a time cut
+/// here nobody could take off what was pinned by a clock that is ahead.
+pub(crate) fn timely(said: &Said, time_ms: u64, now: u64) -> Option<u64> {
+    match said {
+        Said::Pin(_) => (time_ms <= now + PIN_AHEAD_MS).then_some(time_ms),
+        _ => Some(time_ms.min(now + AHEAD_MS)),
+    }
+}
 
 /// A smile does not take the place of ticks.
 fn alike(one: &Said, other: &Said) -> bool {
@@ -57,7 +70,8 @@ fn pin(row: &Reactions) -> Option<(Fingerprint, bool)> {
     pins.max_by_key(|(time, id, ..)| (*time, *id)).map(|(_, _, peer, on)| (peer, on))
 }
 
-/// A line in the chat: who has pinned a letter or taken it off.
+/// A line in the chat: who has pinned a letter or taken it off. It disappears like the letters of the chat, and one that says
+/// the same person changed their mind takes the place of the previous.
 fn note(
     t: &mut Tx<'_>,
     chat: u32,
@@ -67,9 +81,22 @@ fn note(
 ) -> Result<()> {
     let Some(seq) = t.get(&m::named(chat, name))? else { return Ok(()) };
     let group = t.get::<Group>(&m::group(chat))?.filter(|_| !mine);
-    let from = group.map(|g| (*peer, g.member(peer).map(|e| e.name.clone()).unwrap_or_default()));
+    let from =
+        group.map(|g| (*peer, g.member(peer).map(|e| member_name(&e.name)).unwrap_or_default()));
     let at = t.next(m::COUNTER)?;
-    let line = Message::new(at, now_ms(), Body::Pinned { seq, on }, None);
+    let now = now_ms();
+    if let Some(key) = t.keys(&m::messages(chat))?.last()
+        && let Some(last) = t.get::<Message>(key)?
+        && matches!(last.body, Body::Pinned { seq: same, .. } if same == seq)
+        && (last.outgoing, last.from.as_ref().map(|f| f.0)) == (mine, from.as_ref().map(|f| f.0))
+    {
+        fading::erase(t, chat, &last)?;
+    }
+    let seconds = fading::seconds(t, chat)?;
+    if seconds > 0 {
+        t.put(&m::fading(chat, at), &Fading { seconds, since: Some(now) })?;
+    }
+    let line = Message::new(at, now, Body::Pinned { seq, on }, None);
     Ok(t.put(&m::message(chat, at), &Message { outgoing: mine, from, ..line })?)
 }
 

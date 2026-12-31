@@ -5,7 +5,7 @@ use msgr_pack::{Player, Shape, WEIGHTS, check};
 
 use crate::client::{Client, ClientError, Event, Result};
 use crate::content::is_emoji;
-use crate::model::{self as m, Body, Kind, Message, MessageStatus, Sticker};
+use crate::model::{self as m, Body, Kind, MessageStatus, Sticker};
 
 impl Client {
     pub(crate) fn is_sticker(&self, blob: u64, said: Shape) -> Result<bool> {
@@ -26,15 +26,10 @@ impl Client {
     /// Opens somebody's sticker to be drawn. One that turns out to be something else is erased, and the letter says so.
     /// Takes a while the first time: not for the thread that draws.
     pub fn sticker(&self, chat: u32, seq: u64) -> Result<Player> {
-        let msg = self.db.get::<Message>(&m::message(chat, seq))?.ok_or(ClientError::NotFound)?;
-        let Body::Media { kind: Kind::Sticker { width, height, ms }, blob, ready: true, .. } =
-            msg.body
-        else {
-            return Err(ClientError::NotFound);
-        };
+        let (blob, shape) = self.sticker_in(chat, seq)?;
         let raw = self.media(blob)?.ok_or(ClientError::NotFound)?;
         let known = self.live().proved.contains(&blob);
-        if let Some(player) = Player::open(raw, Shape { width, height, ms }, known) {
+        if let Some(player) = Player::open(raw, shape, known) {
             self.live().proved.insert(blob);
             return Ok(player);
         }
@@ -49,6 +44,22 @@ impl Client {
         })?;
         self.emit(Event::Messages(chat));
         Err(ClientError::BadInput)
+    }
+
+    /// Somebody's sticker as a file.
+    pub(crate) fn sticker_file(&self, chat: u32, seq: u64) -> Result<(Vec<u8>, Shape)> {
+        let (blob, shape) = self.sticker_in(chat, seq)?;
+        Ok((self.media(blob)?.ok_or(ClientError::NotFound)?, shape))
+    }
+
+    fn sticker_in(&self, chat: u32, seq: u64) -> Result<(u64, Shape)> {
+        let msg = self.letters(chat, [seq])?.pop().ok_or(ClientError::NotFound)?;
+        let Body::Media { kind: Kind::Sticker { width, height, ms }, blob, ready: true, .. } =
+            msg.body
+        else {
+            return Err(ClientError::NotFound);
+        };
+        Ok((blob, Shape { width, height, ms }))
     }
 }
 

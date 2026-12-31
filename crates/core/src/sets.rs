@@ -1,5 +1,5 @@
 //! §9.9: sets of stickers that people have made and pass on to each other. `msgr-pack` knows their form; here they are sent, kept
-//! on this device and taken from a letter or a file.
+//! on this device and taken from a letter or a file. Single stickers of others are kept here as well.
 
 use std::path::Path;
 
@@ -11,10 +11,11 @@ use crate::client::{Client, ClientError, Result};
 use crate::db::{DbError, Tx};
 use crate::files::{self, Blob};
 use crate::media::read_most;
-use crate::model::{self as m, Attached, Body, Kind, Message};
+use crate::model::{self as m, Attached, Body, Kind};
 
-/// So many sets are kept.
+/// So many sets are kept, and so many single stickers.
 const MAX_SETS: usize = 64;
+const MAX_MINE: usize = 256;
 
 /// A whole set: from a letter, from a file or one of those that are kept.
 pub struct Pack {
@@ -24,6 +25,11 @@ pub struct Pack {
     hash: Digest,
     raw: Vec<u8>,
 }
+
+/// Where a file is kept: all of its kind and the one with a number.
+type Place = (fn() -> Vec<u8>, fn(u64) -> Vec<u8>, usize);
+const SETS: Place = (m::sets, m::set, MAX_SETS);
+const MINE: Place = (m::mine, m::my, MAX_MINE);
 
 /// A set that is kept here.
 pub struct Kept {
@@ -109,8 +115,7 @@ impl Client {
 
     /// The set in a letter, to be looked at and added.
     pub fn set_in(&self, chat: u32, seq: u64) -> Result<Pack> {
-        self.shown(chat)?;
-        let msg = self.db.get::<Message>(&m::message(chat, seq))?.ok_or(ClientError::NotFound)?;
+        let msg = self.letters(chat, [seq])?.pop().ok_or(ClientError::NotFound)?;
         let Body::Media { kind: Kind::Set { .. }, blob, ready: true, .. } = msg.body else {
             return Err(ClientError::NotFound);
         };
@@ -120,19 +125,76 @@ impl Client {
     /// Adds a set to those that are kept, and tells its number. The same one is not added twice. Decodes every frame of it: takes a
     /// while.
     pub fn add_set(&self, pack: &Pack) -> Result<u64> {
-        let known = |t: &Tx<'_>| match find(t, &pack.hash)? {
-            Some(id) => Ok(Some(id)),
-            None if t.keys(&m::sets())?.len() >= MAX_SETS => Err(ClientError::TooMany),
-            None => Ok(None),
+        self.add(SETS, (&pack.raw, pack.hash), pack.kind(), || {
+            let all = (0..pack.set.stickers.len()).all(|n| pack.sticker(n).is_some());
+            all.then_some(()).ok_or(ClientError::BadSet)
+        })
+    }
+
+    /// Adds the sticker of a letter to the person's own ones, and tells its number. The same one is not added twice.
+    pub fn add_sticker(&self, chat: u32, seq: u64) -> Result<u64> {
+        // Decodes it to the last frame, if that has not been done yet.
+        self.sticker(chat, seq)?;
+        let (raw, shape) = self.sticker_file(chat, seq)?;
+        self.add(MINE, (&raw, h384(&[&raw])), shape.into(), || Ok(()))
+    }
+
+    /// Whether the sticker of a letter is among the person's own ones.
+    pub fn has_sticker(&self, chat: u32, seq: u64) -> Result<bool> {
+        let hash = h384(&[&self.sticker_file(chat, seq)?.0]);
+        Ok(self.db.scan::<Record>(&m::mine())?.iter().any(|(_, record)| record.hash == hash))
+    }
+
+    /// The person's own stickers, the first added first.
+    pub fn my_stickers(&self) -> Result<Vec<u64>> {
+        Ok(self.db.keys(&m::mine())?.iter().map(|key| m::seq_of(key)).collect())
+    }
+
+    /// One of them. Every frame of it was decoded before it was added.
+    pub fn my_sticker(&self, id: u64) -> Result<Player> {
+        let (raw, shape) = self.my_file(id)?;
+        Player::open(raw, shape, true).ok_or(DbError::Damaged.into())
+    }
+
+    /// Sends it like any other sticker.
+    pub fn send_my_sticker(&self, chat: u32, to: Option<u64>, id: u64) -> Result<()> {
+        let (raw, shape) = self.my_file(id)?;
+        self.answer_media(chat, to, raw, shape.into(), false)
+    }
+
+    pub fn remove_my_sticker(&self, id: u64) -> Result<()> {
+        self.remove(m::my(id))
+    }
+
+    fn my_file(&self, id: u64) -> Result<(Vec<u8>, Shape)> {
+        let record: Record = self.db.get(&m::my(id))?.ok_or(ClientError::NotFound)?;
+        let raw = self.media(record.blob)?.ok_or(DbError::Damaged)?;
+        let shape = check(&raw).ok_or(DbError::Damaged)?;
+        Ok((raw, shape))
+    }
+
+    /// Keeps a copy of a file that is `good`: the letter with it may go.
+    fn add(
+        &self,
+        (all, one, most): Place,
+        (raw, hash): (&[u8], Digest),
+        kind: Kind,
+        good: impl FnOnce() -> Result<()>,
+    ) -> Result<u64> {
+        let known = |t: &Tx<'_>| {
+            let same = t.scan::<Record>(&all())?.into_iter().find(|(_, r)| r.hash == hash);
+            match same {
+                Some((key, _)) => Ok(Some(m::seq_of(&key))),
+                None if t.keys(&all())?.len() >= most => Err(ClientError::TooMany),
+                None => Ok(None),
+            }
         };
         if let Some(id) = self.db.write(|t| known(t))? {
             return Ok(id);
         }
-        if (0..pack.set.stickers.len()).any(|n| pack.sticker(n).is_none()) {
-            return Err(ClientError::BadSet);
-        }
-        let blob = self.store(&pack.raw)?;
-        let added = self.hashed(blob, pack.kind()).and_then(|whole| {
+        good()?;
+        let blob = self.store(raw)?;
+        let added = self.hashed(blob, kind).and_then(|whole| {
             self.db.write(|t| {
                 if let Some(id) = known(t)? {
                     files::drop_blob(t, blob)?;
@@ -143,7 +205,7 @@ impl Client {
                 t.put(&m::blob(blob), &Blob { loose: false, key, ..whole })?;
                 t.gone.push(blob);
                 let id = t.next(m::COUNTER)?;
-                t.put(&m::set(id), &Record { hash: pack.hash, blob })?;
+                t.put(&one(id), &Record { hash, blob })?;
                 Ok(id)
             })
         });
@@ -171,10 +233,14 @@ impl Client {
     }
 
     pub fn remove_set(&self, id: u64) -> Result<()> {
+        self.remove(m::set(id))
+    }
+
+    fn remove(&self, key: Vec<u8>) -> Result<()> {
         self.db.write(|t| {
-            let record: Record = t.get(&m::set(id))?.ok_or(ClientError::NotFound)?;
+            let record: Record = t.get(&key)?.ok_or(ClientError::NotFound)?;
             files::drop_blob(t, record.blob)?;
-            Ok(t.del(&m::set(id))?)
+            Ok(t.del(&key)?)
         })
     }
 
@@ -218,11 +284,6 @@ impl Client {
         }
         Ok(blob)
     }
-}
-
-fn find(t: &Tx<'_>, hash: &Digest) -> Result<Option<u64>> {
-    let all = t.scan::<Record>(&m::sets())?;
-    Ok(all.into_iter().find(|(_, record)| record.hash == *hash).map(|(key, _)| m::seq_of(&key)))
 }
 
 #[cfg(test)]

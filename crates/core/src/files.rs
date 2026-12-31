@@ -202,7 +202,7 @@ pub(crate) fn sweep(t: &mut Tx<'_>, copy: bool) -> Result<()> {
         if let Some(blob) = draft.blob()
             && !t.has(&m::blob(blob))?
         {
-            match draft.text.is_empty() {
+            match draft.text.is_empty() && draft.list.is_none() {
                 true => t.del(&key)?,
                 false => t.put(&key, &Draft { file: None, ..draft })?,
             }
@@ -884,7 +884,10 @@ mod tests {
         let (dir, a, b) = friends("once-lost");
         a.send_file(1, None, film(&a, &bytes(SMALL + 5))).unwrap();
         deliver(&a, &b);
-        b.set_draft(1, "и слова").unwrap();
+        let list = Some(m::Checklist {
+            title: "Купить".into(), points: vec!["молоко".into()]
+        });
+        b.draft_list(1, list.clone()).unwrap();
         b.attach(1, Some(film(&b, &[6; 50]))).unwrap();
         a.send_file(1, None, once(&a, &bytes(SMALL + 7))).unwrap();
         carry(&a, &b);
@@ -893,7 +896,7 @@ mod tests {
             std::fs::remove_file(file).unwrap();
         }
         let b = Client::open(&dir.0.join("1"), "x", crate::testkit::options(&dir)).unwrap();
-        assert_eq!(b.draft(1).unwrap(), Draft { text: "и слова".into(), ..Draft::default() });
+        assert_eq!(b.draft(1).unwrap(), Draft { list, ..Draft::default() });
         let all = b.messages(1, 9).unwrap();
         assert_eq!(b.media(all[0].seq).unwrap(), Some(bytes(SMALL + 5)), "ordinary files stay");
         assert_eq!(all[1].status, MessageStatus::Failed);

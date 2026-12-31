@@ -152,14 +152,25 @@ fn only_emoji_are_reactions() {
             assert!(is_emoji(e), "{e}");
         }
     }
-    for good in ["👩🏻‍❤️‍💋‍👨🏼", "🏴󠁧󠁢󠁥󠁮󠁧󠁿", "🇺🇦", "☺️"]
+    for good in ["Ⓜ️", "ℹ️", "1️⃣", "↔️", "👩🏻‍❤️‍💋‍👨🏼", "🏴󠁧󠁢󠁥󠁮󠁧󠁿", "🇺🇦", "☺️"]
     {
         assert!(is_emoji(good), "{good}");
     }
     let long = "👍".repeat(11);
-    for bad in
-        ["", "a", "👍!", "1", " 👍", "\u{202e}👍", "👍\u{202e}", "\u{200d}", "е\u{301}", &long]
-    {
+    for bad in [
+        "",
+        "a",
+        "👍!",
+        "1",
+        " 👍",
+        "\u{202e}👍",
+        "👍\u{202e}",
+        "\u{200d}",
+        "е\u{301}",
+        "ⓐ",
+        "①",
+        &long,
+    ] {
         assert!(!is_emoji(bad), "{bad:?}");
     }
 }
@@ -287,6 +298,63 @@ fn a_letter_is_pinned_for_both_and_either_takes_it_off() {
     assert_eq!((pins(&a).0.len(), pins(&b).0.len()), (0, 1));
     let line = a.messages(1, 1).unwrap()[0].seq;
     assert_eq!(a.pin_letter(1, line, true), Err(ClientError::NotFound));
+}
+
+/// A clock that runs ahead pins like any other: everybody keeps its own number, so anybody can take the pin off.
+#[test]
+fn a_clock_that_runs_ahead_does_not_keep_a_pin() {
+    let now = now_ms();
+    for (said, ahead, kept) in [
+        (Said::Pin(true), 600_000, Some(600_000)),
+        (Said::Pin(true), PIN_AHEAD_MS + 1, None),
+        (Said::Ticks(1), 600_000, Some(AHEAD_MS)),
+    ] {
+        assert_eq!(timely(&said, now + ahead, now), kept.map(|ahead| now + ahead));
+    }
+    let (_dir, a, b) = friends("pin-ahead");
+    a.send_text(1, "адрес").unwrap();
+    meet(&a, &b);
+    let seq =
+        |c: &Client| c.messages(1, 99).unwrap().iter().find(|m| m.body.is_letter()).unwrap().seq;
+    let to = b.messages(1, 1).unwrap()[0].tag;
+    // Ten minutes ahead.
+    let pin = Wire::Pin { to, on: true };
+    let mark = Mark { time_ms: now + 600_000, ..a.mark(1).unwrap() };
+    let mine = Reaction {
+        peer: a.fingerprint(),
+        said: Said::Pin(true),
+        time_ms: mark.time_ms,
+        id: mark.id,
+    };
+    a.db.write(|t| {
+        put(t, 1, &to, mine.clone(), true, &mut After::default())?;
+        a.enqueue_as(t, 1, vec![pin.clone()], &mark)
+    })
+    .unwrap();
+    meet(&a, &b);
+    assert_eq!((pins(&a).0.len(), pins(&b).0.len()), (1, 1));
+    b.pin_letter(1, seq(&b), false).unwrap();
+    meet(&a, &b);
+    assert_eq!(pins(&a), (vec![], vec![(true, true), (false, false)]));
+    assert_eq!(pins(&b), (vec![], vec![(false, true), (true, false)]));
+}
+
+/// Whoever pins and takes off all day long leaves one line, and it goes when the letters of the chat go.
+#[test]
+fn lines_about_pins_do_not_pile_up() {
+    let (_dir, a, b) = friends("pin-lines");
+    a.set_timer(1, 3600).unwrap();
+    a.send_text(1, "адрес").unwrap();
+    meet(&a, &b);
+    let seq = a.messages(1, 1).unwrap()[0].seq;
+    for on in [true, false, true, false, true] {
+        a.pin_letter(1, seq, on).unwrap();
+        meet(&a, &b);
+    }
+    assert_eq!((pins(&a).1, pins(&b).1), (vec![(true, true)], vec![(false, true)]));
+    for c in [&a, &b] {
+        assert_eq!(c.messages(1, 1).unwrap()[0].fading.map(|f| f.seconds), Some(3600));
+    }
 }
 
 /// The pin overtakes its letter: the line comes with the letter.

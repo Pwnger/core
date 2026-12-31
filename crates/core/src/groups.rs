@@ -140,7 +140,7 @@ impl Client {
             MemberView {
                 peer,
                 // The person chose the name in the list themselves, and we have already given names to our own.
-                name: known(&peer).unwrap_or_else(|| name.to_owned()),
+                name: known(&peer).unwrap_or_else(|| member_name(name)),
                 leader,
                 me: peer == me,
                 contact: c.map(|c| c.id),
@@ -166,7 +166,7 @@ impl Client {
                 })
                 .collect(),
             leader: known(&g.leader)
-                .or_else(|| Some(g.member(&g.leader)?.name.clone()))
+                .or_else(|| Some(member_name(&g.member(&g.leader)?.name)))
                 .or_else(|| titled(&g.leader))
                 .unwrap_or_default(),
             split: g.split,
@@ -911,7 +911,7 @@ pub(crate) fn letter(
         return Ok(None);
     };
     let member = g.member(&peer).filter(|_| g.standing == Standing::Member);
-    let Some(name) = member.map(|e| e.name.clone()) else {
+    let Some(name) = member.map(|e| member_name(&e.name)) else {
         remind(client, t, c, &g)?;
         return Ok(None);
     };

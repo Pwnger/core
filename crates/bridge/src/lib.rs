@@ -126,6 +126,8 @@ pub enum Source {
     Ours { set: i32 },
     /// One that the person has added.
     Kept { id: i64 },
+    /// Single ones, taken from letters. A sticker has a number of its own here, not its place in a set.
+    Mine,
 }
 
 impl From<msgr_stickers::Source> for Source {
@@ -133,6 +135,7 @@ impl From<msgr_stickers::Source> for Source {
         match s {
             msgr_stickers::Source::Ours(set) => Self::Ours { set: set.into() },
             msgr_stickers::Source::Kept(id) => Self::Kept { id: id.cast_signed() },
+            msgr_stickers::Source::Mine => Self::Mine,
         }
     }
 }
@@ -146,6 +149,7 @@ impl TryFrom<Source> for msgr_stickers::Source {
                 set.try_into().map(Self::Ours).map_err(|_| ClientError::NotFound)
             }
             Source::Kept { id } => Ok(Self::Kept(id.cast_unsigned())),
+            Source::Mine => Ok(Self::Mine),
         }
     }
 }
@@ -157,7 +161,7 @@ pub struct StickerSet {
     pub name: String,
     /// The name with a part of the hash of its file, if it is not one of the program itself.
     pub full: Option<String>,
-    pub stickers: Vec<StickerAbout>,
+    pub stickers: Vec<StickerFit>,
 }
 
 #[derive(uniffi::Record)]
@@ -176,14 +180,19 @@ impl From<msgr_pack::Sticker> for StickerAbout {
 #[derive(uniffi::Record)]
 pub struct StickerPlace {
     pub source: Source,
-    pub number: i32,
+    pub number: i64,
 }
 
-/// What can be offered for an emoji.
+/// A sticker of the panel.
 #[derive(uniffi::Record)]
 pub struct StickerFit {
     pub place: StickerPlace,
     pub about: StickerAbout,
+}
+
+fn fit(source: msgr_stickers::Source, number: u64, about: msgr_pack::Sticker) -> StickerFit {
+    let place = StickerPlace { source: source.into(), number: number.cast_signed() };
+    StickerFit { place, about: about.into() }
 }
 
 /// A set of stickers from a letter or from a file: everything in it but the pixels has been checked.
@@ -739,13 +748,16 @@ impl Session {
         Ok(self.client.answer_media(id(chat)?, to.map(i64::cast_unsigned), photo, kind, once)?)
     }
 
-    /// Our sets, and after them those the person has added.
+    /// The person's own single stickers, if there are any, our sets, and after them those the person has added.
     pub fn sticker_sets(&self) -> Result<Vec<StickerSet>> {
-        let set = |shelf: msgr_stickers::Shelf| StickerSet {
-            source: shelf.source.into(),
-            name: shelf.name,
-            full: shelf.full,
-            stickers: shelf.stickers.into_iter().map(Into::into).collect(),
+        let set = |shelf: msgr_stickers::Shelf| {
+            let one = |(number, about)| fit(shelf.source, number, about);
+            StickerSet {
+                stickers: shelf.stickers.into_iter().map(one).collect(),
+                source: shelf.source.into(),
+                name: shelf.name,
+                full: shelf.full,
+            }
         };
         Ok(msgr_stickers::shelves(&self.client)?.into_iter().map(set).collect())
     }
@@ -756,23 +768,18 @@ impl Session {
             return Ok(Vec::new());
         }
         let shelves = msgr_stickers::shelves(&self.client)?;
-        let fit = |(source, number): (msgr_stickers::Source, usize)| {
-            let about = shelves.iter().find(|s| s.source == source)?.stickers.get(number)?;
-            let place = StickerPlace { source: source.into(), number: count(number) };
-            Some(StickerFit { place, about: about.clone().into() })
-        };
-        Ok(msgr_stickers::matching(&shelves, text).into_iter().filter_map(fit).collect())
+        let all = msgr_stickers::matching(&shelves, text).into_iter();
+        Ok(all.map(|(source, number, about)| fit(source, number, about.clone())).collect())
     }
 
     /// A sticker from the panel.
     pub fn sticker_at(&self, place: StickerPlace) -> Result<Arc<Moving>> {
-        let number = place.number.try_into().map_err(|_| ClientError::NotFound)?;
-        let source = place.source.try_into()?;
+        let (source, number) = (place.source.try_into()?, place.number.cast_unsigned());
         Ok(Moving::new(msgr_stickers::Moving::at(&self.client, source, number)?))
     }
 
     pub fn send_sticker(&self, chat: i64, to: Option<i64>, place: StickerPlace) -> Result<()> {
-        let number = place.number.try_into().map_err(|_| ClientError::NotFound)?;
+        let number = place.number.cast_unsigned();
         let (chat, to) = (id(chat)?, to.map(i64::cast_unsigned));
         Ok(msgr_stickers::send(&self.client, chat, to, place.source.try_into()?, number)?)
     }
@@ -816,6 +823,22 @@ impl Session {
     pub fn open_sticker(&self, chat: i64, seq: i64) -> Result<Arc<Moving>> {
         let player = self.client.sticker(id(chat)?, seq.cast_unsigned())?;
         Ok(Moving::new(msgr_stickers::Moving::Theirs(player)))
+    }
+
+    /// Whether the sticker of a letter is among the person's own ones already.
+    pub fn has_sticker(&self, chat: i64, seq: i64) -> Result<bool> {
+        Ok(self.client.has_sticker(id(chat)?, seq.cast_unsigned())?)
+    }
+
+    /// Adds the sticker of a letter to the person's own ones.
+    pub fn add_sticker(&self, chat: i64, seq: i64) -> Result<()> {
+        self.client.add_sticker(id(chat)?, seq.cast_unsigned())?;
+        Ok(())
+    }
+
+    /// Takes one of the person's own stickers away: `number` is the one of its place.
+    pub fn remove_sticker(&self, number: i64) -> Result<()> {
+        Ok(self.client.remove_my_sticker(number.cast_unsigned())?)
     }
 
     /// A voice message that waits in the chat from its first second.
@@ -1488,9 +1511,9 @@ mod tests {
         session.send_sticker(chat, None, at(0, 19)).unwrap();
         let Content::Sticker { set: 0, number: 19, emoji } = last().content else { panic!() };
         let sets = session.sticker_sets().unwrap();
-        assert_eq!((sets.len(), sets[0].stickers[19].name.as_str()), (6, "Please"));
+        assert_eq!((sets.len(), sets[0].stickers[19].about.name.as_str()), (6, "Please"));
         assert_eq!(sticker_name(0, 19).as_deref(), Some("Please"));
-        assert_eq!(emoji, sets[0].stickers[19].emoji[0]);
+        assert_eq!(emoji, sets[0].stickers[19].about.emoji[0]);
         let fits = |text: &str| {
             let found = session.matching_stickers(text).unwrap().into_iter();
             found.map(|f| (f.place.source, f.place.number)).collect::<Vec<_>>()
@@ -1539,6 +1562,20 @@ mod tests {
         assert_eq!(session.kept_set(id).unwrap().stickers()[0].name, "Green");
         session.remove_set(id).unwrap();
         assert!(session.kept_set(id).is_err() && session.sticker_sets().unwrap().len() == 6);
+
+        assert!(!session.has_sticker(chat, last().seq).unwrap());
+        session.add_sticker(chat, last().seq).unwrap();
+        assert!(session.has_sticker(chat, last().seq).unwrap());
+        let mine = || session.sticker_sets().unwrap().remove(0);
+        let StickerPlace { source: Source::Mine, number } = mine().stickers.remove(0).place else {
+            panic!()
+        };
+        let place = || StickerPlace { source: Source::Mine, number };
+        assert_eq!(session.sticker_at(place()).unwrap().still(320).unwrap().picture.width, 90);
+        session.send_sticker(chat, None, place()).unwrap();
+        assert!(matches!(last().content, Content::OwnSticker { width: 90, .. }));
+        session.remove_sticker(number).unwrap();
+        assert!(matches!(mine().source, Source::Ours { set: 0 }));
         session.lock();
         let _ = std::fs::remove_dir_all(dir);
 

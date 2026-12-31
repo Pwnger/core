@@ -47,6 +47,8 @@ pub fn pixels(mut reader: ImageReader<Cursor<&[u8]>>, side: u32) -> Option<Dynam
         let mut decoder = reader.into_decoder().ok()?;
         // The rotation is stored in EXIF, which we throw away: we apply it to the pixels themselves.
         let orientation = decoder.orientation().ok()?;
+        // The decoder keeps to the limit only for itself.
+        (decoder.total_bytes() <= MAX_DECODE).then_some(())?;
         let mut image = DynamicImage::from_decoder(decoder).ok()?;
         image.apply_orientation(orientation);
         Some(image)
@@ -59,7 +61,7 @@ pub fn pixels(mut reader: ImageReader<Cursor<&[u8]>>, side: u32) -> Option<Dynam
 pub fn is_emoji(text: &str) -> bool {
     let joins = |c| matches!(c, '\u{200d}' | '\u{fe0f}' | '\u{e0020}'..='\u{e007f}');
     let shows = |c| {
-        matches!(c, '\u{1f000}'..='\u{1faff}' | '\u{2190}'..='\u{23ff}' | '\u{2460}'..='\u{27bf}'
+        matches!(c, '\u{1f000}'..='\u{1faff}' | '\u{2190}'..='\u{23ff}' | '\u{25a0}'..='\u{27bf}'
             | '\u{2900}'..='\u{297f}' | '\u{2b00}'..='\u{2bff}')
             || matches!(
                 c,
@@ -69,6 +71,7 @@ pub fn is_emoji(text: &str) -> bool {
                     | '\u{2049}'
                     | '\u{2122}'
                     | '\u{2139}'
+                    | '\u{24c2}'
                     | '\u{3030}'
                     | '\u{303d}'
                     | '\u{3297}'

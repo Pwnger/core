@@ -353,9 +353,8 @@ fn take(
         body @ (Wire::Reaction { .. } | Wire::Ticks { .. } | Wire::Pin { .. }) => {
             if let Some(peer) = from.as_ref().map(|(peer, _)| *peer).or(c.peer)
                 && let Some((to, said)) = reactions::said(body)
+                && let Some(time_ms) = reactions::timely(&said, content.time_ms, now_ms())
             {
-                // The order is set by the sender's clock, but nothing could beat a time from the far future.
-                let time_ms = content.time_ms.min(now_ms() + reactions::AHEAD_MS);
                 let new = Reaction { peer, said, time_ms, id: content.id };
                 reactions::put(t, chat, &to, new, false, after)?;
             }

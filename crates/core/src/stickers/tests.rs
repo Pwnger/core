@@ -2,6 +2,7 @@ use image::codecs::gif::GifEncoder;
 use image::{Rgba, RgbaImage};
 
 use super::*;
+use crate::model::Message;
 use crate::testkit::{carry, force, friends, outbox};
 
 /// Three frames of a square that changes its colour.

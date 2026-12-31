@@ -4,7 +4,7 @@ use image::{DynamicImage, ImageFormat, Rgba, RgbaImage};
 use msgr_pack::Sticker;
 
 use super::*;
-use crate::model::MessageStatus;
+use crate::model::{Message, MessageStatus};
 use crate::testkit::{carry, force, friends, outbox};
 
 fn picture(red: u8) -> Vec<u8> {
@@ -71,6 +71,41 @@ fn a_set_goes_from_hand_to_hand() {
     }
     b.remove_set(id).unwrap();
     assert!(b.sets().unwrap().is_empty() && b.set(id).is_err() && b.remove_set(id).is_err());
+}
+
+#[test]
+fn a_sticker_from_a_letter_becomes_ones_own() {
+    let (_dir, a, b) = friends("sticker-mine");
+    let (red, blue) = (picture(200), picture(90));
+    for raw in [&red, &blue, &red] {
+        a.send_media(1, raw.clone(), check(raw).unwrap().into()).unwrap();
+    }
+    carry(&a, &b);
+    let seqs: Vec<_> = b.messages(1, 3).unwrap().into_iter().map(|m| m.seq).collect();
+    assert!(!b.has_sticker(1, seqs[0]).unwrap());
+    let first = b.add_sticker(1, seqs[0]).unwrap();
+    let second = b.add_sticker(1, seqs[1]).unwrap();
+    assert_eq!(
+        (b.add_sticker(1, seqs[2]).unwrap(), b.my_stickers().unwrap()),
+        (first, vec![first, second])
+    );
+    assert!(b.has_sticker(1, seqs[2]).unwrap() && b.sets().unwrap().is_empty());
+    // It is a copy: the letter may go.
+    b.remove_message(1, seqs[0]).unwrap();
+    assert_eq!(b.my_sticker(first).unwrap().next(8).unwrap().rgba[..4], [200, 0, 0, 255]);
+    b.send_my_sticker(1, None, first).unwrap();
+    carry(&b, &a);
+    assert!(
+        a.has_sticker(1, last(&a).seq).is_ok_and(|has| !has) && a.sticker(1, last(&a).seq).is_ok()
+    );
+    b.remove_my_sticker(first).unwrap();
+    assert!(b.my_sticker(first).is_err() && b.remove_my_sticker(first).is_err());
+    // Neither a word nor what is out of sight can be added.
+    b.send_text(1, "слово").unwrap();
+    assert!(b.add_sticker(1, last(&b).seq).is_err());
+    b.hide(1, "пароль для чата").unwrap();
+    b.conceal();
+    assert!(b.add_sticker(1, seqs[1]).is_err() && b.sticker(1, seqs[1]).is_err());
 }
 
 #[test]
