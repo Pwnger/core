@@ -375,3 +375,6 @@ version = "0.2.6"
 
 [dev-dependencies.walkdir]
 version = "2"
+
+[lints.rust]
+warnings = "allow"

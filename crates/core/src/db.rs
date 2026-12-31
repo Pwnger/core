@@ -5,8 +5,9 @@
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
+use std::thread::JoinHandle;
 
 use argon2::{Algorithm, Argon2, Params, Version};
 use msgr_net::crypto::{Key, expand, open, random, seal};
@@ -14,7 +15,7 @@ use redb::{
     CompactionMode, Database, ReadOnlyTable, ReadableDatabase, ReadableTable, StorageError,
     TableDefinition, TransactionError,
 };
-use serde::{Serialize, de::DeserializeOwned};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use zeroize::Zeroizing;
 
 use crate::client::ClientError;
@@ -31,7 +32,10 @@ const SECOND_SIZE: usize = 12 + 1 + 16;
 /// The key of this mark, under the database key: without it the mark cannot be updated. The record is always there, `None`
 /// without such a password: otherwise its presence would give the password away.
 const SECOND_KEY: &[u8] = b"2";
-pub(crate) const LOCKS: [&[u8]; 3] = [WRAP, SECOND, SECOND_KEY];
+const SCREEN: &[u8] = b"3";
+pub(crate) const LOCKS: [&[u8]; 4] = [WRAP, SECOND, SECOND_KEY, SCREEN];
+/// So many mistakes in a row, and only the password opens the screen.
+const SLIPS: u32 = 5;
 const STEP: usize = 256;
 /// So much deleted is worth a pause to give it back.
 const SLACK: u64 = 32 << 20;
@@ -113,6 +117,8 @@ pub struct Db {
     pub(crate) keys: Keyring,
     /// The duress password has put another database under this name.
     erased: AtomicBool,
+    /// Mistakes in a row at the covered screen.
+    slips: AtomicU32,
     /// The login replaced the previous database with a new one.
     pub(crate) replaced: bool,
 }
@@ -123,7 +129,12 @@ pub type Fresh = fn(&mut Tx<'_>, bool) -> Result<(), DbError>;
 /// What the password opened. Argon2 is computed once: the two cannot be told apart by the response time.
 enum Opened {
     Ours(Key),
-    Coerced { lock: Lock, quiet: bool },
+    /// `pin`: it was a PIN and not a password.
+    Coerced {
+        lock: Lock,
+        quiet: bool,
+        pin: bool,
+    },
 }
 
 /// The database salt and the key from the password.
@@ -165,6 +176,16 @@ fn mark(key: &Key, quiet: bool) -> Result<Vec<u8>, DbError> {
 
 fn no_mark() -> Result<Vec<u8>, DbError> {
     Ok(random::<SECOND_SIZE>()?.to_vec())
+}
+
+/// What opens the covered screen of a program that is running, besides the password. The database is open all that time, so
+/// its key depends on neither.
+#[derive(Default, Serialize, Deserialize)]
+struct Screen {
+    pin: Option<Key>,
+    /// Does what the duress password does.
+    duress: Option<Key>,
+    finger: bool,
 }
 
 /// By default redb caches up to 1 GiB, which is more than a phone gives the whole app.
@@ -209,7 +230,7 @@ fn try_password(
     match lock.unwrap(wrapped.value()) {
         Err(DbError::WrongPassword) => lock
             .unmark(second.value())
-            .map(|quiet| Opened::Coerced { lock, quiet })
+            .map(|quiet| Opened::Coerced { lock, quiet, pin: false })
             .ok_or(DbError::WrongPassword),
         other => other.map(Opened::Ours),
     }
@@ -305,8 +326,21 @@ impl Db {
         let (names, locks, freed) = (Names::new(), Mutex::default(), AtomicU64::new(0));
         let commits = Default::default();
         let path = draft.into();
-        let (erased, replaced) = (AtomicBool::new(false), false);
-        Ok(Self { path, db, key, names, locks, fresh, freed, commits, keys, erased, replaced })
+        let (erased, slips, replaced) = (AtomicBool::new(false), AtomicU32::new(0), false);
+        Ok(Self {
+            path,
+            db,
+            key,
+            names,
+            locks,
+            fresh,
+            freed,
+            commits,
+            keys,
+            erased,
+            slips,
+            replaced,
+        })
     }
 
     /// The duress password opens a different database: an empty one, in place of this one.
@@ -324,7 +358,7 @@ impl Db {
         let opened = try_password(&db.begin_read()?.open_table(DATA)?, password)?;
         let key = match opened {
             Opened::Ours(key) => key,
-            Opened::Coerced { lock, quiet } => {
+            Opened::Coerced { lock, quiet, .. } => {
                 return replace(path, Some(Arc::new(db)), &lock, quiet, fresh);
             }
         };
@@ -349,6 +383,7 @@ impl Db {
             commits: Default::default(),
             keys,
             erased: AtomicBool::new(false),
+            slips: AtomicU32::new(0),
             replaced: false,
         };
         new.shrink();
@@ -442,12 +477,18 @@ impl Db {
     fn ours_or_erase(&self, opened: Opened) -> Result<Key, DbError> {
         match opened {
             Opened::Ours(key) => Ok(key),
-            Opened::Coerced { lock, quiet } => {
+            Opened::Coerced { lock, quiet, pin } => {
                 // No write will go through from here on: otherwise redb would bring back what was erased from its memory.
                 self.erased.store(true, Ordering::Relaxed);
                 let old = self.db.lock().ok().and_then(|mut db| db.take());
                 self.keys.close();
-                replace(&self.path, old, &lock, quiet, self.fresh)?;
+                let new = replace(&self.path, old, &lock, quiet, self.fresh)?;
+                if pin {
+                    // What has just been typed is the PIN there too, or the next question would look different.
+                    let _ = new.write::<_, DbError>(|t| {
+                        t.put(SCREEN, &Screen { pin: Some(lock.key.clone()), ..Screen::default() })
+                    });
+                }
                 Err(DbError::Erased)
             }
         }
@@ -529,6 +570,99 @@ impl Db {
         self.unlock(password).map(|_| ())
     }
 
+    /// The password or, until there have been too many mistakes, a PIN. Under duress both work as they do everywhere: `quiet`
+    /// keeps the new database from going online directly.
+    pub fn check_screen(&self, typed: &str, quiet: bool) -> Result<(), DbError> {
+        let _one = self.locks.lock();
+        let mut result = self.unlock(typed).map(|_| ());
+        if result == Err(DbError::WrongPassword)
+            && self.slips.fetch_add(1, Ordering::Relaxed) < SLIPS
+        {
+            let screen = self.screen()?;
+            let lock = Lock::new(typed, self.read(salt)?)?;
+            if screen.pin.as_ref() == Some(&lock.key) {
+                result = Ok(());
+            } else if screen.duress.as_ref() == Some(&lock.key) {
+                return self.ours_or_erase(Opened::Coerced { lock, quiet, pin: true }).map(|_| ());
+            }
+        }
+        if result.is_ok() {
+            self.slips.store(0, Ordering::Relaxed);
+        }
+        result
+    }
+
+    fn screen(&self) -> Result<Screen, DbError> {
+        Ok(self.get(SCREEN)?.unwrap_or_default())
+    }
+
+    /// A PIN is a few digits, fewer than any password has: so it is never one of the two. The one under duress goes with it.
+    pub fn set_pin(&self, password: &str, pin: Option<&str>) -> Result<(), DbError> {
+        self.change_screen(password, pin, |screen, pin| {
+            if pin.is_none() {
+                screen.duress = None;
+            }
+            screen.pin = pin;
+        })
+    }
+
+    pub fn set_duress_pin(&self, password: &str, pin: Option<&str>) -> Result<(), DbError> {
+        self.change_screen(password, pin, |screen, pin| {
+            // A finger is easier to force than a PIN. It can be let again.
+            screen.finger &= pin.is_none();
+            screen.duress = pin;
+        })
+    }
+
+    fn change_screen(
+        &self,
+        password: &str,
+        pin: Option<&str>,
+        change: impl FnOnce(&mut Screen, Option<Key>),
+    ) -> Result<(), DbError> {
+        let _one = self.locks.lock();
+        self.unlock(password)?;
+        self.write(|t| {
+            let salt = salt(&t.table)?;
+            let pin = pin.map(|pin| password_key(pin, &salt)).transpose()?;
+            let mut screen: Screen = t.get(SCREEN)?.unwrap_or_default();
+            change(&mut screen, pin);
+            if screen.pin.is_none() && screen.duress.is_some() {
+                return Err(DbError::Missing);
+            }
+            if screen.pin.is_some() && screen.pin == screen.duress {
+                return Err(DbError::SamePassword);
+            }
+            t.put(SCREEN, &screen)
+        })
+    }
+
+    pub fn has_pin(&self) -> Result<bool, DbError> {
+        Ok(self.screen()?.pin.is_some())
+    }
+
+    pub fn has_duress_pin(&self) -> Result<bool, DbError> {
+        Ok(self.screen()?.duress.is_some())
+    }
+
+    /// There is a PIN, and it has not been guessed at too often.
+    pub fn takes_pin(&self) -> Result<bool, DbError> {
+        Ok(self.slips.load(Ordering::Relaxed) < SLIPS && self.has_pin()?)
+    }
+
+    /// To let it the password is needed: a finger of somebody else may be known to the computer.
+    pub fn set_finger(&self, password: Option<&str>) -> Result<(), DbError> {
+        let _one = self.locks.lock();
+        password.map(|password| self.unlock(password)).transpose()?;
+        let finger = password.is_some();
+        self.write(|t| t.put(SCREEN, &Screen { finger, ..t.get(SCREEN)?.unwrap_or_default() }))
+    }
+
+    /// Too many mistakes stop the finger too: only the password helps then.
+    pub fn takes_finger(&self) -> Result<bool, DbError> {
+        Ok(self.slips.load(Ordering::Relaxed) < SLIPS && self.screen()?.finger)
+    }
+
     /// Sets the duress password or removes it. `quiet`: the new database must not go online.
     pub fn set_second(
         &self,
@@ -548,6 +682,10 @@ impl Db {
                 return Err(DbError::SamePassword);
             }
             t.put(SECOND_KEY, &Some(lock.key))?;
+            // As with a PIN under duress.
+            if let Some(screen) = t.get::<Screen>(SCREEN)?.filter(|screen| screen.finger) {
+                t.put(SCREEN, &Screen { finger: false, ..screen })?;
+            }
             let quiet = quiet(t)?;
             t.hush(quiet)
         })
@@ -646,6 +784,15 @@ impl Db {
     }
 }
 
+/// The databases that are being erased in the background.
+static ERASING: Mutex<Vec<JoinHandle<()>>> = Mutex::new(Vec::new());
+
+/// A program waits here before it ends: until the big file is overwritten, the real password still opens what is left of it.
+pub fn finish_erasing() {
+    let all = ERASING.lock().map(|mut all| std::mem::take(&mut *all)).unwrap_or_default();
+    all.into_iter().for_each(|one| _ = one.join());
+}
+
 /// Puts a new, empty database in place of this one and erases the previous ones. The login looks ordinary: the erasing of
 /// large files follows. On flash memory copies of pages can survive even that; only the real password protects them.
 fn replace(
@@ -686,7 +833,7 @@ fn replace(
         let _ = std::fs::remove_file(p);
     }
     let dir = folder(path).to_owned();
-    std::thread::spawn(move || {
+    let erasing = std::thread::spawn(move || {
         // The swap must reach the disk before the previous one disappears.
         let _ = File::open(dir).map(|dir| dir.sync_all());
         // The last accesses to the previous database are about to end.
@@ -699,6 +846,9 @@ fn replace(
         drop(old);
         files.into_iter().for_each(|file| _ = erase(file));
     });
+    if let Ok(mut all) = ERASING.lock() {
+        all.push(erasing);
+    }
     made.map(|db| Db { replaced: true, ..db })
 }
 
@@ -782,6 +932,21 @@ fn burn(keys: impl IntoIterator<Item = PathBuf>) {
     }
 }
 
+/// Erases a database with its keys and everything that was once set aside from it. Nobody may have it open. On flash memory
+/// copies of pages can survive even that; only the password protects them.
+pub(crate) fn destroy(path: &Path) -> Result<(), DbError> {
+    if matches!(builder().open(path), Err(redb::DatabaseError::DatabaseAlreadyOpen)) {
+        return Err(DbError::Busy);
+    }
+    let mut files: Vec<_> = put_aside(path).into_iter().chain(with_keys(path.to_owned())).collect();
+    // The keys first: interrupted after them, it leaves nothing that could be read.
+    files.sort_by_key(|p| std::fs::metadata(p).map_or(0, |m| m.len()));
+    burn(files.iter().cloned());
+    let _ = File::open(folder(path)).map(|dir| dir.sync_all());
+    let gone = files.iter().all(|p| matches!(p.try_exists(), Ok(false)));
+    if gone { Ok(()) } else { Err(DbError::Io) }
+}
+
 /// The new database has not taken the place: the old one returns to it.
 fn bring_back(old: &Path, db: &Path) {
     // Another program has made one of its own here.
@@ -796,13 +961,19 @@ pub(crate) fn folder(path: &Path) -> &Path {
     path.parent().filter(|dir| !dir.as_os_str().is_empty()).unwrap_or(Path::new("."))
 }
 
-/// Everything that `set_aside` put away, even the files of keys that were left alone.
+/// Everything that `set_aside` put away, even the files of keys that were left alone, and the drafts that a power cut during
+/// a creation has left.
 fn put_aside(db: &Path) -> Vec<PathBuf> {
     let ours = |p: &Path| {
-        let name = p.file_name()?.to_str()?;
-        let tail = name.strip_prefix(db.file_name()?.to_str()?)?.strip_prefix(".old")?;
-        let tail = tail.trim_end_matches(".keys0").trim_end_matches(".keys1");
-        (!tail.is_empty() && tail.bytes().all(|b| b.is_ascii_digit())).then_some(())
+        let tail = p.file_name()?.to_str()?.strip_prefix(db.file_name()?.to_str()?)?;
+        let tail = tail.trim_end_matches(".keys0").trim_end_matches(".keys1").strip_prefix('.')?;
+        let old = tail
+            .strip_prefix("old")
+            .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
+        let draft = tail
+            .strip_suffix(".new")
+            .is_some_and(|n| n.len() == 16 && n.bytes().all(|b| b.is_ascii_hexdigit()));
+        (old || draft).then_some(())
     };
     let near = std::fs::read_dir(folder(db)).ok().into_iter().flatten();
     near.flatten().map(|entry| entry.path()).filter(|p| ours(p).is_some()).collect()
@@ -1333,6 +1504,136 @@ mod tests {
         std::fs::write(&p, copy).unwrap();
         assert!(!db.revive());
         std::fs::remove_file(&p).unwrap();
+    }
+
+    #[test]
+    fn a_destroyed_database_leaves_nothing() {
+        let p = path("destroyed");
+        let near = |name: &str| p.with_file_name(name);
+        drop(Db::create(&p, "первый", none, |t| t.put(b"a", &1u8)).unwrap());
+        let db = Db::create_over(&p, "второй", none, |t| t.put(b"a", &2u8)).unwrap();
+        let stranger = near("destroyed-not.old1");
+        std::fs::write(&stranger, "чужое").unwrap();
+        assert!(!put_aside(&p).is_empty());
+        assert_eq!(destroy(&p), Err(DbError::Busy));
+        assert_eq!(db.get::<u8>(b"a").unwrap(), Some(2));
+        drop(db);
+        let mut open: Vec<_> = put_aside(&p)
+            .into_iter()
+            .chain(with_keys(p.clone()))
+            .filter_map(|p| File::open(p).ok())
+            .collect();
+        assert_eq!(open.len(), 2);
+        destroy(&p).unwrap();
+        // Whoever still has the files open finds zeros in them.
+        open.iter_mut().for_each(wait_erased);
+        assert!(put_aside(&p).is_empty() && !with_keys(p.clone()).any(|p| p.exists()));
+        assert_eq!(std::fs::read_to_string(&stranger).unwrap(), "чужое");
+        std::fs::remove_file(&stranger).unwrap();
+        // There is nothing more to do, and that is no error.
+        destroy(&p).unwrap();
+        drop(Db::create(&p, "третий", none, |t| t.put(b"a", &3u8)).unwrap());
+        let next_to = |tail: &str| std::path::PathBuf::from(format!("{}{tail}", p.display()));
+        let drafts = [".00ff00ff00ff00ff.new", ".00ff00ff00ff00ff.new.keys0"].map(next_to);
+        let foreign = [".new", ".letter.new"].map(next_to);
+        drafts.iter().chain(&foreign).for_each(|p| std::fs::write(p, "след").unwrap());
+        destroy(&p).unwrap();
+        assert!(!drafts.iter().any(|p| p.exists()) && foreign.iter().all(|p| p.exists()));
+        foreign.iter().for_each(|p| std::fs::remove_file(p).unwrap());
+    }
+
+    #[test]
+    fn a_pin_opens_only_the_screen_and_not_for_ever() {
+        let p = path("pin");
+        let db = Db::create(&p, "настоящий", none, |t| t.put(b"a", &1u8)).unwrap();
+        let wrong = Err(DbError::WrongPassword);
+        assert_eq!(db.set_pin("чужой", Some("4821")), wrong);
+        assert!(!db.has_pin().unwrap() && !db.takes_finger().unwrap());
+        assert_eq!(db.check_screen("4821", false), wrong);
+        assert_eq!(db.set_finger(Some("чужой")), wrong);
+        assert!(!db.takes_finger().unwrap());
+        db.set_finger(Some("настоящий")).unwrap();
+        db.set_pin("настоящий", Some("4821")).unwrap();
+        assert!(db.takes_pin().unwrap() && db.takes_finger().unwrap());
+        // The mistake before counted: a right answer forgives them.
+        assert_eq!(db.check_screen("4821", false), Ok(()));
+        // It is no password.
+        assert_eq!(db.check_password("4821"), wrong);
+        assert_eq!(db.change_password("4821", "новый"), wrong);
+        // A new password leaves it as it was.
+        db.change_password("настоящий", "новый").unwrap();
+        for _ in 0..SLIPS - 1 {
+            assert_eq!(db.check_screen("0000", false), wrong);
+        }
+        assert_eq!(db.check_screen("4821", false), Ok(()));
+        for _ in 0..SLIPS {
+            assert!(db.takes_pin().unwrap());
+            assert_eq!(db.check_screen("0000", false), wrong);
+        }
+        assert!(!db.takes_pin().unwrap() && db.has_pin().unwrap());
+        assert!(!db.takes_finger().unwrap(), "a finger goes on where a PIN does not");
+        assert_eq!(db.check_screen("4821", false), wrong);
+        assert_eq!(db.check_screen("новый", false), Ok(()));
+        assert_eq!(db.check_screen("4821", false), Ok(()));
+        drop(db);
+        assert_eq!(Db::open(&p, "4821", none).err(), Some(DbError::WrongPassword));
+        let db = Db::open(&p, "новый", none).unwrap();
+        assert_eq!(db.check_screen("4821", false), Ok(()));
+        db.set_pin("новый", None).unwrap();
+        assert!(!db.takes_pin().unwrap() && db.takes_finger().unwrap());
+        db.set_second("новый", Some("другой"), |_| Ok(false)).unwrap();
+        assert!(!db.takes_finger().unwrap());
+        assert_eq!(db.check_screen("4821", false), wrong);
+        assert_eq!(db.check_screen("другой", false), Err(DbError::Erased));
+        let new = Db::open(&p, "другой", none).unwrap();
+        assert!(!new.has_pin().unwrap() && !new.takes_finger().unwrap());
+        drop(new);
+        std::fs::remove_file(&p).unwrap();
+    }
+
+    #[test]
+    fn a_pin_under_duress_erases_and_goes_on_working() {
+        let p = path("pin-duress");
+        let db = Db::create(&p, "настоящий", none, |t| t.put(b"a", &1u8)).unwrap();
+        assert_eq!(db.set_duress_pin("настоящий", Some("1111")), Err(DbError::Missing));
+        db.set_pin("настоящий", Some("4821")).unwrap();
+        let same = Err(DbError::SamePassword);
+        assert_eq!(db.set_duress_pin("настоящий", Some("4821")), same);
+        // A finger is easier to force than a PIN or a password.
+        let quiet = |_: &Tx<'_>| Ok(false);
+        db.set_finger(Some("настоящий")).unwrap();
+        db.set_second("настоящий", Some("под дулом"), quiet).unwrap();
+        assert!(!db.takes_finger().unwrap() && db.takes_pin().unwrap());
+        db.set_second("настоящий", None, quiet).unwrap();
+        db.set_finger(Some("настоящий")).unwrap();
+        db.set_duress_pin("настоящий", Some("1111")).unwrap();
+        assert!(db.has_duress_pin().unwrap() && !db.takes_finger().unwrap());
+        assert_eq!(db.set_pin("настоящий", Some("1111")), same);
+        // Without the PIN there is nothing it could be given instead of.
+        db.set_pin("настоящий", None).unwrap();
+        assert!(!db.has_duress_pin().unwrap());
+        assert_eq!(db.check_screen("1111", false), Err(DbError::WrongPassword));
+        db.set_pin("настоящий", Some("4821")).unwrap();
+        db.set_duress_pin("настоящий", Some("1111")).unwrap();
+        assert_eq!(db.check_screen("4821", true), Ok(()));
+        // It is a password nowhere else.
+        assert_eq!(db.check_password("1111"), Err(DbError::WrongPassword));
+        let old = std::io::BufReader::new(File::open(&p).unwrap());
+        let draft =
+            p.with_file_name(format!("{}.00ff00ff00ff00ff.new", p.file_name().unwrap().display()));
+        std::fs::write(&draft, "след").unwrap();
+        assert_eq!(db.check_screen("1111", true), Err(DbError::Erased));
+        finish_erasing();
+        assert!(old.bytes().all(|b| b.unwrap() == 0), "the program ends before it has erased");
+        assert!(!draft.exists(), "an interrupted creation has survived");
+        assert!(db.get::<u8>(b"a").is_err());
+        drop(db);
+        let new = Db::open(&p, "1111", none).unwrap();
+        assert_eq!(new.get::<bool>(b"quiet").unwrap(), Some(true));
+        assert!(new.takes_pin().unwrap() && !new.has_duress_pin().unwrap());
+        assert_eq!(new.check_screen("1111", false), Ok(()));
+        drop(new);
+        destroy(&p).unwrap();
     }
 
     #[test]

@@ -10,9 +10,10 @@ publish = false
 license = "AGPL-3.0-only"
 
 [workspace.lints.rust]
+warnings = { level = "deny", priority = -1 }
 unsafe_code = "forbid"
 # Set by cargo-fuzz.
-unexpected_cfgs = { level = "warn", check-cfg = ["cfg(fuzzing)"] }
+unexpected_cfgs = { level = "deny", check-cfg = ["cfg(fuzzing)"] }
 
 [workspace.lints.clippy]
 unwrap_used = "deny"

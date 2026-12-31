@@ -15,6 +15,7 @@ testnet = ["msgr-net/testnet"]
 
 # As in the workspace, only `unsafe` is not forbidden: UniFFI writes some, and a socket comes to us as a number.
 [lints.rust]
+warnings = { level = "deny", priority = -1 }
 unsafe_code = "deny"
 
 [lints.clippy]

@@ -10,7 +10,9 @@ What Pwnger does not protect from, and what does not work the way people may exp
 - **Tor is classical.** Whoever records connections today may learn later who talked to whom, but not what was said. Tor does not protect from somebody who sees both ends of a connection.
 - **Your provider sees that you use Tor.** On phones it also sees when messages move: cover traffic is off there by default to save the battery.
 - **Whoever holds the unlocked device reads everything.** Hidden chats protect only from a person who opens the app and does not know their password.
-- **The other person can keep what they got.** View once and disappearing messages do not stop a photo of the screen or a changed program. Screenshots on your own device are blocked on Android; Windows and macOS are asked to leave the window out of them; Linux has nothing of the kind. A switch in the settings allows them.
+- **A locked window on a computer keeps the keys in memory,** or no message could arrive. Any finger known to the computer opens it, if that is turned on. "Log out" erases the keys.
+- **The number of profiles on a computer is visible** from the names of their files and on the entry screen. A duress password or PIN erases only the profile it was set in.
+- **The other person can keep what they got.** View once and disappearing messages do not stop a photo of the screen or a changed program. Screenshots on your own device are blocked on Android; Windows is asked to leave the window out of them, and so is macOS, but since macOS 15.4 programs that record the screen may see it all the same; Linux has nothing of the kind. A switch in the settings allows them.
 - **Flash memory may keep old copies** of what was erased, encrypted. After the duress password the key is destroyed last: a power cut in the first moments leaves the old data readable with the real password.
 - **Earlier copies survive the duress password:** backups and files saved to the device.
 - **A stranger's link is trust on first use** until the safety codes are compared.

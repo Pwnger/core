@@ -90,6 +90,10 @@ with tempfile.TemporaryDirectory(dir=ROOT / "vendor", prefix="new-") as place:
         done = subprocess.run(["git", "apply", "-p1", ROOT / "patches" / patch], cwd=place, env=alone, capture_output=True, text=True)
         if done.returncode:
             sys.exit(f"{patch} did not apply, update it:\n" + done.stderr)
+    for name in CRATES:
+        # As Cargo does with what it takes from crates.io itself: the warnings are for the authors.
+        with (place / name / "Cargo.toml").open("a") as manifest:
+            manifest.write('\n[lints.rust]\nwarnings = "allow"\n')
     for name, version in zip(CRATES, versions):
         ours = ROOT / "vendor" / name
         if wanted:

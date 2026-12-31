@@ -256,9 +256,9 @@ impl Dictation {
 }
 
 /// The previous session closes the database when all its exchanges have ended: we wait up to 10 seconds.
-fn once_closed(
-    open: impl Fn() -> std::result::Result<Client, ClientError>,
-) -> std::result::Result<Client, ClientError> {
+fn once_closed<T>(
+    open: impl Fn() -> std::result::Result<T, ClientError>,
+) -> std::result::Result<T, ClientError> {
     let since = Instant::now();
     loop {
         match open() {
@@ -268,6 +268,12 @@ fn once_closed(
             other => return other,
         }
     }
+}
+
+/// Erases the database, its keys and all the databases set aside here.
+#[uniffi::export]
+pub fn destroy(path: &str) -> Result<()> {
+    Ok(once_closed(|| Client::destroy(Path::new(path)))?)
 }
 
 /// Chosen when the person decides to publish: a video takes minutes to prepare.
@@ -1114,7 +1120,14 @@ mod tests {
         let back = restore(&words).unwrap();
         let groups = back.groups().unwrap();
         assert!(groups[0].name == "Поход" && groups[0].pinned);
+        assert!(dir.join("messages.old1").exists());
         back.lock();
+        drop(back);
+        destroy(&db.display().to_string()).unwrap();
+        let left = std::fs::read_dir(&dir).unwrap().flatten().map(|file| file.file_name());
+        let left: Vec<_> =
+            left.filter(|name| name.to_string_lossy().contains("messages")).collect();
+        assert!(left.is_empty(), "{left:?}");
         let _ = std::fs::remove_dir_all(dir);
     }
 

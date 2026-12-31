@@ -17,7 +17,7 @@ use crate::content::{
     AFFAIR, Body as Wire, Content, MessageId, NAME, PROFILE, STORY, TIMER, WATCHED, blank, unseen,
     unsigned,
 };
-use crate::db::{Db, DbError, Tx};
+use crate::db::{self, Db, DbError, Tx};
 use crate::envelope::{Assembly, Queue, fragments};
 use crate::errand::Errands;
 use crate::handshake::Prekey;
@@ -383,6 +383,11 @@ impl Client {
         Self::load(Db::open(path, password, stand_in)?, options)
     }
 
+    /// Deletes an account from this device for good, together with the databases that were set aside. Nobody may have it open.
+    pub fn destroy(path: &Path) -> Result<()> {
+        Ok(db::destroy(path)?)
+    }
+
     /// Logged in with the duress password: the previous database is gone, and it is time to forget everything the program
     /// remembers about it.
     pub fn replaced(&self) -> bool {
@@ -502,6 +507,46 @@ impl Client {
 
     pub fn has_duress(&self) -> Result<bool> {
         Ok(self.db.has_second()?)
+    }
+
+    // --- the covered screen of a program that goes on running ---
+
+    /// What was typed there: the password or the PIN. After five mistakes in a row only the password helps.
+    pub fn check_screen(&self, typed: &str) -> Result<()> {
+        let quiet = self.settings()?.rules.only_bridges;
+        Ok(self.db.check_screen(typed, quiet)?)
+    }
+
+    /// Erases everything when it is given instead of the PIN, as the duress password does. Goes when the PIN goes.
+    pub fn set_duress_pin(&self, password: &str, pin: Option<&str>) -> Result<()> {
+        Ok(self.db.set_duress_pin(password, pin)?)
+    }
+
+    pub fn has_duress_pin(&self) -> Result<bool> {
+        Ok(self.db.has_duress_pin()?)
+    }
+
+    /// A few digits, fewer than a password has. `None` removes them.
+    pub fn set_pin(&self, password: &str, pin: Option<&str>) -> Result<()> {
+        Ok(self.db.set_pin(password, pin)?)
+    }
+
+    pub fn has_pin(&self) -> Result<bool> {
+        Ok(self.db.has_pin()?)
+    }
+
+    /// The PIN would be taken right now.
+    pub fn takes_pin(&self) -> Result<bool> {
+        Ok(self.db.takes_pin()?)
+    }
+
+    /// With the password the person lets the fingerprint, or what the system has in its place, uncover the screen.
+    pub fn set_finger(&self, password: Option<&str>) -> Result<()> {
+        Ok(self.db.set_finger(password)?)
+    }
+
+    pub fn takes_finger(&self) -> Result<bool> {
+        Ok(self.db.takes_finger()?)
     }
 
     pub fn fingerprint(&self) -> Fingerprint {

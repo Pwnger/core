@@ -45,7 +45,6 @@ zeroize = { version = "1.9.2", features = ["derive"] }
 # Only for the NIST vectors: checking ML-DSA with a context is still behind this flag.
 aws-lc-rs = { version = "1.20.0", features = ["unstable"] }
 hex = "0.4"
-ml-kem = { version = "0.3.8", features = ["getrandom"] }
 shake = "0.1"
 tokio = { version = "1.55.1", features = ["rt-multi-thread", "test-util"] }
 tokio-util = { version = "0.7", features = ["compat"] }

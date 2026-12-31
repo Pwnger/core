@@ -133,8 +133,6 @@ pub fn open(sk: &Secret, info: &[u8], aad: &[u8], sealed: &[u8]) -> Result<(Vec<
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[allow(deprecated)] // the expanded key is needed exactly for aws-lc-rs
-    use ml_kem::{ExpandedKeyEncoding, KeyExport, MlKem1024, Seed, kem::KeyInit};
     use shake::digest::{ExtendableOutput, Update, XofReader};
 
     fn vectors() -> std::collections::HashMap<String, Vec<u8>> {
@@ -150,17 +148,17 @@ mod tests {
         map
     }
 
-    /// aws-lc-rs takes no ML-KEM seed, so in the test the ml-kem crate expands it.
-    pub(crate) fn secret_from_seed(seed: &[u8]) -> Secret {
+    /// aws-lc-rs takes no ML-KEM seed, so the key that FIPS 203 makes from this one lies in a file of its own:
+    /// the private part, the public one, its hash and 32 bytes of the seed.
+    fn secret_from_seed(seed: &[u8]) -> Secret {
         let mut xof = shake::Shake256::default();
         xof.update(seed);
         let mut expanded = [0u8; 64 + 48];
         xof.finalize_xof().read(&mut expanded);
-        let kem_seed = Seed::try_from(&expanded[..64]).unwrap();
-        let dk = ml_kem::DecapsulationKey::<MlKem1024>::new(&kem_seed);
-        let ek = dk.encapsulation_key().to_bytes().to_vec();
-        #[allow(deprecated)]
-        let dk = dk.to_expanded_bytes().to_vec();
+        let dk = include_str!("../tests/vectors/hpke_mlkem1024_p384_key.txt");
+        let dk = hex::decode(dk.trim()).unwrap();
+        assert_eq!(dk[dk.len() - 32..], expanded[32..64], "the key of another seed");
+        let ek = dk[1536..1536 + 1568].to_vec();
         let ec = EcSecret::from_bytes(&expanded[64..]).unwrap();
         Secret::from_parts(KemSecret::from_parts(dk, ek), ec).unwrap()
     }
