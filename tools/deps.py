@@ -76,14 +76,17 @@ def take(tool, have, want, path):
     """Writes the new version into the script and the sum or the commit that stands there for it."""
     mark = f" # newest: {tool}"
     text = path.read_text().replace(have + mark, want + mark).replace(f"'{have}'{mark}", f"'{want}'{mark}")
-    sums = dict(re.findall(r'get "([^"]+)" "\$(\w+)_SUM"', text))
+    # One sum, or one for each kind of computer.
+    sums = [(address, name, f"{name}_SUM", {}) for address, name in re.findall(r'get "([^"]+)" "\$(\w+)_SUM"', text)]
+    sums += [(address, name, f"{name}_{arch}", {"arch": arch, "nfpm": short}) for address, name in re.findall(r'get "([^"]+)" (\w+) ', text)
+             for arch, short in (("aarch64", "arm64"), ("x86_64", "x86_64"))]
     values = dict(re.findall(r"^(\w+)=(\S+)", text, re.M))
-    for address, name in sums.items():
+    for address, name, place, more in sums:
         if f"{name}={want}{mark}" in text:
             # Some spell the tag with underlines, and a script makes it itself.
-            known = values | {f"{name}_TAG": want.replace(".", "_")}
+            known = values | {f"{name}_TAG": want.replace(".", "_")} | more
             url = re.sub(r"\$\{?(\w+)\}?", lambda v: known[v[1]], address)
-            text = re.sub(rf"(?m)^{name}_SUM=.*", f"{name}_SUM={hashlib.sha256(fetch(url)).hexdigest()}", text)
+            text = re.sub(rf"(?m)^{place}=.*", f"{place}={hashlib.sha256(fetch(url)).hexdigest()}", text)
     if f"VERSION={want}{mark}\nCOMMIT=" in text:
         found = subprocess.run(["git", "ls-remote", tool, f"refs/tags/*{want}", f"refs/tags/*{want}^{{}}"], check=True, capture_output=True, text=True).stdout
         # The last line is the commit itself when the tag is an object of its own.
