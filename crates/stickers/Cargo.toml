@@ -15,3 +15,6 @@ msgr-emoji = { path = "../emoji" }
 msgr-pack = { path = "../pack" }
 flate2 = "1.2.0"
 resvg = { version = "0.51.0", default-features = false }
+
+[dev-dependencies]
+image = { version = "0.25.10", default-features = false, features = ["png"] }

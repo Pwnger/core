@@ -309,6 +309,63 @@ mod tests {
         }
     }
 
+    /// Built-in ones, a set that was added and a single one: the panel shows each, plays it and sends it.
+    #[test]
+    fn every_shelf_plays_and_sends() {
+        use msgr_core::client::Options;
+        use msgr_core::identity::Seed;
+        use msgr_core::model::{Body, Kind};
+        use msgr_core::sets::Pack;
+
+        let dir = std::env::temp_dir().join(format!("msgr-shelves-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        // It is never run: nothing goes to any network.
+        let seed = Seed::generate().unwrap();
+        let client = Client::create(&dir.join("a.db"), "pw", &seed, Options::default()).unwrap();
+        let (chat, _) = client.invite("Boris").unwrap();
+        let last = || client.messages(chat, 1).unwrap().pop().unwrap();
+        assert_eq!(shelves(&client).unwrap().len(), SETS.len());
+
+        let mut png = std::io::Cursor::new(Vec::new());
+        let red = image::RgbaImage::from_pixel(64, 64, image::Rgba([200, 20, 20, 255]));
+        red.write_to(&mut png, image::ImageFormat::Png).unwrap();
+        let (file, _) = msgr_pack::prepare(png.get_ref()).unwrap();
+        let told = Told { word: "Red".into(), emoji: vec!["🔴".into()] };
+        let raw = msgr_pack::Set::write("Balls", &[(told, file)]).unwrap();
+        let id = client.add_set(&Pack::open(raw, None).unwrap()).unwrap();
+        send(&client, chat, None, Source::Kept(id), 0).unwrap();
+        assert!(matches!(last().body, Body::Media { kind: Kind::Sticker { .. }, .. }));
+        let own = client.add_sticker(chat, last().seq).unwrap();
+        send(&client, chat, Some(last().seq), Source::Mine, own).unwrap();
+        assert!(matches!(last().body, Body::Media { kind: Kind::Sticker { .. }, .. }));
+        send(&client, chat, None, Source::Ours(0), 0).unwrap();
+        assert!(matches!(last().body, Body::Sticker(_)));
+
+        // One's own come first, those that were added last.
+        let all = shelves(&client).unwrap();
+        assert_eq!(all.len(), SETS.len() + 2);
+        let ends = [&all[0], &all[all.len() - 1]];
+        assert_eq!(ends.map(|shelf| shelf.source), [Source::Mine, Source::Kept(id)]);
+        assert!(all[all.len() - 1].full.as_ref().unwrap().starts_with("Balls__"));
+        // Single ones have no emoji, so nothing leads to them.
+        let sources: Vec<_> = matching(&all, "🔴").iter().map(|(source, ..)| *source).collect();
+        assert!(sources.contains(&Source::Kept(id)) && !sources.contains(&Source::Mine));
+        for (source, number) in [(Source::Mine, own), (Source::Kept(id), 0), (Source::Ours(0), 0)] {
+            let mut moving = Moving::at(&client, source, number).unwrap();
+            assert_eq!(moving.still(32).unwrap().width, 32);
+            assert!(moving.next(32).is_some());
+        }
+        for (source, number) in
+            [(Source::Mine, own + 1), (Source::Kept(id), 1), (Source::Ours(0), 20)]
+        {
+            assert!(send(&client, chat, None, source, number).is_err());
+            assert!(Moving::at(&client, source, number).is_err());
+        }
+        drop(client);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn every_sticker_stands_and_moves() {
         for (set, all) in (0..).zip(&SETS) {

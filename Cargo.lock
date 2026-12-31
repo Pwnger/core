@@ -2860,6 +2860,7 @@ name = "msgr-stickers"
 version = "0.1.2"
 dependencies = [
  "flate2",
+ "image",
  "msgr-core",
  "msgr-emoji",
  "msgr-pack",
