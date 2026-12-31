@@ -8,6 +8,7 @@ What the scripts and the GitHub build download is marked next to the version: `#
 import concurrent.futures
 import hashlib
 import json
+import os
 import pathlib
 import re
 import subprocess
@@ -26,6 +27,9 @@ def number(version):
 
 def fetch(url):
     request = urllib.request.Request(url, headers={"User-Agent": "deps-check/1.0"})
+    # Without a token GitHub counts the questions of everybody who builds behind the same address.
+    if url.startswith("https://api.github.com/") and (token := os.environ.get("GH_TOKEN")):
+        request.add_unredirected_header("Authorization", f"Bearer {token}")
     with urllib.request.urlopen(request, timeout=30) as reply:
         return reply.read()
 

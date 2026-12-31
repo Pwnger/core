@@ -25,6 +25,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: ${{ matrix.run }}
+        env:
+          GH_TOKEN: ${{ matrix.branch == 'tools' && github.token || '' }}
       # A pull request made with this token starts no checks, so they are started by name.
       - env:
           GH_TOKEN: ${{ github.token }}
