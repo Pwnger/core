@@ -6,7 +6,9 @@ use std::process::{Child, Command, Stdio};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use bluer::Adapter;
+use bluer::gatt::WriteOp;
+use bluer::gatt::remote::{Characteristic, CharacteristicWriteRequest};
+use bluer::{Adapter, Device};
 use msgr_bluetooth::serve;
 use msgr_core::client::{Client, Options};
 use msgr_core::identity::Seed;
@@ -42,13 +44,11 @@ async fn silent(adapter: &Adapter) {
     }
 }
 
-/// The other side as Windows does it, written anew: `number[1] | bytes`, 255 is the end.
-async fn by_pieces(client: &Client, from: &Adapter, to: &Adapter) {
+async fn characteristic(device: &Device) -> Characteristic {
     const SERVICE: u128 = 0x8d0c_41f7_53b2_4e6a_9b1e_f02c_77a6_d354;
     const PIPE: u128 = 0x8d0c_41f8_53b2_4e6a_9b1e_f02c_77a6_d354;
-    let device = from.device(to.address().await.unwrap()).unwrap();
     let start = Instant::now();
-    let pipe = 'found: loop {
+    loop {
         assert!(start.elapsed() < Duration::from_secs(60), "the characteristic is not found");
         tokio::time::sleep(Duration::from_millis(500)).await;
         if !device.is_connected().await.unwrap_or(false) && device.connect().await.is_err() {
@@ -56,14 +56,20 @@ async fn by_pieces(client: &Client, from: &Adapter, to: &Adapter) {
         }
         for service in device.services().await.unwrap_or_default() {
             if service.uuid().await.is_ok_and(|id| id.as_u128() == SERVICE) {
-                for one in service.characteristics().await.unwrap() {
+                for one in service.characteristics().await.unwrap_or_default() {
                     if one.uuid().await.is_ok_and(|id| id.as_u128() == PIPE) {
-                        break 'found one;
+                        return one;
                     }
                 }
             }
         }
-    };
+    }
+}
+
+/// The other side as Windows does it, written anew: `number[1] | bytes`, 255 is the end.
+async fn by_pieces(client: &Client, from: &Adapter, to: &Adapter) {
+    let device = from.device(to.address().await.unwrap()).unwrap();
+    let pipe = characteristic(&device).await;
     // Whoever writes without asking to be told first gets nothing, and does not spoil it for the others.
     let early = pipe.write_io().await.unwrap();
     for _ in 0..5 {
@@ -71,6 +77,13 @@ async fn by_pieces(client: &Client, from: &Adapter, to: &Adapter) {
     }
     drop(early);
     tokio::time::sleep(Duration::from_secs(1)).await;
+    // An empty piece looks like a neighbour who left at once. After such a one BlueZ may ask about nobody else, so the service
+    // is offered anew, and the next neighbour is heard.
+    let how = CharacteristicWriteRequest { op_type: WriteOp::Command, ..Default::default() };
+    pipe.write_ext(&[], &how).await.unwrap();
+    tokio::time::sleep(Duration::from_secs(4)).await;
+    device.disconnect().await.unwrap();
+    let pipe = characteristic(&device).await;
     let told = pipe.notify_io().await.unwrap();
     let write = pipe.write_io().await.unwrap();
     let (near, far) = tokio::io::duplex(8 * 1024);

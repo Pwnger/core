@@ -56,7 +56,7 @@ pub async fn serve(client: &Arc<Client>, adapter: &Adapter) -> bluer::Result<()>
     let _advertised = adapter.advertise(advertisement).await?;
     let (mut asked, pipe) = characteristic_control();
     // Without it the others still find us.
-    let _served = adapter.serve_gatt_application(offer(pipe)).await.ok();
+    let mut served = adapter.serve_gatt_application(offer(pipe)).await.ok();
     let mut waiting: Vec<CharacteristicWriter> = Vec::new();
     let filter = DiscoveryFilter {
         transport: DiscoveryTransport::Le,
@@ -79,8 +79,17 @@ pub async fn serve(client: &Arc<Client>, adapter: &Adapter) -> bluer::Result<()>
                     return Ok(());
                 }
                 old = client.nearby_name().is_ok_and(|name| name != own);
-                if (old || stuck) && sessions.is_empty() {
+                if old && sessions.is_empty() {
                     return Ok(());
+                }
+                // Here and not at once: whoever does it on purpose must not keep us busy with it.
+                if stuck && sessions.is_empty() {
+                    drop(served);
+                    waiting.clear();
+                    let (control, pipe) = characteristic_control();
+                    asked = control;
+                    served = adapter.serve_gatt_application(offer(pipe)).await.ok();
+                    stuck = false;
                 }
                 // BlueZ 5.82 could not stop a search because of a connection being started, and since then it believes
                 // that it is searching while the radio is silent. Only a new search helps.
@@ -92,7 +101,7 @@ pub async fn serve(client: &Arc<Client>, adapter: &Adapter) -> bluer::Result<()>
             }
             Some(ended) = sessions.join_next() => {
                 // BlueZ up to 5.86 keeps the piece of whoever left before our answer, and then asks about nobody else. Only
-                // a service registered anew helps: `run` does that.
+                // a service registered anew helps.
                 stuck |= ended.unwrap_or(false);
                 if !client.offline().unwrap_or(false) {
                     return Ok(());
