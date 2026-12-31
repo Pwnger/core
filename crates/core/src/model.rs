@@ -780,7 +780,7 @@ pub struct Reacted {
     pub mine: bool,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub struct Message {
     pub seq: u64,
     pub time_ms: u64,

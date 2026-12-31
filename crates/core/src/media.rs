@@ -14,6 +14,8 @@ use crate::files::SMALL;
 use crate::model::Kind;
 
 const MAX_SIDE: u32 = 2048;
+/// While it is being changed a photo is larger than what is sent: something has to be left after a cut.
+const DRAFT_SIDE: u32 = 3072;
 /// The side of the photo of a person.
 pub const FACE: u16 = 512;
 /// The source from a phone: up to 100 MP, otherwise a "bomb" would take all the memory.
@@ -61,7 +63,19 @@ fn decode(raw: &[u8], side: u32) -> Result<DynamicImage> {
 
 /// Prepares a photo for sending: rotation, downscaling, a new JPEG without metadata.
 pub fn prepare_photo(raw: &[u8]) -> Result<(Vec<u8>, Kind)> {
-    let mut image = decode(raw, MAX_SOURCE_SIDE)?;
+    ready(decode(raw, MAX_SOURCE_SIDE)?)
+}
+
+/// The same for a photo that has been changed on the screen.
+pub fn prepare_picture(changed: Picture) -> Result<(Vec<u8>, Kind)> {
+    let rgba = image::RgbaImage::from_raw(changed.width, changed.height, changed.rgba);
+    ready(rgba.ok_or(ClientError::BadInput)?.into())
+}
+
+fn ready(mut image: DynamicImage) -> Result<(Vec<u8>, Kind)> {
+    if image.width().min(image.height()) == 0 {
+        return Err(ClientError::BadInput);
+    }
     if image.width().max(image.height()) > MAX_SIDE {
         image = image.resize(MAX_SIDE, MAX_SIDE, FilterType::Triangle);
     }
@@ -147,6 +161,16 @@ pub struct Picture {
 /// A received photo, to be shown.
 pub fn open_photo(raw: &[u8]) -> Result<Picture> {
     let rgba = decode(raw, MAX_SIDE)?.into_rgba8();
+    Ok(Picture { width: rgba.width(), height: rgba.height(), rgba: rgba.into_raw() })
+}
+
+/// A photo of our own as it is before it is changed and sent, turned the way it was taken.
+pub fn draft_photo(raw: &[u8]) -> Result<Picture> {
+    let image = decode(raw, MAX_SOURCE_SIDE)?;
+    let fits = image.width().max(image.height()) <= DRAFT_SIDE;
+    let side = DRAFT_SIDE;
+    let image = if fits { image } else { image.resize(side, side, FilterType::Triangle) };
+    let rgba = image.into_rgba8();
     Ok(Picture { width: rgba.width(), height: rgba.height(), rgba: rgba.into_raw() })
 }
 
@@ -293,6 +317,28 @@ mod tests {
         assert_eq!(read_most(&path, 1000).err(), Some(ClientError::TooLarge));
         assert_eq!(read_most(Path::new("/dev/zero"), 1000).err(), Some(ClientError::NotFound));
         assert_eq!(read_most(Path::new("/nowhere"), 9).err(), Some(ClientError::NotFound));
+    }
+
+    #[test]
+    fn a_photo_is_changed_as_it_was_taken() {
+        let draft = draft_photo(&photo_with_exif()).unwrap();
+        assert_eq!((draft.width, draft.height), (20, 40), "turned already");
+        let top = draft.rgba.iter().take(3).copied().collect::<Vec<_>>();
+        let (sent, kind) = prepare_picture(draft).unwrap();
+        assert_eq!(kind, Kind::Photo { width: 20, height: 40 });
+        let shown = open_photo(&sent).unwrap();
+        assert!(top.iter().zip(&shown.rgba).all(|(a, b)| a.abs_diff(*b) < 12), "{top:?}");
+        let mut big = Vec::new();
+        let wide = image::RgbImage::new(4000, 100);
+        JpegEncoder::new_with_quality(&mut big, 50).encode_image(&wide).unwrap();
+        let draft = draft_photo(&big).unwrap();
+        assert_eq!((draft.width, draft.height), (3072, 77));
+        assert_eq!(prepare_picture(draft).unwrap().1, Kind::Photo { width: 2048, height: 51 });
+        for (width, height, len) in [(2, 2, 15), (0, 0, 0)] {
+            let bad = Picture { width, height, rgba: vec![0; len] };
+            assert_eq!(prepare_picture(bad).err(), Some(ClientError::BadInput));
+        }
+        assert_eq!(draft_photo(b"no").err(), Some(ClientError::BadInput));
     }
 
     #[test]
