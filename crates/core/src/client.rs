@@ -882,7 +882,7 @@ impl Client {
 
     /// A group member becomes an ordinary contact: one can write to them personally.
     pub fn show_contact(&self, id: u32) -> Result<()> {
-        self.change_contact(id, |c| (c.hidden, c.dropped) = (false, false))?;
+        self.change_contact(id, |c| c.hidden = false)?;
         self.reread();
         // They may have told us of one before the chat was opened.
         self.emit(Event::Stories);
@@ -965,6 +965,16 @@ impl Client {
             self.stands(id, hidden)?;
             let Some(mut c) = Contact::load(t, id)? else { return Ok(Vec::new()) };
             groups::forget_invitations(t, &c)?;
+            // What a group knows them by is deleted as well, unless they have another chat here.
+            let same = |x: &Contact| x.id != id && x.peer.is_some() && x.peer == c.peer;
+            let all = t.scan::<Contact>(&m::contacts())?.into_iter().map(|(_, x)| x);
+            let same: Vec<_> = all.filter(same).collect();
+            if same.iter().all(|x| x.hidden) {
+                for mut x in same {
+                    (x.dropped, x.written) = (true, false);
+                    x.save(t)?;
+                }
+            }
             let group = groups::shared(t, &c)?;
             // The letter that we have left their group still goes to them, and then `retire` erases the contact.
             let parting = |(_, i): &(u64, Outgoing)| outbox::kind(i) == Some(AFFAIR);

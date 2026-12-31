@@ -15,6 +15,7 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -28,13 +29,14 @@ jobs:
         env:
           MSGR_PATIENCE: 4
       - run: cargo test -p msgr-bridge --features testnet --locked
-      - run: /usr/bin/python3 docs/vectors/verify.py > /dev/null
+      - run: /usr/bin/python3 docs/vectors/verify.py > ok.txt || { grep -v '^OK' ok.txt; exit 1; }
       - run: python3 tools/docs.py
       - run: python3 tools/words.py --check
       - run: python3 tools/vendor.py
 
   fuzz:
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -47,6 +49,7 @@ jobs:
 
   deny:
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -56,6 +59,7 @@ jobs:
   newest:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

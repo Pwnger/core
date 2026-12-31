@@ -421,8 +421,9 @@ impl Client {
         let c: Contact = self.db.get(&m::contact(contact))?.ok_or(ClientError::NotFound)?;
         let (shelf, groups) = (self.shelf()?, self.db.scan::<Group>(&m::groups())?);
         let groups = groups.into_iter().map(|(_, g)| g);
-        // A hidden one is not given away here either, and an unanswered invitation is no group of ours yet.
-        let stays = |g: &Group| shares(g, &c) && !waits(g) && !shelf.veiled(g.id);
+        // A hidden one is not given away here either, and an unanswered invitation, ours or theirs, joins nobody yet.
+        let both = |g: &Group| g.standing != Standing::Invited && roster_has(g, &c);
+        let stays = |g: &Group| g.standing != Standing::Out && both(g) && !shelf.veiled(g.id);
         Ok(groups.filter(stays).map(|g| g.name).collect())
     }
 }
@@ -435,11 +436,16 @@ pub(crate) fn people(client: &Client, chat: u32) -> Result<Vec<u32>> {
     Ok(g.members.iter().filter_map(|e| Some(partner(&all, &e.peer)?.id)).collect())
 }
 
+/// Whether they lead the group or are on its list. While we are only invited, the list is what is left of our former stay.
+fn roster_has(g: &Group, c: &Contact) -> bool {
+    let listed = |p| g.standing != Standing::Invited && g.member(p).is_some();
+    c.peer.as_ref().is_some_and(|p| *p == g.leader || listed(p))
+}
+
 /// Whether the group needs this contact: both are in it or soon will be.
 fn shares(g: &Group, c: &Contact) -> bool {
     let guest = |x: &Guest| c.peer == Some(x.peer) && x.standing != Standing::Out;
-    let member = c.peer.is_some_and(|p| p == g.leader || g.member(&p).is_some());
-    g.standing != Standing::Out && (member || g.guests.iter().any(guest))
+    g.standing != Standing::Out && (roster_has(g, c) || g.guests.iter().any(guest))
 }
 
 /// One of the shared groups.
@@ -1389,7 +1395,9 @@ pub(crate) fn tend(client: &Client) -> Result<()> {
         let (mut needed, mut fresh) = (HashSet::new(), HashMap::new());
         for mut g in all(t)?.into_iter().filter(|g| g.standing != Standing::Out) {
             needed.insert(g.leader);
-            needed.extend(g.members.iter().map(|e| e.peer));
+            if g.standing != Standing::Invited {
+                needed.extend(g.members.iter().map(|e| e.peer));
+            }
             needed.extend(g.guests.iter().filter(|x| x.standing != Standing::Out).map(|x| x.peer));
             if g.leader == me {
                 if (g.heard > g.epoch || g.split) && client.live().may_catch_up(g.id) {

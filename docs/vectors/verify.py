@@ -219,7 +219,11 @@ def private_key(raw):
 def public_key(raw):
     size(raw, 97)
     equal(4, raw[0], "P-384 point format")
-    return ec.EllipticCurvePublicKey.from_encoded_point(CURVE, raw)
+    try:
+        return ec.EllipticCurvePublicKey.from_encoded_point(CURVE, raw)
+    except ValueError as exc:
+        # Every version of the library words it in its own way.
+        raise ValueError("not a point of the curve") from exc
 
 
 def public_bytes(key):
@@ -3022,8 +3026,8 @@ def verify_rejected(v):
     # Next to each: a part of the refusal, so that a sample refused for another reason does not pass.
     parsers = {
         "ec_point": (public_key, {
-            "hybrid_form": "point format", "off_curve": "Invalid EC key",
-            "x_not_reduced": "Invalid EC key", "zero": "Invalid EC key",
+            "hybrid_form": "point format", "off_curve": "not a point of the curve",
+            "x_not_reduced": "not a point of the curve", "zero": "not a point of the curve",
         }),
         "mlkem1024_ek": (kem_check_ek, {"coefficient_4095": "coefficient not below q"}),
         "content": (parse_content, {

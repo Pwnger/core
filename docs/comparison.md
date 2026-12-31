@@ -65,7 +65,7 @@ Session, Signal and WhatsApp do not work without the internet.
 | Message editing | no | not found | no | not found | being made | yes | yes |
 | Backup | 24 words and an encrypted file | profile file | no | phrase: identity, recent contacts | file and key | cloud or device, encrypted | cloud, encryption optional |
 | A message waits | 14 days at the sender or in your mailbox | until both are online | until both are online, or in your mailbox | 14 days | a day on phones nearby | up to 45 days | 30 days |
-| Platforms | Android, Linux; others are in work | Android, 3 desktops | Android, desktop in beta | phones, 3 desktops | Android, iPhone | phones, 3 desktops | phones, Windows, macOS, browser |
+| Platforms | Android, Linux, Windows, macOS; iOS is in work | Android, 3 desktops | Android, desktop in beta | phones, 3 desktops | Android, iPhone | phones, 3 desktops | phones, Windows, macOS, browser |
 | Licence | AGPL 3.0 | GPL 3.0 | GPL 3.0 | GPL 3.0 | GPL 3.0 | AGPL 3.0 | proprietary |
 
 ## Sources

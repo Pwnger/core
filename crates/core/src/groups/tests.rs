@@ -463,6 +463,8 @@ fn contact_from_a_shared_group_is_hidden_not_erased() {
     let back = a.contacts().unwrap().into_iter().find(|c| c.id == 1).unwrap();
     assert_eq!((back.name.as_str(), back.via.as_deref()), ("Борис", Some("Поход")));
     a.set_verified(1, true).unwrap();
+    // To look at the chat is not to write.
+    a.show_contact(1).unwrap();
     let readers = || a.db.write(|t| crate::audience::readers(t)).unwrap();
     assert!(readers().iter().all(|c| c.id != 1));
     a.send_text(1, "рада слышать").unwrap();
@@ -487,16 +489,18 @@ fn contact_from_a_shared_group_is_hidden_not_erased() {
 /// them meanwhile.
 #[test]
 fn leaving_is_told_even_when_the_leader_is_deleted() {
-    let (_dir, all, _) = group("left-and-deleted", 2);
-    let (a, b) = (&all[0], &all[1]);
+    let (_dir, all, _) = group("left-and-deleted", 3);
     round(&all);
+    let (a, b) = (&all[0], &all[1]);
+    let vera = link(b, &all[2]).unwrap().id;
+    b.show_contact(vera).unwrap();
     b.leave_group(view(b).id).unwrap();
     b.remove_contact(1).unwrap();
     a.send_text(1, "ты где?").unwrap();
     carry(a, b);
-    assert!(b.contacts().unwrap().is_empty());
+    assert_eq!(b.contacts().unwrap().iter().map(|c| c.id).collect::<Vec<_>>(), [vera]);
     carry(b, a);
-    assert_eq!(view(a).members.len(), 1);
+    assert_eq!(view(a).members.len(), 2);
     carry(a, b);
     b.db.write::<_, ClientError>(|t| {
         let mut s: Settings = t.get(m::SETTINGS)?.unwrap();
@@ -504,8 +508,97 @@ fn leaving_is_told_even_when_the_leader_is_deleted() {
         Ok(t.put(m::SETTINGS, &s)?)
     })
     .unwrap();
+    // They have been sent away, so our former addresses close within a week and not in half a year, although Vera has not
+    // heard of the new one.
     tend(b).unwrap();
     assert!(link(b, a).is_none(), "nothing keeps them any more");
+    let old = b.db.get::<Settings>(m::SETTINGS).unwrap().unwrap().addresses.old;
+    let week = crate::client::today() + 7;
+    assert!(!old.is_empty() && old.iter().all(|(_, until)| *until <= week));
+}
+
+/// While we have not answered, the list of our former stay keeps nobody, and nobody is said to be there with us.
+#[test]
+fn an_invitation_back_keeps_no_former_members() {
+    let (_dir, all, id) = group("former-list", 4);
+    round(&all);
+    let (a, b, v) = (&all[0], &all[1], &all[2]);
+    let vera = link(b, v).unwrap().id;
+    b.show_contact(vera).unwrap();
+    assert_eq!(b.shared_groups(vera).unwrap(), ["Поход"]);
+    b.leave_group(view(b).id).unwrap();
+    round(&all);
+    a.remove_member(id, &v.fingerprint()).unwrap();
+    a.invite_to_group(id, 1).unwrap();
+    // Ours to them has not been answered either.
+    assert!(a.shared_groups(1).unwrap().is_empty());
+    carry(a, b);
+    assert_eq!((view(b).standing, view(b).members.is_empty()), (Standing::Invited, false));
+    assert!(b.shared_groups(vera).unwrap().is_empty() && b.shared_groups(1).unwrap().is_empty());
+    b.remove_contact(vera).unwrap();
+    assert!(link(b, v).is_none());
+    // Nor does it keep those we knew only by it.
+    assert!(link(b, &all[3]).is_some());
+    b.db.write::<_, ClientError>(|t| {
+        let mut s: Settings = t.get(m::SETTINGS)?.unwrap();
+        s.addresses.moved = 0;
+        Ok(t.put(m::SETTINGS, &s)?)
+    })
+    .unwrap();
+    tend(b).unwrap();
+    assert!(link(b, &all[3]).is_none() && link(b, a).is_some());
+}
+
+/// One person has two chats here, their own and the one from the group. Deleted in the first, they are not ours in the
+/// second either.
+#[test]
+fn a_deleted_person_does_not_return_through_the_contact_of_a_group() {
+    let (_dir, all, _) = group("second-contact", 3);
+    round(&all);
+    let (b, v) = (&all[1], &all[2]);
+    let (theirs, ours) = (link(v, b).unwrap().id, link(b, v).unwrap().id);
+    let own = b.join(&v.invite("Боб").unwrap().1, "Вера").unwrap();
+    round(&all);
+    b.set_verified(own, true).unwrap();
+    b.remove_contact(own).unwrap();
+    // Nor by one more contact that some group may bring.
+    let mut new = Contact { id: 99, dropped: false, ..link(b, v).unwrap() };
+    b.db.write(|t| inbox::inherit_verification(t, &mut new)).unwrap();
+    assert!(new.hidden && new.verified && new.dropped);
+    v.show_contact(theirs).unwrap();
+    v.send_text(theirs, "это я").unwrap();
+    round(&all);
+    assert!(b.contacts().unwrap().iter().any(|c| c.id == ours && c.verified));
+    let readers = || b.db.write(|t| crate::audience::readers(t)).unwrap();
+    assert!(readers().iter().all(|c| c.peer != Some(v.fingerprint())));
+    b.send_text(ours, "рад слышать").unwrap();
+    assert!(readers().iter().any(|c| c.id == ours));
+}
+
+/// What a deleted leader tells only once is not lost before they are erased: their profile, and that a file of the group
+/// will not come any more.
+#[test]
+fn the_last_words_of_a_deleted_leader_are_kept() {
+    let (_dir, all, id) = group("last-words", 2);
+    round(&all);
+    let (a, b) = (&all[0], &all[1]);
+    a.send_media(id, vec![7; 300_000], Kind::Voice { ms: 5 }).unwrap();
+    // The letter about the file without the file.
+    let mut letters = parse_bundle(&a.export_bundle().unwrap()).unwrap();
+    letters.retain(|r| r.kind == 1);
+    b.import_bundle(&bundle(&letters)).unwrap();
+    let chat = view(b).id;
+    let file = |msg: &Message| matches!(msg.body, Body::Media { .. });
+    let state = || b.messages(chat, 9).unwrap().iter().find(|msg| file(msg)).unwrap().status;
+    assert_ne!(state(), MessageStatus::Cancelled);
+    a.remove_message(id, last(a).seq).unwrap();
+    a.set_about("Новое").unwrap();
+    b.leave_group(chat).unwrap();
+    b.remove_contact(1).unwrap();
+    direct(a, b);
+    assert_eq!(state(), MessageStatus::Cancelled);
+    b.show_contact(1).unwrap();
+    assert_eq!(b.contacts().unwrap()[0].about, "Новое");
 }
 
 /// The contact stays for the group, and the file they are still sending goes with the chat.

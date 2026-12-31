@@ -49,8 +49,8 @@ flowchart LR
 |---|---|---|
 | Android 10+ | [android-client](https://github.com/Pwnger/android-client) | Kotlin, Jetpack Compose |
 | Linux | [linux-client](https://github.com/Pwnger/linux-client) | Rust, GTK 4 and a console |
-| Windows, in work | [windows-client](https://github.com/Pwnger/windows-client) | Rust, GTK 4 |
-| macOS, in work | [macos-client](https://github.com/Pwnger/macos-client) | Rust, GTK 4 |
+| Windows 10 1809+, beta | [windows-client](https://github.com/Pwnger/windows-client) | Rust, GTK 4 |
+| macOS 15+, Apple silicon, beta | [macos-client](https://github.com/Pwnger/macos-client) | Rust, GTK 4 |
 | iOS, in work | [ios-client](https://github.com/Pwnger/ios-client) | Swift |
 
 ## Build and test

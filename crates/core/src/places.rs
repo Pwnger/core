@@ -165,7 +165,8 @@ pub(crate) fn part(s: &mut Settings, all: &[Contact]) {
     if all.iter().any(|c| c.restored || matches!(c.stage, Stage::Active)) {
         let until = today() + PARTED_DAYS;
         // Whom we knew only through a group nobody has sent away: that is no reason to hurry the others.
-        let days = if all.iter().all(|c| c.hidden) { SILENT_DAYS } else { PARTED_DAYS };
+        let days =
+            if all.iter().all(|c| c.hidden && !c.dropped) { SILENT_DAYS } else { PARTED_DAYS };
         // The removed one also knows the addresses we have already moved from.
         let last = today() + days;
         s.addresses.old.iter_mut().for_each(|(_, until)| *until = last.min(*until));

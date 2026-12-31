@@ -217,7 +217,13 @@ fn take(
     // Nothing is common any more with somebody who was deleted: only what keeps the connection matters.
     let over = c.dropped && c.hidden && from.is_none() && groups::shared(t, c)?.is_none();
     let body = match body {
-        Wire::Affair(..) | Wire::Place(_) | Wire::Queue { .. } => body,
+        // They tell the profile once, and the person may come back: see `cards::came`. And a file of the group we have left
+        // may still be loading.
+        Wire::Affair(..)
+        | Wire::Place(_)
+        | Wire::Queue { .. }
+        | Wire::Profile(_)
+        | Wire::Enough(_) => body,
         _ if over => Wire::Unknown,
         body => body,
     };
@@ -433,7 +439,11 @@ fn smiles(body: &Body) -> bool {
 /// The identity was already verified in another contact (for example, before a restore from the seed).
 pub(crate) fn inherit_verification(t: &Tx<'_>, c: &mut Contact) -> Result<()> {
     let known = t.scan::<Contact>(&m::contacts())?;
-    c.verified |= known.iter().any(|(_, o)| o.verified && o.peer.is_some() && o.peer == c.peer);
+    let same = |o: &&Contact| o.id != c.id && o.peer.is_some() && o.peer == c.peer;
+    let same: Vec<_> = known.iter().map(|(_, o)| o).filter(same).collect();
+    c.verified |= same.iter().any(|o| o.verified);
+    // Deleted, they are deleted here too: a group that brings them again does not make them ours.
+    c.dropped |= c.hidden && !same.is_empty() && same.iter().all(|o| o.dropped);
     Ok(())
 }
 
