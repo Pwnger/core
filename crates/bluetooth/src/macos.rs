@@ -271,29 +271,10 @@ impl Drop for Radio {
     }
 }
 
-/// Runs while the mode without internet is on.
-pub async fn run(client: Arc<Client>) {
-    loop {
-        if client.offline().unwrap_or(false) {
-            tokio::select! {
-                () = switched_off(&client) => {}
-                () = serve(&client) => {}
-            }
-        }
-        client.woken(Duration::from_secs(10)).await;
-    }
-}
-
-async fn switched_off(client: &Client) {
-    while client.offline().unwrap_or(false) {
-        client.woken(Duration::from_secs(2)).await;
-    }
-}
-
 /// Hears neighbours and calls them, one at a time.
 /// shortcut: a neighbour who answers slowly under ever new names keeps the others waiting, up to `SESSION` each time. Linux
 /// has the same limit for its calls but can be called itself: lift it here when a Mac can be called too.
-async fn serve(client: &Arc<Client>) {
+pub(crate) async fn serve(client: &Arc<Client>) {
     let (heard, mut neighbours) = mpsc::channel(16);
     let (tell, mut steps) = mpsc::unbounded_channel();
     let radio = Radio::new(Told { heard, steps: tell });

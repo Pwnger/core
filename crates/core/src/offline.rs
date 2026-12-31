@@ -49,7 +49,6 @@ const RELAY_MS: u64 = 86_400_000;
 /// Then twice as long each time: every new copy of a letter takes a place at everybody around.
 const RESEAL_MS: u64 = 3_600_000;
 const FRAME: usize = 32 * 1024;
-const IDLE: Duration = Duration::from_secs(20);
 
 /// How much of others' data we let through our internet in a day.
 /// shortcut: one limit for all, offer a choice when there are phones with metered traffic.
@@ -874,9 +873,10 @@ impl Client {
         // Before the greeting: a slow one may last until the name changes.
         let own = self.nearby_name()?;
         let (mut rd, mut wr) = split(stream);
-        let (send, recv, sum) = timed(greet(&mut rd, &mut wr, initiator)).await?;
-        let mut tx = Sealed { io: wr, key: send, n: 0 };
-        let mut rx = Sealed { io: rd, key: recv, n: 0 };
+        let idle = via.silence();
+        let (send, recv, sum) = timed(idle, greet(&mut rd, &mut wr, initiator)).await?;
+        let mut tx = Sealed { io: wr, key: send, n: 0, idle };
+        let mut rx = Sealed { io: rd, key: recv, n: 0, idle };
         let mut all = Summary::default();
         let mut talk =
             Talk { via, line, own, sum, left: via.most(), letters: LETTERS, ..Talk::default() };
@@ -900,7 +900,7 @@ impl Client {
             self.errands.gave(talk.offered);
             self.talked(via, talk.peer, talk.told);
         }
-        let _ = timed(async { Ok(tx.io.shutdown().await?) }).await;
+        let _ = timed(idle, async { Ok(tx.io.shutdown().await?) }).await;
         Ok(Summary { given: talk.arrived, ..all })
     }
 
@@ -1036,7 +1036,7 @@ pub fn overhear(client: &Client, mut data: &[u8]) {
     let runtime = tokio::runtime::Builder::new_current_thread().enable_time().build();
     runtime.unwrap().block_on(async {
         let mut said = Vec::new();
-        let mut theirs = Sealed { io: &mut said, key: key(), n: 0 };
+        let mut theirs = Sealed { io: &mut said, key: key(), n: 0, idle: Near::Lan.silence() };
         while let Some((size, rest)) = data.split_first_chunk() {
             let (list, rest) =
                 rest.split_at(usize::from(u16::from_be_bytes(*size)).min(rest.len()));
@@ -1048,8 +1048,8 @@ pub fn overhear(client: &Client, mut data: &[u8]) {
             theirs.send_all(&list).await.unwrap();
             data = rest;
         }
-        let mut tx = Sealed { io: tokio::io::sink(), key: key(), n: 0 };
-        let mut rx = Sealed { io: &said[..], key: key(), n: 0 };
+        let mut tx = Sealed { io: tokio::io::sink(), key: key(), n: 0, idle: Near::Lan.silence() };
+        let mut rx = Sealed { io: &said[..], key: key(), n: 0, idle: Near::Lan.silence() };
         let mut talk = Talk { left: Near::Lan.most(), letters: LETTERS, ..Talk::default() };
         while let Ok(Some(_)) = client.round(&mut tx, &mut rx, &mut talk).await {}
     });
@@ -1139,8 +1139,11 @@ impl From<crate::Error> for Broken {
     }
 }
 
-async fn timed<T>(f: impl Future<Output = std::result::Result<T, Broken>>) -> Result<T> {
-    tokio::time::timeout(IDLE, f)
+async fn timed<T>(
+    idle: Duration,
+    f: impl Future<Output = std::result::Result<T, Broken>>,
+) -> Result<T> {
+    tokio::time::timeout(idle, f)
         .await
         .ok()
         .and_then(std::result::Result::ok)
@@ -1190,6 +1193,7 @@ struct Sealed<T> {
     io: T,
     key: Key,
     n: u64,
+    idle: Duration,
 }
 
 impl<T> Sealed<T> {
@@ -1207,7 +1211,7 @@ impl<W: AsyncWrite + Unpin> Sealed<W> {
     async fn send_all(&mut self, data: &[u8]) -> Result<()> {
         for chunk in data.chunks(FRAME).chain(std::iter::once(&[][..])) {
             let nonce = self.nonce();
-            timed(async {
+            timed(self.idle, async {
                 let frame = seal(&self.key, nonce, &[], chunk.to_vec())?;
                 self.io.write_all(&(frame.len() as u32).to_be_bytes()).await?;
                 self.io.write_all(&frame).await?;
@@ -1224,7 +1228,7 @@ impl<R: AsyncRead + Unpin> Sealed<R> {
         let mut out = Vec::new();
         loop {
             let nonce = self.nonce();
-            let chunk = timed(async {
+            let chunk = timed(self.idle, async {
                 let len = self.io.read_u32().await? as usize;
                 if len > FRAME + 16 {
                     return Err(Broken);
@@ -1453,8 +1457,10 @@ pub(crate) mod tests {
         let theirs = async {
             let (mut rd, mut wr) = split(y);
             let (send, recv, sum) = greet(&mut rd, &mut wr, false).await.ok().unwrap();
-            let (mut tx, mut rx) =
-                (Sealed { io: wr, key: send, n: 0 }, Sealed { io: rd, key: recv, n: 0 });
+            let (mut tx, mut rx) = (
+                Sealed { io: wr, key: send, n: 0, idle: Near::Lan.silence() },
+                Sealed { io: rd, key: recv, n: 0, idle: Near::Lan.silence() },
+            );
             let (via, own) = (Near::Lan, b.nearby_name().unwrap());
             let mut talk =
                 Talk { via, own, sum, left: via.most(), letters: LETTERS, ..Talk::default() };

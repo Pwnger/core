@@ -18,7 +18,7 @@ indexing_slicing = "deny"
 
 [dependencies]
 msgr-core = { path = "../core" }
-tokio = { version = "1.55.1", features = ["macros", "rt", "time"] }
+tokio = { version = "1.55.1", features = ["io-util", "macros", "rt", "sync", "time"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 bluer = { version = "0.17.4", features = ["bluetoothd", "l2cap"] }
@@ -29,7 +29,11 @@ dispatch2 = "0.3.1"
 objc2 = "0.6.5"
 objc2-core-bluetooth = { version = "0.3.2", default-features = false, features = ["std", "CBAdvertisementData", "CBCentralManager", "CBCentralManagerConstants", "CBL2CAPChannel", "CBManager", "CBPeer", "CBPeripheral", "CBUUID", "dispatch2"] }
 objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSArray", "NSData", "NSDate", "NSDictionary", "NSError", "NSObjCRuntime", "NSRunLoop", "NSStream", "NSString", "NSUUID", "NSValue"] }
-tokio = { version = "1.55.1", features = ["net", "sync"] }
+tokio = { version = "1.55.1", features = ["net"] }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.101.0", features = ["Devices_Bluetooth_Advertisement", "Devices_Bluetooth_GenericAttributeProfile", "Foundation_Collections", "Storage_Streams"] }
+windows-future = "0.101.0"
 
 [target.'cfg(target_os = "linux")'.dev-dependencies]
 msgr-net = { path = "../net", features = ["testnet"] }

@@ -45,6 +45,15 @@ impl Near {
         pause * (neighbours as u32 / 2).max(1)
     }
 
+    /// How long a neighbour may be silent. BlueZ takes everything at once and sends it for a long while after: we wait
+    /// for the answer to words that have not gone out yet.
+    pub(crate) fn silence(self) -> Duration {
+        Duration::from_secs(match self {
+            Self::Lan => 20,
+            Self::Bluetooth => 60,
+        })
+    }
+
     /// The most bytes to give in one conversation. Bluetooth carries tens of kilobytes a second and
     /// breaks easily: half a megabyte is half a minute of it.
     pub(crate) fn most(self) -> usize {

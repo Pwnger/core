@@ -50,7 +50,7 @@ If you open a location you were sent in a map app or a browser, the app or site 
 
 ## Access and deletion
 
-You can look at your messages, contacts and profile and delete them, and correct your profile and the names of contacts, yourself, right in the app: we have no copy. "Delete the account" in the settings erases everything the app keeps on this device at once. A message that was sent cannot be corrected. Deleting them on your device does not erase what others already have. A message you delete in your own channel disappears only from your screen: your device still gives it to the readers until you delete the channel. The app asks you to confirm that you are 16 or older, but does not ask your age and does not know it.
+You can look at your messages, contacts and profile and delete them, and correct your profile and the names of contacts, yourself, right in the app: we have no copy. "Delete the account" in the settings erases at once everything the app keeps on this device for that profile. A message that was sent cannot be corrected. Deleting them on your device does not erase what others already have. A message you delete in your own channel disappears only from your screen: your device still gives it to the readers until you delete the channel. The app asks you to confirm that you are 16 or older, but does not ask your age and does not know it.
 
 The store or site from which you downloaded the app and the system itself may collect information under their own rules. If you write to us, we get what you have written and the address it came from. We use this only to look into the matter, to answer if needed, to comply with the law or to defend our rights.
 

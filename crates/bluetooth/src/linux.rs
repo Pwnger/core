@@ -4,6 +4,12 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use bluer::adv::{Advertisement, Type};
+use bluer::gatt::local::{
+    Application, Characteristic, CharacteristicControlEvent, CharacteristicControlHandle,
+    CharacteristicNotify, CharacteristicNotifyMethod, CharacteristicWrite,
+    CharacteristicWriteMethod, Service, characteristic_control,
+};
+use bluer::gatt::{CharacteristicReader, CharacteristicWriter};
 use bluer::l2cap::{SocketAddr, Stream, StreamListener};
 use bluer::{Adapter, AdapterEvent, Address, DiscoveryFilter, DiscoveryTransport, Uuid};
 use futures_util::StreamExt;
@@ -12,6 +18,7 @@ use msgr_core::client::Client;
 use msgr_core::nearby::{Near, PeerId};
 use tokio::task::JoinSet;
 
+use crate::pieces::{PIPE, Pieces, Says, exchange};
 use crate::{CONNECT, SERVICE, parse, session};
 
 const ID: Uuid = Uuid::from_u128(SERVICE);
@@ -47,6 +54,10 @@ pub async fn serve(client: &Arc<Client>, adapter: &Adapter) -> bluer::Result<()>
         ..Default::default()
     };
     let _advertised = adapter.advertise(advertisement).await?;
+    let (mut asked, pipe) = characteristic_control();
+    // Without it the others still find us.
+    let _served = adapter.serve_gatt_application(offer(pipe)).await.ok();
+    let mut waiting: Vec<CharacteristicWriter> = Vec::new();
     let filter = DiscoveryFilter {
         transport: DiscoveryTransport::Le,
         duplicate_data: true,
@@ -107,7 +118,68 @@ pub async fn serve(client: &Arc<Client>, adapter: &Adapter) -> bluer::Result<()>
                 found = pending().boxed();
                 sessions.spawn(session(client.clone(), stream, false));
             }
+            // Windows comes this way. First it asks to be told, then it writes. Heard even when there is no room: every
+            // event holds a descriptor.
+            Some(event) = asked.next() => {
+                let room = sessions.len() < MAX_SESSIONS && !old;
+                match event {
+                    CharacteristicControlEvent::Notify(ours) => {
+                        waiting.retain(|other| other.device_address() != ours.device_address());
+                        if room {
+                            waiting.truncate(MAX_SESSIONS);
+                            waiting.insert(0, ours);
+                        }
+                    }
+                    CharacteristicControlEvent::Write(asks) => {
+                        // Never refused: BlueZ 5.82 keeps the pieces that have come meanwhile, and after a refusal asks
+                        // about nobody else. A closed end empties that.
+                        let Ok(theirs) = asks.accept() else { continue };
+                        let from = theirs.device_address();
+                        let at = waiting.iter().position(|ours| ours.device_address() == from);
+                        let Some(at) = at.filter(|_| room) else { continue };
+                        let ours = waiting.remove(at);
+                        found = pending().boxed();
+                        let mtu = theirs.mtu().min(ours.mtu());
+                        sessions.spawn(exchange(client.clone(), theirs, ours, mtu, false));
+                    }
+                }
+            }
         }
+    }
+}
+
+fn offer(control_handle: CharacteristicControlHandle) -> Application {
+    let write = CharacteristicWrite {
+        write_without_response: true,
+        method: CharacteristicWriteMethod::Io,
+        ..Default::default()
+    };
+    let notify = CharacteristicNotify {
+        notify: true,
+        method: CharacteristicNotifyMethod::Io,
+        ..Default::default()
+    };
+    let pipe = Characteristic {
+        uuid: Uuid::from_u128(PIPE),
+        write: Some(write),
+        notify: Some(notify),
+        control_handle,
+        ..Default::default()
+    };
+    let service =
+        Service { uuid: ID, primary: true, characteristics: vec![pipe], ..Default::default() };
+    Application { services: vec![service], ..Default::default() }
+}
+
+impl Pieces for CharacteristicReader {
+    async fn hear(&mut self) -> Option<Vec<u8>> {
+        self.recv().await.ok()
+    }
+}
+
+impl Says for CharacteristicWriter {
+    async fn say(&mut self, piece: &[u8]) -> bool {
+        self.send(piece).await.is_ok()
     }
 }
 

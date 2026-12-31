@@ -6,6 +6,7 @@ use std::process::{Child, Command, Stdio};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use bluer::Adapter;
 use msgr_bluetooth::serve;
 use msgr_core::client::{Client, Options};
 use msgr_core::identity::Seed;
@@ -13,6 +14,7 @@ use msgr_core::model::{Body, Kind, MessageStatus};
 use msgr_core::nearby::Near;
 use msgr_net::local::Local;
 use msgr_net::net::{Net, State};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 struct Radio(Child);
 
@@ -29,6 +31,76 @@ async fn until(what: &str, mut ok: impl FnMut() -> bool) {
         assert!(start.elapsed() < Duration::from_secs(150), "waited in vain: {what}");
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
+}
+
+/// Not by the search: BlueZ may go on saying that it searches when the radio is silent already.
+async fn silent(adapter: &Adapter) {
+    let start = Instant::now();
+    while adapter.active_advertising_instances().await.unwrap() > 0 {
+        assert!(start.elapsed() < Duration::from_secs(20), "the advertisement is not removed");
+        tokio::time::sleep(Duration::from_millis(200)).await;
+    }
+}
+
+/// The other side as Windows does it, written anew: `number[1] | bytes`, 255 is the end.
+async fn by_pieces(client: &Client, from: &Adapter, to: &Adapter) {
+    const SERVICE: u128 = 0x8d0c_41f7_53b2_4e6a_9b1e_f02c_77a6_d354;
+    const PIPE: u128 = 0x8d0c_41f8_53b2_4e6a_9b1e_f02c_77a6_d354;
+    let device = from.device(to.address().await.unwrap()).unwrap();
+    let start = Instant::now();
+    let pipe = 'found: loop {
+        assert!(start.elapsed() < Duration::from_secs(60), "the characteristic is not found");
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        if !device.is_connected().await.unwrap_or(false) && device.connect().await.is_err() {
+            continue;
+        }
+        for service in device.services().await.unwrap_or_default() {
+            if service.uuid().await.is_ok_and(|id| id.as_u128() == SERVICE) {
+                for one in service.characteristics().await.unwrap() {
+                    if one.uuid().await.is_ok_and(|id| id.as_u128() == PIPE) {
+                        break 'found one;
+                    }
+                }
+            }
+        }
+    };
+    // Whoever writes without asking to be told first gets nothing, and does not spoil it for the others.
+    let early = pipe.write_io().await.unwrap();
+    for _ in 0..5 {
+        let _ = early.send(&[0, 1, 2]).await;
+    }
+    drop(early);
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    let told = pipe.notify_io().await.unwrap();
+    let write = pipe.write_io().await.unwrap();
+    let (near, far) = tokio::io::duplex(8 * 1024);
+    let (mut rest, mut into) = tokio::io::split(far);
+    let inward = async {
+        for number in (0..255_u8).cycle() {
+            let piece = told.recv().await.unwrap();
+            if piece == [255] {
+                break;
+            }
+            assert_eq!(piece[0], number, "a piece is lost");
+            into.write_all(&piece[1..]).await.unwrap();
+        }
+        into.shutdown().await.unwrap();
+    };
+    let outward = async {
+        for number in (0..255_u8).cycle() {
+            let mut piece = vec![number];
+            piece.resize(write.mtu() - 3, 0);
+            let n = rest.read(&mut piece[1..]).await.unwrap();
+            if n == 0 {
+                break;
+            }
+            write.send(&piece[..=n]).await.unwrap();
+        }
+        write.send(&[255]).await.unwrap();
+    };
+    let talk = async { client.sync(near, Near::Bluetooth, true).await.unwrap() };
+    tokio::join!(inward, outward, talk);
+    device.disconnect().await.unwrap();
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -95,7 +167,7 @@ async fn neighbours_exchange_over_bluetooth() {
         c.set_offline(true).unwrap();
     }
     let default = session.default_adapter().await.unwrap();
-    let (mut tasks, mut whole) = (Vec::new(), None);
+    let (mut tasks, mut whole, radios) = (Vec::new(), None, adapters.clone());
     for (c, adapter) in [&a, &b].into_iter().zip(adapters) {
         let c = c.clone();
         // One side works as in clients where the system picks the adapter. The real one is not touched.
@@ -158,6 +230,14 @@ async fn neighbours_exchange_over_bluetooth() {
     a.send_text(at_a, "под новым именем").unwrap();
     until("under the new name", || has(&b, at_b, "под новым именем")).await;
 
+    // Windows cannot open a channel: it writes into a characteristic, and notifications answer it. Anna's own radio is off.
+    a.set_offline(false).unwrap();
+    silent(&radios[0]).await;
+    a.send_text(at_a, "по кусочкам").unwrap();
+    a.send_media(at_a, vec![7; 30_000], Kind::Voice { ms: 500 }).unwrap();
+    by_pieces(&a, &radios[0], &radios[1]).await;
+    until("by pieces", || has(&b, at_b, "по кусочкам")).await;
+
     // The mode is off: advertising and searching stop.
     for c in [&a, &b] {
         c.set_offline(false).unwrap();
@@ -167,12 +247,7 @@ async fn neighbours_exchange_over_bluetooth() {
     }
     until("the radio is silent", || whole.iter().all(|c| c.status().nearby == 0)).await;
     if whole.is_some() {
-        // Not by the search: BlueZ may go on saying that it searches when the radio is silent already.
-        let start = Instant::now();
-        while default.active_advertising_instances().await.unwrap() > 0 {
-            assert!(start.elapsed() < Duration::from_secs(20), "the advertisement is not removed");
-            tokio::time::sleep(Duration::from_millis(200)).await;
-        }
+        silent(&default).await;
     }
     drop(whole);
     runs.iter().for_each(tokio::task::JoinHandle::abort);
