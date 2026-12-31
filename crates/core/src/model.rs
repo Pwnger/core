@@ -7,7 +7,7 @@ use msgr_net::tor::Rules;
 use serde::{Deserialize, Serialize};
 use zeroize::Zeroizing;
 
-use crate::content::{Entry, GroupId, Media, MediaKind, MessageId, Seat};
+use crate::content::{Entry, GroupId, MAX_POINTS, Media, MediaKind, MessageId, Seat, clean_point};
 use crate::db::{DbError, Name, Tx};
 use crate::envelope::{Assembly, Queue};
 use crate::handshake::{Pending, Prekey};
@@ -148,6 +148,10 @@ keys! {
     tale(contact: u32, id: &Name) = b'T';
     lists() = b'L';
     list(id: u32) = b'L';
+    sets() = b'K';
+    set(id: u64) = b'K';
+    mine() = b'M';
+    my(id: u64) = b'M';
 }
 
 /// Bytes of files: these records have no structure of their own.
@@ -163,6 +167,11 @@ pub(crate) fn is_piece(key: &[u8]) -> bool {
 /// Whose letters these are: of a contact or a channel, or of a member of the group `chat`.
 pub(crate) fn who(chat: u32, member: Option<&Name>) -> Vec<u8> {
     [&chat.to_be_bytes()[..], member.map_or(&[], |n| &n.0[..])].concat()
+}
+
+/// The name of the letter at the end of a key.
+pub(crate) fn name_of(key: &[u8]) -> Name {
+    Name(key.last_chunk().copied().unwrap_or_default())
 }
 
 /// The last 8 bytes of a record key are its number.
@@ -666,6 +675,22 @@ pub enum Kind {
     File,
     /// A place to be seen once, read by `Client::spot`. Any other place is `Body::Spot`.
     Spot,
+    /// Somebody's own sticker, opened by `Client::sticker`. Nothing in `ms`: it does not move.
+    Sticker {
+        width: u16,
+        height: u16,
+        ms: u32,
+    },
+    /// A set of stickers, opened by `Client::set_in`. Its name stands where a file has its own.
+    Set {
+        count: u16,
+    },
+}
+
+impl From<msgr_pack::Shape> for Kind {
+    fn from(s: msgr_pack::Shape) -> Self {
+        Self::Sticker { width: s.width, height: s.height, ms: s.ms }
+    }
 }
 
 /// A file on its way into a letter.
@@ -673,7 +698,7 @@ pub enum Kind {
 pub struct Attached {
     pub kind: Kind,
     pub blob: u64,
-    /// Only files have names.
+    /// Only files and sets of stickers have names.
     pub name: String,
     /// Gone for good once it has been seen or heard. Not for `Kind::File`.
     pub once: bool,
@@ -684,6 +709,8 @@ pub struct Attached {
 pub struct Draft {
     pub text: Styled,
     pub file: Option<Attached>,
+    /// As it has been typed so far.
+    pub list: Option<Checklist>,
 }
 
 impl Draft {
@@ -706,6 +733,7 @@ pub enum Body {
         once: bool,
     },
     Spot(Spot),
+    List(Checklist),
     /// The person in `from` is now in the group or no longer in it.
     Joined,
     Left,
@@ -713,12 +741,65 @@ pub enum Body {
     Timer(u32),
     /// The other person calls themselves this from now on. They stay under the name they had here.
     Called(String),
+    /// Whoever is in `from`, or either of the two, has pinned this letter or taken it off. It may be gone by now.
+    Pinned {
+        seq: u64,
+        on: bool,
+    },
+    Sticker(Sticker),
+}
+
+/// A sticker of the program itself: the pictures are in the crate `msgr-stickers`.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize)]
+pub struct Sticker {
+    pub set: u8,
+    pub number: u8,
+    /// What it says, for those who do not have it, and in the list of chats.
+    pub emoji: String,
 }
 
 impl Body {
     /// A letter, not a service line.
     pub fn is_letter(&self) -> bool {
-        matches!(self, Self::Text(_) | Self::Media { .. } | Self::Spot(_))
+        !matches!(
+            self,
+            Self::Joined | Self::Left | Self::Timer(_) | Self::Called(_) | Self::Pinned { .. }
+        )
+    }
+}
+
+/// A list whose points everybody in the chat can tick.
+#[derive(Clone, Default, PartialEq, Eq, Debug, Serialize, Deserialize)]
+pub struct Checklist {
+    /// May be empty.
+    pub title: String,
+    pub points: Vec<String>,
+}
+
+impl Checklist {
+    /// What of it can be sent: lines of plain text, and no empty points.
+    #[must_use]
+    pub fn clean(&self) -> Self {
+        let points = self.points.iter().map(|p| clean_point(p)).filter(|p| !p.is_empty());
+        Self { title: clean_point(&self.title), points: points.collect() }
+    }
+
+    /// Everybody reads the same out of the same lines, or a tick would stand at another point for others.
+    pub fn read(lines: &str) -> Option<Self> {
+        let mut lines = lines.split('\n').map(Into::into);
+        let title = lines.next()?;
+        let list = Self { title, points: lines.take(MAX_POINTS).collect() }.clean();
+        (!list.points.is_empty()).then_some(list)
+    }
+
+    /// The title and then the points, as they go over the network, are searched and are copied.
+    pub fn lines(&self) -> String {
+        [&self.title]
+            .into_iter()
+            .chain(&self.points)
+            .map(String::as_str)
+            .collect::<Vec<_>>()
+            .join("\n")
     }
 }
 
@@ -753,11 +834,22 @@ pub struct Fading {
     pub since: Option<u64>,
 }
 
+/// What a person has put on a letter.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize)]
+pub enum Said {
+    /// Empty means they took it away. The record stays: otherwise a late earlier one would come back.
+    Smile(String),
+    /// The points of a list they have ticked, a bit each.
+    Ticks(u32),
+    /// They have pinned it or taken it off. Whoever did that last is right, unlike with the other two.
+    Pin(bool),
+}
+
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Reaction {
     pub peer: Fingerprint,
-    /// Empty means the person took it away. The record stays: otherwise a late earlier one would come back.
-    pub emoji: String,
+    /// One of each kind for a person.
+    pub said: Said,
     pub time_ms: u64,
     pub id: MessageId,
 }
@@ -770,6 +862,18 @@ pub struct Reactions {
     pub lost: Option<u64>,
     /// It has been here and was erased at the time in `lost`: nothing is kept about it any more.
     pub gone: bool,
+}
+
+/// Which points of a list somebody has ticked.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Ticked {
+    pub peer: Fingerprint,
+    pub mine: bool,
+    /// Empty: we do not know them any more. Our own one is empty as well.
+    pub name: String,
+    /// Their chat, if it may be shown.
+    pub contact: Option<u32>,
+    pub marks: u32,
 }
 
 /// Equal reactions to a letter.
@@ -808,6 +912,9 @@ pub struct Message {
     pub fading: Option<Fading>,
     #[serde(skip)]
     pub reactions: Vec<Reacted>,
+    /// Who has ticked anything in this list, whoever did it first stands first.
+    #[serde(skip)]
+    pub ticks: Vec<Ticked>,
     /// The letter being replied to. `None` with `reply` means we do not have it: it disappeared or came before we were there.
     #[serde(skip)]
     pub quote: Option<Quote>,
@@ -879,6 +986,7 @@ impl Message {
             missed: 0,
             fading: None,
             reactions: Vec::new(),
+            ticks: Vec::new(),
             quote: None,
             scene: None,
             progress: None,
@@ -1062,6 +1170,8 @@ pub fn media_content(u: &Upload) -> Media {
         Kind::Circle { ms } => (MediaKind::Circle, ms, 0, 0),
         Kind::File => (MediaKind::File, 0, 0, 0),
         Kind::Spot => (MediaKind::Spot, 0, 0, 0),
+        Kind::Sticker { width, height, ms } => (MediaKind::Sticker, ms, width, height),
+        Kind::Set { count } => (MediaKind::Set, 0, count, 0),
     };
     let (key, name, once) = (u.key.clone(), u.name.clone(), u.once);
     Media { kind, once, key, size: u.size, hash: u.hash, duration_ms, width, height, name }
@@ -1075,6 +1185,8 @@ pub fn media_kind(m: &Media) -> Kind {
         MediaKind::Circle => Kind::Circle { ms: m.duration_ms },
         MediaKind::File => Kind::File,
         MediaKind::Spot => Kind::Spot,
+        MediaKind::Sticker => Kind::Sticker { width: m.width, height: m.height, ms: m.duration_ms },
+        MediaKind::Set => Kind::Set { count: m.width },
     }
 }
 

@@ -8,8 +8,9 @@ use unicode_normalization::char::is_combining_mark;
 use zeroize::Zeroizing;
 
 use crate::identity::Fingerprint;
-use crate::model::{MailTo, Place, Spot};
+use crate::model::{MailTo, Place, Spot, Sticker};
 use crate::{Error, Result};
+pub use msgr_pack::is_emoji;
 
 /// In the kind of an attachment: to be seen once.
 pub const ONCE: u8 = 0x80;
@@ -17,7 +18,6 @@ pub const CONTENT: usize = 1025;
 pub const BODY: usize = CONTENT - 27;
 const PART: usize = BODY - 2;
 const MAX_PARTS: usize = 16;
-const MAX_EMOJI: usize = 40;
 pub const MAX_ACKS: usize = BODY / 16;
 /// Content kinds "my address" and "new queue".
 pub const PLACE: u8 = 5;
@@ -43,8 +43,20 @@ pub const STORY: u8 = 17;
 pub const WATCHED: u8 = 18;
 pub const ANSWER: u8 = 19;
 pub const PROFILE: u8 = 20;
+/// §9.6: a list with points, and which of them the sender has ticked.
+pub const LIST: u8 = 21;
+pub const TICKS: u8 = 22;
+/// §9.7: a letter is pinned to the top of the chat or taken off it.
+pub const PIN: u8 = 23;
+/// §9.8: a sticker of the program itself.
+pub const STICKER: u8 = 24;
 /// In the kind of the text in an answer to a story: it is a reaction.
 const REACTS: u8 = 0x80;
+/// Points of a list: every one of them has a bit in `Body::Ticks`.
+pub const MAX_POINTS: usize = 32;
+/// Characters in a point or in the title. With four bytes in each of them the longest list still fits into the parts of
+/// one letter to a group.
+pub const POINT: usize = 100;
 /// Characters in a description.
 pub const ABOUT: usize = 64;
 /// Characters of the name that a person gives themselves.
@@ -97,6 +109,9 @@ pub enum MediaKind {
     File,
     /// A place to be seen once: the file holds the 12 bytes of `Spot`.
     Spot,
+    Sticker,
+    /// A set of stickers: the name is that of the set, and `width` tells how many there are.
+    Set,
 }
 
 #[derive(Clone, PartialEq, Eq)]
@@ -167,6 +182,24 @@ pub enum Body {
     Reaction {
         to: MessageId,
         emoji: String,
+    },
+    /// A part of a list, joined like a text: the title and then the points, a line each.
+    List {
+        part: u8,
+        parts: u8,
+        bytes: Vec<u8>,
+    },
+    /// Drawn by the program itself. One that does not have it shows the emoji.
+    Sticker(Sticker),
+    /// All that the sender has ticked now in the list with this `letter_tag`, the first point in the lowest bit.
+    Ticks {
+        to: MessageId,
+        marks: u32,
+    },
+    /// The letter with this `letter_tag` stands at the top of the chat from now on, or no longer.
+    Pin {
+        to: MessageId,
+        on: bool,
     },
     /// The invitation was read by a camera straight from our screen: this mark was visible only there.
     Met(Glimpse),
@@ -252,20 +285,6 @@ pub(crate) fn put_name(out: &mut Vec<u8>, name: &str) {
     out.extend_from_slice(name.as_bytes());
 }
 
-/// Characters that make up emoji, and nothing else: everyone in the group sees a reaction, and text or a change of
-/// writing direction has no place there.
-pub fn is_emoji(text: &str) -> bool {
-    let joins = |c| matches!(c, '\u{200d}' | '\u{fe0f}' | '\u{e0020}'..='\u{e007f}');
-    let shows = |c| {
-        matches!(c, '\u{1f000}'..='\u{1faff}' | '\u{2300}'..='\u{23ff}' | '\u{2600}'..='\u{27bf}'
-            | '\u{2b00}'..='\u{2bff}')
-    };
-    text.starts_with(shows)
-        && text.len() <= MAX_EMOJI
-        && text.chars().count() <= 10
-        && text.chars().all(|c| joins(c) || shows(c))
-}
-
 /// The name is shown next to others: a line break or a change of writing direction would forge the neighboring one.
 pub(crate) fn unseen(c: char) -> bool {
     c.is_control()
@@ -297,6 +316,11 @@ fn piles(c: char) -> usize {
     }
 }
 
+/// A point of a list or its title is one such line as well.
+pub(crate) fn clean_point(text: &str) -> String {
+    plain(text, POINT)
+}
+
 /// A description is one line of plain text: no line breaks, nothing invisible, single blanks, only so many marks over
 /// one letter. Both sides do this, so whatever a changed program sends looks the same.
 pub fn clean_about(text: &str) -> String {
@@ -325,7 +349,8 @@ pub(crate) fn unsigned(text: &str) -> String {
     if blank(&left) { String::new() } else { left.trim().to_owned() }
 }
 
-fn plain(text: &str, most: usize) -> String {
+/// One line without anything unseen, of up to `most` signs.
+pub(crate) fn plain(text: &str, most: usize) -> String {
     // A mark that was thrown out may have kept others apart: they change places then, and the other side would throw out
     // one more.
     let mut line = once(text, most);
@@ -473,8 +498,16 @@ fn split(raw: &[u8], size: usize, make: impl Fn(u8, u8, Vec<u8>) -> Body) -> Res
 /// shorter: a header stands before it. Room for the timer and the reply is always left: the number of parts must not depend
 /// on whether the letter disappears or what it replies to.
 pub fn split_text(text: &str, group: bool) -> Result<Vec<Body>> {
-    let size = PART - FADING_HEAD - REPLY_HEAD - if group { GROUP_HEAD } else { 0 };
-    split(text.as_bytes(), size, |part, parts, bytes| Body::Text { part, parts, bytes })
+    split(text.as_bytes(), room(group), |part, parts, bytes| Body::Text { part, parts, bytes })
+}
+
+/// The same for the lines of a list.
+pub fn split_list(lines: &str, group: bool) -> Result<Vec<Body>> {
+    split(lines.as_bytes(), room(group), |part, parts, bytes| Body::List { part, parts, bytes })
+}
+
+const fn room(group: bool) -> usize {
+    PART - FADING_HEAD - REPLY_HEAD - if group { GROUP_HEAD } else { 0 }
 }
 
 impl Place {
@@ -534,6 +567,8 @@ impl Media {
             MediaKind::Circle => 4,
             MediaKind::File => 5,
             MediaKind::Spot => 6,
+            MediaKind::Sticker => 7,
+            MediaKind::Set => 8,
         };
         [
             &[if self.once { kind | ONCE } else { kind }][..],
@@ -560,6 +595,8 @@ impl Media {
             5 if !once => MediaKind::File,
             // Any other place is a letter of its own.
             6 if once => MediaKind::Spot,
+            7 if !once => MediaKind::Sticker,
+            8 if !once => MediaKind::Set,
             _ => return Err(Error::Format),
         };
         let mut media = Self {
@@ -573,6 +610,22 @@ impl Media {
             height: d.u16()?,
             name: String::new(),
         };
+        if kind == MediaKind::Sticker {
+            let Self { size, width, height, duration_ms, .. } = media;
+            if !msgr_pack::possible(size, width, height, duration_ms) {
+                return Err(Error::Format);
+            }
+        }
+        if kind == MediaKind::Set {
+            let name = std::str::from_utf8(d.rest()).map_err(|_| Error::Format)?;
+            let Self { size, width, height: 0, duration_ms: 0, .. } = media else {
+                return Err(Error::Format);
+            };
+            if !msgr_pack::is_word(name) || !msgr_pack::possible_size(width, size) {
+                return Err(Error::Format);
+            }
+            media.name = name.into();
+        }
         if kind == MediaKind::File {
             let name = d.rest();
             if name.len() > crate::files::NAME {
@@ -643,13 +696,19 @@ impl Body {
             Self::Spot(spot) => (SPOT, spot.encode()),
             Self::Met(Glimpse { slot, tag }) => (MET, [&slot.to_be_bytes()[..], tag].concat()),
             Self::Reaction { to, emoji } => (REACTION, [&to[..], emoji.as_bytes()].concat()),
+            Self::List { part, parts, bytes } => (LIST, [&[*part, *parts][..], bytes].concat()),
+            Self::Ticks { to, marks } => (TICKS, [&to[..], &marks.to_be_bytes()].concat()),
+            Self::Pin { to, on } => (PIN, [&to[..], &[u8::from(*on)]].concat()),
+            Self::Sticker(Sticker { set, number, emoji }) => {
+                (STICKER, [&[*set, *number][..], emoji.as_bytes()].concat())
+            }
             Self::Unknown => return Err(Error::Format),
         })
     }
 
     pub(crate) fn read(kind: u8, id: &MessageId, d: &mut Reader<'_>) -> Result<Self> {
         let body = match kind {
-            1 | ROSTER => {
+            1 | LIST | ROSTER => {
                 let (part, parts) = (d.u8()?, d.u8()?);
                 let bytes = d.rest().to_vec();
                 if part >= parts
@@ -659,10 +718,10 @@ impl Body {
                 {
                     return Err(Error::Format);
                 }
-                if kind == ROSTER {
-                    Self::Roster { part, parts, bytes }
-                } else {
-                    Self::Text { part, parts, bytes }
+                match kind {
+                    ROSTER => Self::Roster { part, parts, bytes },
+                    LIST => Self::List { part, parts, bytes },
+                    _ => Self::Text { part, parts, bytes },
                 }
             }
             2 => {
@@ -679,9 +738,8 @@ impl Body {
                 let (group, epoch, list) = (d.array()?, d.u32()?, Bytes(d.array()?));
                 let body = match d.u8()? {
                     // The rest concerns the two of them.
-                    kind @ (1 | 3 | SPOT | FADING | REACTION | REPLY) => {
-                        Box::new(Self::read(kind, id, d)?)
-                    }
+                    kind @ (1 | 3 | SPOT | LIST | STICKER | FADING | REACTION | TICKS | PIN
+                    | REPLY) => Box::new(Self::read(kind, id, d)?),
                     _ => return Ok(Self::Unknown),
                 };
                 Self::Group { group, epoch, list, body }
@@ -694,7 +752,9 @@ impl Body {
             FADING => {
                 let seconds = d.u32()?;
                 let body = match d.u8()? {
-                    kind @ (1 | 3 | SPOT | REPLY | ANSWER) => Box::new(Self::read(kind, id, d)?),
+                    kind @ (1 | 3 | SPOT | LIST | STICKER | REPLY | ANSWER) => {
+                        Box::new(Self::read(kind, id, d)?)
+                    }
                     _ => return Ok(Self::Unknown),
                 };
                 if seconds == 0 {
@@ -705,7 +765,7 @@ impl Body {
             REPLY => {
                 let to = d.array()?;
                 let body = match d.u8()? {
-                    kind @ (1 | 3 | SPOT) => Box::new(Self::read(kind, id, d)?),
+                    kind @ (1 | 3 | SPOT | LIST | STICKER) => Box::new(Self::read(kind, id, d)?),
                     _ => return Ok(Self::Unknown),
                 };
                 Self::Reply { to, body }
@@ -744,6 +804,24 @@ impl Body {
             SPOT => Self::Spot(Spot::read(d)?),
             MET => Self::Met(Glimpse { slot: d.u32()?, tag: d.array()? }),
             TIMER => Self::Timer { number: d.u32()?, seconds: d.u32()? },
+            TICKS => Self::Ticks { to: d.array()?, marks: d.u32()? },
+            PIN => {
+                let to = d.array()?;
+                let on = match d.u8()? {
+                    0 => false,
+                    1 => true,
+                    _ => return Err(Error::Format),
+                };
+                Self::Pin { to, on }
+            }
+            STICKER => {
+                let (set, number) = (d.u8()?, d.u8()?);
+                let emoji = std::str::from_utf8(d.rest()).map_err(|_| Error::Format)?.to_owned();
+                if !is_emoji(&emoji) {
+                    return Err(Error::Format);
+                }
+                Self::Sticker(Sticker { set, number, emoji })
+            }
             REACTION => {
                 let to = d.array()?;
                 let emoji = std::str::from_utf8(d.rest()).map_err(|_| Error::Format)?.to_owned();
@@ -819,8 +897,37 @@ mod tests {
             bodies.push(Body::Answer { story: [8; 16], reaction, body });
         }
         bodies.extend([Body::Story(photo), Body::Watched([8; 16])]);
+        let set = |name: &str, size, width, height| {
+            let (kind, once, name) = (MediaKind::Set, false, name.into());
+            Body::Media(Media {
+                kind,
+                once,
+                name,
+                size,
+                width,
+                height,
+                duration_ms: 0,
+                ..media.clone()
+            })
+        };
+        bodies.push(set("Black cat", 8192 + 3 * 65536, 2, 0));
+        for (name, size, width, height) in [
+            ("Black  cat", 8192 + 3 * 65536, 2, 0),
+            ("", 8192 + 3 * 65536, 2, 0),
+            ("Black cat", 8193 + 3 * 65536, 2, 0),
+            ("Black cat", 8192 + 9 * 65536, 2, 0),
+            ("Black cat", 8192 + 40 * 65536, 31, 0),
+            ("Black cat", 8192 + 3 * 65536, 2, 1),
+        ] {
+            let (time_ms, body) = (1, set(name, size, width, height));
+            let c = Content { id: [9; 16], time_ms, body }.encode().unwrap();
+            assert!(Content::decode(&c).is_err(), "{name} {size} {width} {height}");
+        }
         bodies.extend([Body::Received(vec![[7; 16]; MAX_ACKS]), Body::Media(media)]);
         bodies.push(Body::Met(Glimpse { slot: 6, tag: [7; 16] }));
+        bodies.extend(split_list("дела\nхлеб\nвода", true).unwrap());
+        bodies.push(Body::Ticks { to: [8; 16], marks: 1 << 31 | 1 });
+        bodies.push(Body::Sticker(Sticker { set: 9, number: 255, emoji: "👋🏿".into() }));
         bodies.push(Body::Queue { number: 5, secret: Zeroizing::new([3; 32]) });
         let mailbox = Some(MailTo { at: [5; 32], ticket: Zeroizing::new([6; 48]) });
         for (service, mailbox) in
@@ -830,7 +937,7 @@ mod tests {
         }
         for body in bodies {
             let mut id = [9; 16];
-            if let Body::Text { part, .. } = body {
+            if let Body::Text { part, .. } | Body::List { part, .. } = body {
                 id[15] = part;
             }
             let c = Content { id, time_ms: 1, body };

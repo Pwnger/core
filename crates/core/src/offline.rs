@@ -837,7 +837,7 @@ impl Client {
     /// one.
     pub fn export_file(&self, path: &Path) -> Result<()> {
         self.write_out(path, |mut file| {
-            file.write_all(&self.export_bundle()?).map_err(|_| DbError::Io.into())
+            file.write_all(&self.export_bundle()?).map_err(|e| DbError::from(e).into())
         })
     }
 

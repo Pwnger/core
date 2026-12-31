@@ -6,7 +6,7 @@ use msgr_core::channels::Post;
 use msgr_core::content::{Affair, Body, Content, Entry, Media, MediaKind, Profile, Roster};
 use msgr_core::envelope::fragments;
 use msgr_core::media::{encode_voice, prepare_face, prepare_photo};
-use msgr_core::model::{MailTo, Place, Spot};
+use msgr_core::model::{MailTo, Place, Spot, Sticker};
 use msgr_net::crypto::Bytes;
 use msgr_net::store::{CHUNK, ENVELOPE, Request, SEALED, SMALL};
 use zeroize::Zeroizing;
@@ -96,7 +96,8 @@ fn main() {
     let affair = |a| Body::Affair([1; 32], a);
     let photo = Media { once: false, ..media.clone() };
     let (about, name) = ("Вверх".to_owned(), "Анна".to_owned());
-    let said = |photo| Profile { number: 1, since: 2, about: about.clone(), name: name.clone(), photo };
+    let said =
+        |photo| Profile { number: 1, since: 2, about: about.clone(), name: name.clone(), photo };
     let answer = |reaction| Body::Answer { story: [3; 16], reaction, body: Box::new(text.clone()) };
     let bodies = [
         Body::Story(photo.clone()),
@@ -128,6 +129,10 @@ fn main() {
         Body::Timer { number: 1, seconds: 60 },
         Body::Spot(Spot { lat: 1, lon: -1, accuracy: 9 }),
         Body::Reaction { to: [0; 16], emoji: "👍".into() },
+        Body::Sticker(Sticker { set: 1, number: 2, emoji: "👍🏽".into() }),
+        Body::List { part: 0, parts: 1, bytes: "Поход\nпалатка\nспички".into() },
+        Body::Ticks { to: [0; 16], marks: 3 },
+        Body::Pin { to: [0; 16], on: true },
     ];
     for (i, body) in bodies.into_iter().enumerate() {
         // The last byte of the id is the part number.
@@ -169,6 +174,31 @@ fn main() {
     let mut raw = std::io::Cursor::new(Vec::new());
     picture.write_to(&mut raw, image::ImageFormat::Png).unwrap();
     save("photo", "face", &prepare_face(raw.get_ref()).unwrap());
+    let ball = |x: u32| {
+        image::RgbaImage::from_fn(64, 64, |a, b| {
+            let inside = a.abs_diff(x).pow(2) + b.abs_diff(30).pow(2) < 200;
+            image::Rgba([a as u8 * 3, b as u8, 90, if inside { 255 } else { a as u8 }])
+        })
+    };
+    let mut gif = Vec::new();
+    let mut frames = image::codecs::gif::GifEncoder::new(&mut gif);
+    frames.encode_frames((0..3).map(|n| image::Frame::new(ball(20 + 8 * n)))).unwrap();
+    drop(frames);
+    let mut still = std::io::Cursor::new(Vec::new());
+    image::DynamicImage::from(ball(30)).write_to(&mut still, image::ImageFormat::Png).unwrap();
+    for (name, raw) in [("moving", &gif), ("still", still.get_ref())] {
+        let (file, _) = msgr_pack::prepare(raw).unwrap();
+        let named = |word: &str, emoji: &str| msgr_pack::Sticker {
+            word: word.into(),
+            emoji: emoji.split(' ').map(Into::into).collect(),
+        };
+        let all = [(named("Hi", "👋 😊"), file.clone()), (named("So tired", "😴"), file.clone())];
+        let set = msgr_pack::Set::write("Black cat", &all).unwrap();
+        save("pack", name, &set[..120]);
+        // The length without what fills it up.
+        let len = u32::from_le_bytes(file[4..8].try_into().unwrap()) as usize + 8;
+        save("sticker", name, &file[..len]);
+    }
     save("voice", "tone", &encode_voice(&[1000; 1600]).unwrap().0);
     save("beacon", "one", b"MSGRL1abcdefgh\x12\x34");
 }

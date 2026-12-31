@@ -12,7 +12,7 @@ use msgr_net::net::Net;
 use crate::client::{Client, Options};
 use crate::db::{DbError, Tx};
 use crate::identity::Seed;
-use crate::model::{self as m, Body, Contact, Message, Outgoing};
+use crate::model::{self as m, Body, Contact, Kind, Message, Outgoing};
 use crate::offline::Record;
 
 pub struct Dir(pub PathBuf);
@@ -114,4 +114,19 @@ pub fn bundle(records: &[Record]) -> Vec<u8> {
         out.extend_from_slice(&r.data);
     }
     out
+}
+
+/// Sends a file as somebody would whose program has been changed: nothing about it is checked here.
+pub fn force(a: &Client, file: &[u8], kind: Kind, name: &str) {
+    let blob = a.new_file().unwrap();
+    a.write_file(blob, 0, file).unwrap();
+    let whole = a.hashed(blob, kind).unwrap();
+    a.post(1, None, |t, _| {
+        let key = Some(crate::files::key(t, blob)?);
+        t.put(&m::blob(blob), &crate::files::Blob { loose: false, key, ..whole })?;
+        t.gone.push(blob);
+        let (size, name) = (file.len() as u32, name.to_owned());
+        Ok(Body::Media { kind, blob, size, name, ready: true, once: false })
+    })
+    .unwrap();
 }

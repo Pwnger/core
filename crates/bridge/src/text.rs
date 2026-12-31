@@ -2,7 +2,7 @@
 
 use std::iter::repeat_n;
 
-use msgr_core::styled::{self, BOLD, ITALIC, Run, STRIKE, Styled, UNDERLINE};
+use msgr_core::styled::{self, BOLD, HIDDEN, ITALIC, Run, STRIKE, Styled, UNDERLINE};
 
 #[derive(uniffi::Record)]
 pub struct Words {
@@ -20,6 +20,8 @@ pub struct Mark {
     pub italic: bool,
     pub underline: bool,
     pub strike: bool,
+    /// Covered until somebody touches it.
+    pub hidden: bool,
 }
 
 /// A part of a text that opens something.
@@ -74,6 +76,7 @@ impl From<Styled> for Words {
             italic: r.style & ITALIC != 0,
             underline: r.style & UNDERLINE != 0,
             strike: r.style & STRIKE != 0,
+            hidden: r.style & HIDDEN != 0,
         };
         Self { text, marks: runs.into_iter().map(mark).collect() }
     }
@@ -88,7 +91,8 @@ impl From<Words> for Styled {
             let style = has(m.bold, BOLD)
                 | has(m.italic, ITALIC)
                 | has(m.underline, UNDERLINE)
-                | has(m.strike, STRIKE);
+                | has(m.strike, STRIKE)
+                | has(m.hidden, HIDDEN);
             Run { start: at(m.start), end: at(m.end), style }
         };
         let runs: Vec<_> = words.marks.into_iter().map(run).collect();
@@ -109,6 +113,7 @@ mod tests {
             italic: false,
             underline: false,
             strike: true,
+            hidden: true,
         };
         // A smile takes four bytes and two units.
         let words =

@@ -16,7 +16,7 @@ use msgr_core::envelope::{PLAIN, Queue, fragments, parse_fragment};
 use msgr_core::handshake::{Pending, Prekey, Session, accept, finish, respond};
 use msgr_core::identity::{Identity, Seed, safety_code};
 use msgr_core::invite::Invite;
-use msgr_core::model::{MailTo, Place, Spot};
+use msgr_core::model::{MailTo, Place, Spot, Sticker};
 use msgr_core::ratchet::Ratchet;
 use msgr_net::crypto::{Bytes, EcSecret, encapsulate, h384};
 use msgr_net::link::{open_reply, open_request, seal_reply, seal_request};
@@ -326,6 +326,39 @@ fn fixed() -> Value {
         ("fading_answer", fading(Body::Answer { story: to, reaction: false, body: line().into() })),
         ("profile", Body::Profile(said(Some(photo)))),
         ("profile_without_photo", Body::Profile(said(None))),
+        ("list", Body::List { part: 0, parts: 1, bytes: "Купить\nмолоко\nхлеб".into() }),
+        ("ticks", Body::Ticks { to: tag, marks: 1 << 31 | 2 }),
+        ("pin", Body::Pin { to: tag, on: true }),
+        ("unpin", in_group(Body::Pin { to: tag, on: false })),
+        ("sticker", fading(Body::Sticker(Sticker { set: 1, number: 11, emoji: "1️⃣".into() }))),
+        (
+            "sticker_of_others",
+            Body::Media(Media {
+                kind: MediaKind::Sticker,
+                once: false,
+                key: key(9),
+                size: 131_072,
+                hash: Bytes([10; 48]),
+                duration_ms: 1200,
+                width: 512,
+                height: 64,
+                name: String::new(),
+            }),
+        ),
+        (
+            "set",
+            Body::Media(Media {
+                kind: MediaKind::Set,
+                once: false,
+                key: key(9),
+                size: 8192 + 3 * 65_536,
+                hash: Bytes([10; 48]),
+                duration_ms: 0,
+                width: 2,
+                height: 0,
+                name: "Black cat".into(),
+            }),
+        ),
     ];
     let contents: serde_json::Map<_, _> = bodies
         .into_iter()
@@ -333,7 +366,9 @@ fn fixed() -> Value {
             let mut id = [11; 16];
             fn part(body: &Body) -> Option<u8> {
                 match body {
-                    Body::Text { part, .. } | Body::Roster { part, .. } => Some(*part),
+                    Body::Text { part, .. }
+                    | Body::List { part, .. }
+                    | Body::Roster { part, .. } => Some(*part),
                     Body::Group { body, .. }
                     | Body::Fading { body, .. }
                     | Body::Reply { body, .. }
@@ -522,6 +557,15 @@ fn rejects() -> Value {
             "long_timer": hex(&content(11, &[1; 9])),
             "reaction_with_words": hex(&content(12, &[&[0; 16][..], b"ok"].concat())),
             "reaction_turned": hex(&content(12, &[&[0; 16][..], "👍\u{202e}".as_bytes()].concat())),
+            "reaction_a_letter": hex(&content(12, &[&[0; 16][..], "ⓐ".as_bytes()].concat())),
+            "list_part_outside": hex(&content(21, &[2, 2, b'a'])),
+            "short_ticks": hex(&content(22, &[1; 19])),
+            "pin_not_told": hex(&content(23, &[&[0; 16][..], &[2]].concat())),
+            "sticker_with_words": hex(&content(24, &[&[0, 1][..], b"ok"].concat())),
+            "sticker_without_emoji": hex(&content(24, &[0, 1])),
+            "sticker_once": hex(&content(3, &media(7 | 0x80))),
+            "sticker_of_no_weight": hex(&content(3, &media(7))),
+            "set_of_nothing": hex(&content(3, &media(8))),
             "story_once": hex(&content(17, &media(1 | 0x80))),
             "story_voice": hex(&content(17, &media(2))),
             "story_file": hex(&content(17, &media(5))),

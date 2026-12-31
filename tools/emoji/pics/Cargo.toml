@@ -1,0 +1,14 @@
+[package]
+name = "pics"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[dependencies]
+# MIT; without the default features: no binary, no rayon, no zopfli (1 % smaller, 20 times slower)
+oxipng = { version = "10.2.1", default-features = false }
+# MIT OR Apache-2.0
+png = "0.18.1"
+
+[workspace]

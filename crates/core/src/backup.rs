@@ -47,8 +47,8 @@ fn part_key(key: &Key, head: &[u8; HEAD], index: u32, last: bool) -> Result<(Key
     Ok((key, [&head[..], &index.to_be_bytes(), &[last.into()]].concat()))
 }
 
-fn disk(_: std::io::Error) -> ClientError {
-    DbError::Io.into()
+fn disk(e: std::io::Error) -> ClientError {
+    DbError::from(e).into()
 }
 
 struct Writer {
@@ -830,11 +830,12 @@ mod tests {
         hold(3, ours.group, text("и это не дождётся"));
         let early = crate::model::Reaction {
             peer: b.fingerprint(),
-            emoji: "👍".into(),
+            said: crate::model::Said::Smile("👍".into()),
             time_ms: 1,
             id: [7; 16],
         };
-        a.db.write(|t| reactions::put(t, 1, &[5; 16], early, &mut After::default())).unwrap();
+        a.db.write(|t| reactions::put(t, 1, &[5; 16], early, false, &mut After::default()))
+            .unwrap();
         // Neither are the keys of the session there: they would open what was caught on its way.
         let look = |t: &mut Tx<'_>| -> Result<()> {
             assert!(Contact::load(t, 1)?.unwrap().ratchet.is_some());

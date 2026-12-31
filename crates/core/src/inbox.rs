@@ -12,7 +12,8 @@ use crate::envelope::{fragments, parse_fragment};
 use crate::handshake::{accept, finish, respond};
 use crate::invite::Invite;
 use crate::model::{
-    self as m, About, Body, Contact, Group, Inbox, Message, MessageStatus, Partial, Reaction, Stage,
+    self as m, About, Body, Checklist, Contact, Group, Inbox, Message, MessageStatus, Partial,
+    Reaction, Stage,
 };
 use crate::styled::Styled;
 use crate::{
@@ -289,13 +290,18 @@ fn take(
         return Ok(c.save(t)?);
     }
     t.put(&seen, &now_ms())?;
+    let listed = matches!(body, Wire::List { .. });
     let body = match body {
-        Wire::Text { part, parts, bytes } => {
+        Wire::Text { part, parts, bytes } | Wire::List { part, parts, bytes } => {
             let mark = (&seen[..], seconds > 0);
             match join_parts(t, &who, &content.id, (part, parts), bytes, mark)? {
                 Some(whole) => {
                     let text = String::from_utf8(whole).map_err(|_| ClientError::BadInput)?;
-                    Some(Body::Text(Styled::read(&text)))
+                    Some(if listed {
+                        Body::List(Checklist::read(&text).ok_or(ClientError::BadInput)?)
+                    } else {
+                        Body::Text(Styled::read(&text))
+                    })
                 }
                 None => None,
             }
@@ -305,6 +311,7 @@ fn take(
             Some(attachments::start_download(t, c.id, chat, content.id, seen, media)?)
         }
         Wire::Spot(spot) => Some(Body::Spot(spot)),
+        Wire::Sticker(sticker) => Some(Body::Sticker(sticker)),
         Wire::Roster { part, parts, bytes } => {
             if let Some(whole) =
                 join_parts(t, &who, &content.id, (part, parts), bytes, (&seen, false))?
@@ -343,12 +350,13 @@ fn take(
             fading::told(client, t, c, (number, seconds), after)?;
             None
         }
-        Wire::Reaction { to, emoji } => {
-            if let Some(peer) = from.as_ref().map(|(peer, _)| *peer).or(c.peer) {
-                // The order is set by the sender's clock, but nothing could beat a time from the far future.
-                let time_ms = content.time_ms.min(now_ms() + reactions::AHEAD_MS);
-                let new = Reaction { peer, emoji, time_ms, id: content.id };
-                reactions::put(t, chat, &to, new, after)?;
+        body @ (Wire::Reaction { .. } | Wire::Ticks { .. } | Wire::Pin { .. }) => {
+            if let Some(peer) = from.as_ref().map(|(peer, _)| *peer).or(c.peer)
+                && let Some((to, said)) = reactions::said(body)
+                && let Some(time_ms) = reactions::timely(&said, content.time_ms, now_ms())
+            {
+                let new = Reaction { peer, said, time_ms, id: content.id };
+                reactions::put(t, chat, &to, new, false, after)?;
             }
             None
         }

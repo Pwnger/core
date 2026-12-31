@@ -34,7 +34,9 @@ mod places;
 pub mod ratchet;
 pub mod reactions;
 mod service;
+pub mod sets;
 pub mod shelf;
+pub mod stickers;
 pub mod stories;
 pub mod styled;
 #[cfg(test)]

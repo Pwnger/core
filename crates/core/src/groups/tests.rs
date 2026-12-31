@@ -74,10 +74,13 @@ fn said(c: &Client) -> Vec<String> {
             Body::Text(text) => format!("{who}: {}", text.plain()),
             Body::Media { ready, .. } => format!("{who}: файл {ready}"),
             Body::Spot(spot) => format!("{who}: место ±{}", spot.accuracy),
+            Body::List(list) => format!("{who}: {}", list.lines()),
+            Body::Sticker(sticker) => format!("{who}: {}", sticker.emoji),
             Body::Joined => format!("+{who}"),
             Body::Left => format!("-{who}"),
             Body::Timer(seconds) => format!("{who}: срок {seconds}"),
             Body::Called(name) => format!("{who}: теперь {name}"),
+            Body::Pinned { on, .. } => format!("{who}: закрепил {on}"),
         }
     };
     c.messages(view(c).id, 100).unwrap().into_iter().map(line).collect()
@@ -1247,6 +1250,25 @@ fn a_letter_does_not_answer_for_another_with_its_id() {
     assert_eq!(last(a).body, Body::Text("приду".into()));
     let ours = a.messages(view(a).id, 9).unwrap().into_iter().find(|m| m.outgoing).unwrap();
     assert_eq!(ours.reactions.len(), 2);
+
+    // Anybody pins a letter, the others see who, and anybody takes it off.
+    r.pin_letter(view(r).id, seq, true).unwrap();
+    round(&all);
+    let top = v.pinned(view(v).id).unwrap();
+    assert_eq!((top.len(), &top[0].body), (1, &Body::Text("в семь?".into())));
+    let who = last(v).from.unwrap();
+    assert_eq!((who.0, last(v).outgoing), (r.fingerprint(), false));
+    assert!(
+        !who.1.is_empty()
+            && matches!(last(v).body, Body::Pinned { seq, on: true } if seq == top[0].seq)
+    );
+    v.pin_letter(view(v).id, top[0].seq, false).unwrap();
+    round(&all);
+    assert!(matches!(
+        last(r),
+        Message { outgoing: false, body: Body::Pinned { on: false, .. }, .. }
+    ));
+    assert!(all.iter().all(|c| c.pinned(view(c).id).unwrap().is_empty()));
 }
 
 /// Whoever has no name anywhere yet is called the same way in every place, and a name that was only ours goes with the chat.
@@ -1267,10 +1289,10 @@ fn those_without_a_name_have_a_stand_in() {
     name(a, "Борис Долги");
     a.remove_contact(1).unwrap();
     assert_eq!(crate::testkit::contact(a).name, "");
-    // In a group they may put any sign into their name; what stands in the list of contacts has none that is ours.
+    // They may put any sign into their name, but nobody sees one that is ours: it would look like a checked code.
     b.join_group(view(b).id, "Борис 🔒").unwrap();
     carry(b, a);
-    assert!(view(a).members.iter().any(|e| e.name == "Борис 🔒"));
+    assert!(view(a).members.iter().any(|e| e.name == "Борис"));
     a.remove_contact(1).unwrap();
     assert_eq!(crate::testkit::contact(a).name, "Борис");
 }
@@ -1426,6 +1448,45 @@ fn everyone_in_the_group_sees_a_reaction() {
     all[1].leave_group(view(&all[1]).id).unwrap();
     let late = all[1].react(view(&all[1]).id, last(&all[1]).seq, "👍");
     assert_eq!(late, Err(ClientError::NotFound));
+}
+
+#[test]
+fn everyone_in_the_group_ticks_the_same_list() {
+    let (_dir, all, id) = group("group-list", 3);
+    round(&all);
+    round(&all);
+    let list = crate::model::Checklist {
+        title: "Берём".into(),
+        points: ["палатку", "котёл"].map(Into::into).into(),
+    };
+    all[1].send_list(view(&all[1]).id, None, &list).unwrap();
+    round(&all);
+    assert_eq!(said(&all[2]).last().unwrap(), "Борис: Берём\nпалатку\nкотёл");
+    let tick = |n: usize, point, on| {
+        let c = &all[n];
+        c.tick(view(c).id, last(c).seq, point, on).unwrap();
+        round(&all);
+    };
+    tick(2, 0, true);
+    tick(0, 0, true);
+    tick(0, 1, true);
+    tick(2, 0, false);
+    tick(2, 1, true);
+    let ticks = |n: usize| {
+        let who = |t: crate::model::Ticked| {
+            let known = t.contact.is_some();
+            (if t.mine { "я".into() } else { t.name }, known, t.marks)
+        };
+        last(&all[n]).ticks.into_iter().map(who).collect::<Vec<_>>()
+    };
+    let name = |n: usize| all[0].contacts().unwrap()[n].name.clone();
+    assert_eq!(ticks(0), [("я".into(), false, 3), (name(1), true, 2)]);
+    assert_eq!(ticks(1), [("Анна".into(), true, 3), ("Вера".into(), false, 2)]);
+    // Whoever has left does not take along what is done.
+    all[2].leave_group(view(&all[2]).id).unwrap();
+    round(&all);
+    assert_eq!(all[1].letters(view(&all[1]).id, [1, 2, 3]).unwrap().len(), 0);
+    assert_eq!(id, view(&all[0]).id);
 }
 
 /// The copy was made before the invitation, or after an earlier parting: the group is not there or is long over,

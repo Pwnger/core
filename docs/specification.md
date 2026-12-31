@@ -173,15 +173,15 @@ Content (1025 bytes): type[1] | id[16] | time ms[8] | length[2] | data | zeros. 
 |---|---|
 | 1 text | part[1] from zero \| parts[1] (up to 16) \| up to 996 bytes of UTF-8; the sender cuts at 974, in a group at 889 (§12): the room for a timer (5) and a reply (17) is always left, so the number of parts does not depend on them. The longest text is 15,584 bytes, in a group 14,224. The first 15 bytes of the id are shared, the last one is the part number |
 | 2 received | ids of 16 bytes each, up to 62. Is not itself acknowledged or repeated |
-| 3 attachment | kind[1] (1 photo, 2 voice, 3 video, 4 video circle, 5 file, 6 place; bit 0x80 — one-time, §10.3, not for kind 5 and always with kind 6) \| key[32] \| size[4] \| H of the file[48] \| ms[4] \| width[2] \| height[2] \| name of the file, UTF-8 up to 200 bytes, kind 5 only |
+| 3 attachment | kind[1] (1 photo, 2 voice, 3 video, 4 video circle, 5 file, 6 place, 7 sticker, §9.8, 8 set of stickers, §9.9; bit 0x80 — one-time, §10.3, not for kinds 5, 7 and 8 and always with kind 6) \| key[32] \| size[4] \| H of the file[48] \| ms[4] \| width[2] \| height[2] \| name of the file, UTF-8 up to 120 bytes, for kind 5, or of the set, for kind 8 |
 | 4 | not used, skipped as an unknown type |
 | 5 place | number[4] \| what is present[1] \| … (§6.2) |
 | 6 queue | number[4] \| new Q[32]. Rules in §6.3 |
 | 7, 8, 9 | groups, §12 |
-| 10 disappearing | lifetime in seconds[4], not 0 \| type[1] (1, 3, 13, 16 or 19) \| data of that type. §9.1 |
+| 10 disappearing | lifetime in seconds[4], not 0 \| type[1] (1, 3, 13, 16, 19, 21 or 24) \| data of that type. §9.1 |
 | 11 chat timer | number[4] \| seconds[4], 0 means off. §9.1 |
 | 12 reaction | tag of the letter[16] \| emoji in UTF-8, up to 40 bytes; empty means remove. §9.2 |
-| 13 reply | tag of the letter[16] being answered, §9.2 \| type[1] (1, 3 or 16) \| data of that type. §9.3 |
+| 13 reply | tag of the letter[16] being answered, §9.2 \| type[1] (1, 3, 16, 21 or 24) \| data of that type. §9.3 |
 | 14 saw the screen | step[4] \| mark[16]. §3.1 |
 | 15 enough | id of the letter[16] with a file: the sender has taken it back or the recipient has refused it. §10.2 |
 | 16 place | latitude[4] \| longitude[4] \| accuracy[4] in metres. §9.4 |
@@ -189,6 +189,10 @@ Content (1025 bytes): type[1] | id[16] | time ms[8] | length[2] | data | zeros. 
 | 18 watched | id of the story[16]. §15.2 |
 | 19 reply to a story | id of the story[16] \| type[1] (1; bit 0x80 — a reaction) \| data of type 1. Not in a group. §15.2 |
 | 20 profile | number[4] \| since when the photo is there, s[4] \| length[2] \| description, UTF-8 \| length[1] \| name, UTF-8 \| the photo, as in type 3 of kind 1, or nothing. §15.4 |
+| 21 list | as type 1, the text is the lines of the list. §9.6 |
+| 22 ticks | tag of the letter[16], §9.2 \| points[4], a bit each. §9.6 |
+| 23 pin | tag of the letter[16], §9.2 \| 1 pinned, 0 taken off[1]. §9.7 |
+| 24 sticker | set[1] \| number[1] \| emoji, UTF-8. §9.8 |
 
 An unknown type is acknowledged and not shown: this way a newer version can write to an older one.
 
@@ -346,7 +350,7 @@ tag = H("msgr/v1/letter" | FP of the author | id of the letter)[:16]          (t
 The sender chooses the `id`, so the `id` alone is not enough: a member of a group could give a letter of their own the `id` of another's, and for those who got it first replies and reactions would belong to the wrong letter.
 
 - A person has one reaction per letter. The later one by the sender's time wins, and the larger `id` if the times are equal. A time more than 5 minutes ahead is read as "now + 5 minutes". A removed reaction stays as an empty record: otherwise a late earlier one would come back.
-- An emoji is 1 to 10 characters and at most 40 bytes. The first is from the blocks 2300–23FF, 2600–27BF, 2B00–2BFF and 1F000–1FAFF, the others from the same blocks or the joiners 200D, FE0F and E0020–E007F. Anything else is a parsing error: text cannot be passed in the reaction field.
+- An emoji is 1 to 10 characters and at most 40 bytes. The first is from the blocks 2190–23FF, 25A0–27BF, 2900–297F, 2B00–2BFF and 1F000–1FAFF or one of 00A9, 00AE, 203C, 2049, 2122, 2139, 24C2, 3030, 303D, 3297 and 3299, the others are the same or the joiners 200D, FE0F and E0020–E007F. A key is an emoji too: a digit, `#` or `*`, then FE0F and 20E3. Anything else is a parsing error: text cannot be passed in the reaction field.
 - A reaction to a letter the recipient does not have waits for it up to 40 days. No more than 64 such letters are waited for from one person in one chat; a reaction to a letter somebody else already waits for is accepted beyond that number as well, but it counts the next time. A letter that was here and has been deleted or has disappeared leaves an empty mark for the same 40 days: reactions to it are dropped and take nobody's places.
 - In a group the reaction goes inside type 8 to every member with whom there is a connection already; those met later will not see it. Channels have no reactions: the owner does not know the readers.
 
@@ -365,11 +369,87 @@ The sender chooses the `id`, so the `id` alone is not enough: a member of a grou
 
 ### 9.5. Emphasis and links
 
-- A text is UTF-8 with four marks: U+0002 bold, U+001D italic, U+001F underlined, U+001E struck through. A mark switches its style on or off, and the end of the text switches everything off. There is no other emphasis.
+- A text is UTF-8 with five marks: U+0002 bold, U+001D italic, U+001F underlined, U+001E struck through, U+0016 hidden. A mark switches its style on or off, and the end of the text switches everything off. There is no other emphasis.
 - The recipient drops every other control character except the line break and the tab, reads the marks and keeps the text in its only spelling: marks that change nothing disappear, and several at one place stand in the order above. A text with more than 500 changes of style loses all of them and keeps its words.
 - Search, quotes, notifications and the check for an emoji see the words without the marks. The size of a letter is counted with them.
+- Hidden words are covered until the person touches them. In a quote, a notification, a list of chats and a search result every sign of them except blanks is replaced by U+2592. A link in them opens only after they have been uncovered. This hides words from a glance, not from the recipient.
+- `**words**` typed by hand becomes hidden when the letter is sent, and the asterisks go. No letter, digit or asterisk may stand right outside of the pair, and no blank or asterisk right inside of it: this way `2**3**4` and `f(*a, **b)` stay as they are.
 - Links are not marked in the letter: the recipient's program finds them in the text it shows, 100 at most. These are addresses with `http://` or `https://`, names that begin with `www.` and names with one of a few known endings; the last two get `https://`. An address with a name before `@`, with a backslash, with a number instead of a name, of a local network or in `.onion` is not a link. An invitation and a link to a channel open inside the program.
 - Before a link opens, the person sees the whole address as the browser will get it, with other alphabets in the form `xn--`, and is told that the browser goes past Tor. Nothing is loaded for a preview.
+
+### 9.6. Lists
+
+- A list is a title and 1 to 32 points. It travels like a text, cut into parts: the first line is the title, which may be empty, and every other line is a point. The title and a point are one line of up to 100 characters, cleaned like a description (§15.4). The recipient cleans them anew, drops empty points and everything after the 32nd line, and only then numbers them. A list without points is a parsing error.
+- The longest list, 32 points of 100 characters with 4 bytes each, takes 13,232 bytes and fits into one letter to a group.
+- Ticks say everything their sender has ticked in this list now: bit 0 is the first point. The later ones win, with the same rules for the time, for a letter that is not here and for a group as in §9.2. A person has a reaction and ticks independently of each other. Bits of points that do not exist are ignored.
+- Everybody in the chat can tick and take back only their own ticks. A point is done if anybody has ticked it.
+- A list can be a reply, can be answered, can disappear like a text, and goes both to one person and to a group. Channels have no lists: the owner does not know the readers.
+
+### 9.7. Pinned letters
+
+- Anybody in a chat of two or in a group pins a letter for everybody, and anybody takes it off, whoever pinned it. Several letters can be pinned at once.
+- Everybody's last word about a letter is kept, with the same rules for the time, for a letter that is not here and for a group as in §9.2, but the state is one for all: whoever said something last is right. For that the time of a new word is at least one more than that of every known one about this letter, and a time ahead of the clock is not cut, as everybody has to keep one and the same number. A word more than 2^20 s ahead is dropped: only between clocks that far apart can the state differ.
+- When the state changes, a line in the chat says who did it. If the pin has overtaken its letter, the line comes together with the letter. Repeating the same changes nothing and leaves no line; a new word of the same person about the same letter takes the place of their line if that is the last thing in the chat. In a chat with a timer the line disappears by it.
+- A pinned letter disappears in its time like any other and leaves the top of the chat with that, and so does one that has been deleted here. Channels have no pinned letters: their posts have no tag.
+
+### 9.8. Stickers
+
+**Ours** are pictures inside the program, in six sets. A letter of type 24 names the set and the number, both from zero, and carries an emoji by the rules of a reaction (§9.2): it stands for the sticker in the list of chats and in a program that does not have this one. Any other emoji, or none, is a parsing error. Such a letter goes to a person, to a group and into a channel, may be a reply and may disappear; a story is not answered with it.
+
+**Anybody else's** are attachments of kind 7. A letter of this kind with numbers beyond the table, or with the bit 0x80, is a parsing error.
+
+| Limit | Value |
+|---|---|
+| Weight | 65 536, 131 072 or 262 144 bytes, the smallest that is enough |
+| Side | 64 to 512 px, each |
+| Frames | 1 to 100, each 20 to 1000 ms; the only one has 0 ms |
+| All frames together | up to 5000 ms and up to 6 553 600 px |
+
+The file is a WebP filled up with zeros to its weight. Its parts, and nothing between them or behind them:
+
+```
+"RIFF" | length[4] | "WEBP"
+VP8X   = flags 0x12 | zeros[3] | width − 1[3] | height − 1[3]
+ANIM   = zeros[6]
+ANMF   = x / 2[3] | y / 2[3] | width − 1[3] | height − 1[3] | ms[3] | 0x02 | picture     (one for every frame)
+picture = VP8L, or VP8, or ALPH and VP8, exactly of the size of its frame
+```
+
+The first frame covers the whole picture, every other one replaces a rectangle inside it. Numbers are little endian, a part of an odd length is followed by a zero.
+
+- The check of all of this, and of the numbers against the letter, decodes no pixel. It is done before sending, when the last piece has come, and every time before the file is opened. Before a sticker is drawn for the first time since the start of the program, all its frames are decoded once, one sticker at a time.
+- A file that does not pass is erased, and its letter says that it is damaged. If its hash was right, the letter is acknowledged all the same: what we think of the file is not told to the sender.
+- The file is always downloaded, even if the same one lies here already: otherwise the sender would learn what we have.
+- A sticker is made from PNG, JPEG, WebP, GIF or APNG, and only the pixels of the source get into it; the colour of a pixel that is not seen is cleared.
+- A sticker from a letter can be kept: what is kept is a copy, up to 256 of them, the same file only once. It goes out as any other of kind 7, and the sender does not learn of it.
+
+### 9.9. Sets of stickers
+
+People make sets themselves and give them to one another: as an attachment of kind 8 or as a file in any other way. A set is one flat file of version 1, in which nothing is packed: there are no names of files, no addresses, no scripts and no text but the words of the table. Numbers are big endian.
+
+```
+"pwngerStick" | version[1] = 1
+count[1] | name | sticker (count times)
+sticker = weight[1] | word | n[1] | emoji (n times)
+zeros up to 8192 bytes
+pictures one after another, each of weight × 65536 bytes
+```
+
+`name` and `word` are `length[1] | ASCII`, `emoji` is `length[1] | UTF-8`.
+
+| Limit | Value |
+|---|---|
+| Stickers in a set | 1 to 30 |
+| Name of the set, word of a sticker | 1 to 16 characters: Latin letters, digits and single spaces between them |
+| Emoji of a sticker | 1 to 5 different ones, each byte for byte as in `crates/emoji/src/emoji.txt`, without other skins |
+| Weight of a picture | 1, 2 or 4 |
+| Whole file | 8192 bytes and the pictures, at most 7 872 512 bytes, and nothing after them |
+
+- Every picture is a sticker of the strict form of §9.8, of the smallest weight that is enough for it. No two words of a set are the same, whatever the case of their letters. Whatever breaks any of these rules is not a set: nothing is repaired, skipped or shown in part. The same words, emoji and pictures make only one file.
+- **The full name** of a set is its name with `_` for every space, two more `_` and the first 30 hexadecimal digits, in lower case, of the SHA-384 of the file: `Black_cat__3f0c…`. The file is called so, with the extension `.pwngerStick`. The program counts the digits itself and shows all of them. If 30 hexadecimal digits in any case follow the last `__` in the name of a file, they are compared with the counted ones, and a file with other digits is refused as damaged or replaced. Any other name says nothing and is no reason to refuse.
+- In a letter of kind 8 the name of the set stands in the field for the name, the number of stickers in `width`, zeros in `height` and `ms`; for `n` stickers the size is 8192 bytes and from `n` to `4n` times 65 536. Anything else, a name against the rules or the bit 0x80 is a parsing error. When the whole file is here, it is read by the rules above and compared with the letter; one that does not pass is erased, and the letter is acknowledged as in §9.8.
+- Nothing is drawn or added without a press. Before a set is added, every frame of every sticker of it is decoded once. What is kept is a copy: it stays when the letter disappears. The whole hash is kept with it, and the same file is not added twice. Up to 64 sets are kept, on this device only and in its backups.
+- A sticker of such a set goes out as any other of kind 7. The letter does not say from which set it is.
 
 ## 10. Attachments
 
@@ -383,7 +463,7 @@ A file lies in the database in pieces of 7·16384 bytes: a header (size, hash, c
 
 A file up to 16 MiB comes by itself, a bigger one when the recipient asks for it, and the recipient can pause it. No more than 256 MiB comes unasked since the chat was last opened, after that small files wait to be asked for too: otherwise anybody could fill the disk. A chunk that has come is not asked for again: after a break, a restart or a change of network the file goes on from the same place. Files over 2 MiB come only straight from the sender: neither mailboxes, nor neighbours, nor other people's internet carry them. With "only through the mailbox" such a file can be sent neither to a person nor to a group, and the program says so at once; a channel hands out its files even then. The time to look for a file is counted from the request, not from the letter. The sender sees the progress by the number of the chunk they are asked for.
 
-The name of a file comes from the other person, so both sides clean it: no control or invisible characters, no `/ \ : * ? " < > |`, no dots at the ends, up to 200 bytes with the extension kept; an empty one becomes `file`. A client may only save such a file where the person says and must never open it by itself.
+The name of a file comes from the other person, so both sides clean it: no control or invisible characters, no `/ \ : * ? " < > |`, no dots at the ends, at most two or four marks over one letter, up to 120 bytes with the extension kept; an empty one becomes `file`. A client may only save such a file where the person says and must never open it by itself.
 
 ### 10.2. Cancelling
 
@@ -447,7 +527,7 @@ Up to 32 people. There is no new cryptography: a letter to the group leaves for 
 | Type (§5) | Data |
 |---|---|
 | 7 list | part[1] \| parts[1] (up to 16) \| up to 996 bytes of the list. Joined like text |
-| 8 letter to the group | group[32] \| epoch[4] \| H of the list[48] \| type[1] (1, 3, 10, 12, 13 or 16) \| data of that type. A text part is up to 911 bytes minus the wrappers of a timer (5) and a reply (17), the sender cuts at 889 (§5). All recipients get the same `id` |
+| 8 letter to the group | group[32] \| epoch[4] \| H of the list[48] \| type[1] (1, 3, 10, 12, 13, 16, 21–23 or 24) \| data of that type. A text part is up to 911 bytes minus the wrappers of a timer (5) and a reply (17), the sender cuts at 889 (§5). All recipients get the same `id` |
 | 9 affair | action[1] \| group[32] \| data |
 
 ```
@@ -513,6 +593,7 @@ SIGN       = signature of the channel identity with the label "channel" over the
 | 1 text | `0 \| 1 \| UTF-8`: like content of type 1 (§5), in one part, but only the size of the post limits the length |
 | 3 file | like content of type 3 (§5); the chunks are taken from the same service (§10) |
 | 16 place | as in content of type 16 (§9.4) |
+| 24 sticker | as in content of type 24 (§9.8) |
 
 An unknown kind, text not in one part and data that cannot be parsed are not shown, but the hash of the post stays in the chain. Numbers go in a row from 1 to 65,535; the first post has zeros for the previous hash. A post together with its signature is up to 13,683 bytes (a page without the channel key), anything longer is "limit exceeded". Pages are sealed once, at publication, and are stored in the database as they are.
 

@@ -89,7 +89,7 @@ pub async fn serve(client: &Arc<Client>, adapter: &Adapter) -> bluer::Result<()>
                     let (control, pipe) = characteristic_control();
                     asked = control;
                     served = adapter.serve_gatt_application(offer(pipe)).await.ok();
-                    stuck = false;
+                    stuck = served.is_none();
                 }
                 // BlueZ 5.82 could not stop a search because of a connection being started, and since then it believes
                 // that it is searching while the radio is silent. Only a new search helps.

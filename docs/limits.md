@@ -11,7 +11,8 @@ What Pwnger does not protect from, and what does not work the way people may exp
 - **Your provider sees that you use Tor.** On phones it also sees when messages move: cover traffic is off there by default to save the battery.
 - **Whoever holds the unlocked device reads everything.** Hidden chats protect only from a person who opens the app and does not know their password.
 - **A locked window on a computer keeps the keys in memory,** or no message could arrive. Any finger known to the computer opens it, if that is turned on. "Log out" erases the keys.
-- **The number of profiles on a computer is visible** from the names of their files and on the entry screen. A duress password or PIN erases only the profile it was set in.
+- **The number of profiles is visible:** on a computer from the names of their files and on the entry screen, on a phone in the settings, once any profile is open. A duress password or PIN erases only the profile it was set in.
+- **A stopwatch may tell a duress password from an ordinary one.** Both are checked equally long, but the new empty database then takes a moment more to open.
 - **The other person can keep what they got.** View once and disappearing messages do not stop a photo of the screen or a changed program. Screenshots on your own device are blocked on Android; Windows is asked to leave the window out of them, and so is macOS, but since macOS 15.4 programs that record the screen may see it all the same; Linux has nothing of the kind. A switch in the settings allows them.
 - **Flash memory may keep old copies** of what was erased, encrypted. After the duress password the key is destroyed last: a power cut in the first moments leaves the old data readable with the real password.
 - **Earlier copies survive the duress password:** backups and files saved to the device.
@@ -45,7 +46,9 @@ What Pwnger does not protect from, and what does not work the way people may exp
 - Contacts added after a backup was made are not in it.
 - The file of the database shows the number of chats and messages, but no names and no content.
 - One identity must not run on two devices at once.
+- The name of a received file is cut to 120 bytes, its ending stays.
+- A set of stickers holds up to 30 of them. One heavier than 2 MiB moves only while both people are online. Its author can mark it: the pictures are checked for their form, not for what they show.
 
 ## Features that are missing
 
-Calls, stickers, message editing, several devices with one identity.
+Calls, message editing, several devices with one identity.

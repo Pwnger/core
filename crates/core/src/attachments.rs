@@ -189,10 +189,18 @@ impl Client {
     ) -> Result<()> {
         let Attached { kind, blob, name, once } = file;
         // A file is only saved, and a place is a file only to be destroyed.
-        if once && kind == Kind::File || !once && kind == Kind::Spot {
+        let kept = matches!(kind, Kind::File | Kind::Sticker { .. } | Kind::Set { .. });
+        if once && kept || !once && kind == Kind::Spot {
             return Err(ClientError::BadInput);
         }
-        let name = if kind == Kind::File { files::file_name(&name) } else { String::new() };
+        if !self.sound(blob, kind, &name)? {
+            return Err(ClientError::BadInput);
+        }
+        let name = match kind {
+            Kind::File => files::file_name(&name),
+            Kind::Set { .. } => name,
+            _ => String::new(),
+        };
         let whole = self.hashed(blob, kind)?;
         // The message goes out at once: the recipient will see that a file is on its way.
         self.post(chat, to, |t, seq| {
@@ -1111,7 +1119,10 @@ fn complete(client: &Client, id: u64) -> Result<()> {
     let theirs = client.db.get::<Contact>(&m::contact(d.contact))?;
     let sound = match theirs.and_then(|c| c.card.coming) {
         Some(face) if face.blob == id => is_face(&Zeroizing::new(client.read_file(id, 0, d.size)?)),
-        _ => true,
+        _ => match client.db.get::<m::Message>(&m::message(d.chat, d.message))?.map(|m| m.body) {
+            Some(Body::Media { kind, name, .. }) => client.sound(id, kind, &name)?,
+            _ => true,
+        },
     };
     let mut from = d.contact;
     let mut face = false;
@@ -1120,8 +1131,11 @@ fn complete(client: &Client, id: u64) -> Result<()> {
         // They may have moved to another contact while we were counting.
         from = d.contact;
         let ok = hash == d.hash && sound;
+        // What they meant to send, but not what it should be. It will not get better, and what is wrong with it is not their
+        // business: the letter is confirmed like any other.
+        let refused = hash == d.hash && !sound;
         let late = now_ms().saturating_sub(d.created_ms) > GIVE_UP_MS;
-        if !ok && !late && t.has(&m::channel(d.chat))? {
+        if !ok && !refused && !late && t.has(&m::channel(d.chat))? {
             // All readers of the channel know the file key: one of them could have replaced a chunk, if they carried it to us.
             d.have.fill(false);
             d.next_ms = now_ms() + AGAIN_MS;
@@ -1138,12 +1152,12 @@ fn complete(client: &Client, id: u64) -> Result<()> {
         // The letter about a story was confirmed when it came.
         if let Some(mut c) = Contact::load(t, d.contact)?.filter(|_| !d.story) {
             face = cards::arrived(t, &mut c, id, ok)?;
-            // A photo of theirs that is not what they said will not get better either, and nobody waits for it: the letter is
-            // done with, and told so each time it comes.
-            if face && !ok {
+            // Nobody waits for a photo of theirs that is damaged either: the letter is done with, and told so each time it comes.
+            let done = face || refused;
+            if done && !ok {
                 t.put(&d.seen, &now_ms())?;
             }
-            if ok || face {
+            if ok || done {
                 c.owe(d.id);
                 c.save(t)?;
             }

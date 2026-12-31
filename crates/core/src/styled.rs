@@ -1,5 +1,6 @@
-//! A text with emphasis: bold, italic, underlined, struck through, and nothing else. It is one string with the marks that IRC
-//! has long used for this: every mark switches its style on or off. Links are not marked: they are found in what is read.
+//! A text with emphasis: bold, italic, underlined, struck through, hidden until it is touched, and nothing else. It is one
+//! string with the marks that IRC has long used for this: every mark switches its style on or off. Links are not marked: they
+//! are found in what is read.
 
 use serde::{Deserialize, Serialize};
 use url::{Host, Url};
@@ -13,10 +14,21 @@ pub const BOLD: Style = 1;
 pub const ITALIC: Style = 2;
 pub const UNDERLINE: Style = 4;
 pub const STRIKE: Style = 8;
+pub const HIDDEN: Style = 16;
 
-const MARKS: [(char, Style); 4] =
-    [('\u{2}', BOLD), ('\u{1d}', ITALIC), ('\u{1f}', UNDERLINE), ('\u{1e}', STRIKE)];
-/// Every change of style costs the screen time. A text with more of them stays, and loses all of its styles.
+const MARKS: [(char, Style); 5] = [
+    ('\u{2}', BOLD),
+    ('\u{1d}', ITALIC),
+    ('\u{1f}', UNDERLINE),
+    ('\u{1e}', STRIKE),
+    ('\u{16}', HIDDEN),
+];
+/// Stands for every sign of a hidden part.
+const VEIL: char = '▒';
+/// More signs or lines than this push everything else off the screen, and only the beginning is shown.
+const LONG: (usize, usize) = (1200, 24);
+const HEAD: (usize, usize) = (800, 14);
+/// Every change of style costs the screen time. A text with more of them stays, and loses its styles, but hidden words hide it whole.
 const MAX_TURNS: usize = 500;
 const MAX_LINKS: usize = 100;
 const MAX_LINK: usize = 8192;
@@ -56,8 +68,45 @@ impl Styled {
         &self.0
     }
 
+    /// All the words, the hidden ones too: only for a place where the person has uncovered them.
     pub fn plain(&self) -> String {
         letters(&self.0).map(|(c, _)| c).collect()
+    }
+
+    /// The words for a quote, a list of chats, a notification: what is hidden stays hidden there. As many signs as `plain`.
+    pub fn veiled(&self) -> String {
+        let veil = |(c, style): (char, Style)| {
+            if style & HIDDEN != 0 && !c.is_whitespace() { VEIL } else { c }
+        };
+        letters(&self.0).map(veil).collect()
+    }
+
+    /// `**Typed so**`, words are hidden, and the asterisks go. Those of a formula or of a program stay: outside of the pair
+    /// stands no letter, inside of it no blank.
+    #[must_use]
+    pub fn hide_marked(&self) -> Self {
+        let all: Vec<_> = self.letters().collect();
+        let sign = |at: usize| all.get(at).map(|(c, _)| *c);
+        let pair = |at: usize| sign(at) == Some('*') && sign(at + 1) == Some('*');
+        let outside = |c: Option<char>| c.is_none_or(|c| !c.is_alphanumeric() && c != '*');
+        let inside = |c: Option<char>| c.is_some_and(|c| !c.is_whitespace() && c != '*');
+        let before = |at: usize| at.checked_sub(1).and_then(sign);
+        let opens = |at: usize| pair(at) && outside(before(at)) && inside(sign(at + 2));
+        let closes = |at: usize| pair(at) && inside(before(at)) && outside(sign(at + 2));
+        let (mut out, mut at) = (Vec::with_capacity(all.len()), 0);
+        // The last place where a pair closes: without it a text of asterisks alone would be read to its end each time.
+        let last = (0..all.len()).rev().find(|at| closes(*at)).unwrap_or_default();
+        while let Some(letter) = all.get(at) {
+            let end = if opens(at) { (at + 3..=last).find(|end| closes(*end)) } else { None };
+            if let Some(words) = end.and_then(|end| all.get(at + 2..end)) {
+                out.extend(words.iter().map(|(c, style)| (*c, style | HIDDEN)));
+                at += words.len() + 4;
+                continue;
+            }
+            out.push(*letter);
+            at += 1;
+        }
+        out.into_iter().collect()
     }
 
     /// Every sign with its style.
@@ -73,13 +122,35 @@ impl Styled {
     /// Without spaces and empty lines at its ends.
     #[must_use]
     pub fn trim(&self) -> Self {
-        let mut all: Vec<_> = self.letters().skip_while(|(c, _)| c.is_whitespace()).collect();
-        while all.pop_if(|(c, _)| c.is_whitespace()).is_some() {}
-        all.into_iter().collect()
+        self.letters().skip_while(|(c, _)| c.is_whitespace()).collect::<Self>().trim_end()
     }
 
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
+    }
+
+    /// The beginning of a long text, for a chat: the rest is shown when the person asks. `None`: it is not long.
+    pub fn head(&self) -> Option<Self> {
+        let all: Vec<_> = self.letters().collect();
+        let within = |(signs, lines): (usize, usize)| {
+            let mut ends = all.iter().enumerate().filter(|(_, (c, _))| *c == '\n');
+            ends.nth(lines - 1).map_or(all.len(), |(at, _)| at).min(signs)
+        };
+        if within(LONG) == all.len() {
+            return None;
+        }
+        let most = within(HEAD);
+        // Not in the middle of a word, unless it is a very long one.
+        let some = all.get(..=most)?;
+        let space = some.iter().rposition(|(c, _)| c.is_whitespace());
+        let end = space.filter(|at| at + 100 > most).unwrap_or(most);
+        Some(some.iter().take(end).copied().collect::<Self>().trim_end())
+    }
+
+    fn trim_end(self) -> Self {
+        let mut all: Vec<_> = self.letters().collect();
+        while all.pop_if(|(c, _)| c.is_whitespace()).is_some() {}
+        all.into_iter().collect()
     }
 }
 
@@ -95,7 +166,12 @@ impl FromIterator<(char, Style)> for Styled {
             out.push(c);
         }
         let whole = Self(out);
-        if turns > MAX_TURNS { whole.plain().into() } else { whole }
+        if turns <= MAX_TURNS {
+            return whole;
+        }
+        // Nothing that was hidden may come to light.
+        let style = whole.letters().fold(0, |all, (_, style)| all | style & HIDDEN);
+        Self::new(&whole.plain(), &[Run { start: 0, end: usize::MAX, style }])
     }
 }
 
@@ -315,6 +391,49 @@ mod tests {
         assert_eq!(Styled::read(&many(MAX_TURNS)).runs().len(), MAX_TURNS / 2);
         let flat = Styled::read(&many(MAX_TURNS + 1));
         assert_eq!((flat.runs().len(), flat.plain().chars().count()), (0, MAX_TURNS + 1));
+        let secret = Styled::from(&*"**я** **ты** ".repeat(MAX_TURNS / 2)).hide_marked();
+        let whole = Run { start: 0, end: secret.plain().len(), style: HIDDEN };
+        assert_eq!(secret.runs(), [whole]);
+    }
+
+    #[test]
+    fn a_long_text_begins_with_a_part_of_itself() {
+        let head = |text: &str| Styled::from(text).head().map(|head| head.plain());
+        let words = |n: usize| "слово ".repeat(n);
+        assert_eq!(head(&words(200)), None);
+        assert_eq!(head(&words(201)), Some(words(133).trim_end().to_owned()));
+        // By lines too, even if they are short, and a word without an end is cut.
+        let lines = |n: usize| "да\n".repeat(n);
+        assert_eq!(head(&lines(23)), None);
+        assert_eq!(head(&lines(25)), Some(lines(14).trim_end().to_owned()));
+        assert_eq!(head(&"щ".repeat(5000)), Some("щ".repeat(800)));
+        let bold = Run { start: 0, end: 5000, style: BOLD };
+        let head = Styled::new(&"b".repeat(5000), &[bold]).head().unwrap();
+        assert_eq!(head.runs(), [Run { end: 800, ..bold }]);
+    }
+
+    #[test]
+    fn hidden_words_stay_hidden_where_they_are_only_mentioned() {
+        let hide = |text: &str| {
+            let text = Styled::from(text).hide_marked();
+            (text.plain(), text.veiled())
+        };
+        let same = |text: &str| (text.to_owned(), text.to_owned());
+        assert_eq!(
+            hide("чтобы **этот текст** понимаешь?"),
+            ("чтобы этот текст понимаешь?".into(), "чтобы ▒▒▒▒ ▒▒▒▒▒ понимаешь?".into())
+        );
+        assert_eq!(hide("(**a**), **b**!"), ("(a), b!".into(), "(▒), ▒!".into()));
+        for text in
+            ["2**3**4", "f(*args, **kwargs)", "a ** b ** c", "****", "** a**", "**a", "***a***"]
+        {
+            assert_eq!(hide(text), same(text), "{text}");
+        }
+        let bold = Styled::read("**да \u{2}нет**");
+        let runs = bold.hide_marked().runs();
+        assert_eq!(runs.iter().map(|r| r.style).collect::<Vec<_>>(), [HIDDEN, BOLD | HIDDEN]);
+        // A letter full of beginnings must not take a second to read.
+        assert_eq!(hide(&"**a ".repeat(4000)), same(&"**a ".repeat(4000)));
     }
 
     #[test]

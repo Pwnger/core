@@ -1216,7 +1216,8 @@ def encode_place(place):
     return raw
 
 
-EMOJI = [(0x2300, 0x23FF), (0x2600, 0x27BF), (0x2B00, 0x2BFF), (0x1F000, 0x1FAFF)]
+EMOJI = [(0x2190, 0x23FF), (0x25A0, 0x27BF), (0x2900, 0x297F), (0x2B00, 0x2BFF), (0x1F000, 0x1FAFF)] + [
+    (c, c) for c in (0xA9, 0xAE, 0x203C, 0x2049, 0x2122, 0x2139, 0x24C2, 0x3030, 0x303D, 0x3297, 0x3299)]
 # ZWJ, the emoji variation selector and the tags of flags.
 JOINERS = [(0x200D, 0x200D), (0xFE0F, 0xFE0F), (0xE0020, 0xE007F)]
 
@@ -1225,7 +1226,13 @@ def within(c, blocks):
     return any(a <= ord(c) <= b for a, b in blocks)
 
 
+# The name of a set (§9.9).
+WORD = "[A-Za-z0-9]+( [A-Za-z0-9]+)*"
+
+
 def is_emoji(text):
+    if re.fullmatch("[0-9#*]\ufe0f\u20e3", text):
+        return True
     return (1 <= len(text) <= 10 and len(text.encode("utf-8")) <= 40
             and within(text[0], EMOJI) and all(within(c, EMOJI + JOINERS) for c in text))
 
@@ -1311,7 +1318,7 @@ def parse_content(raw):
 
 
 def read_body(kind, message_id, p):
-    if kind == 1:
+    if kind in (1, 21):
         part = p.uint()
         count = p.uint()
         text = p.take(p.left())
@@ -1328,10 +1335,18 @@ def read_body(kind, message_id, p):
     elif kind == 3:
         data = read_media(p)
         media, name = data[0], data[7].decode("utf-8")
-        # A file is never for one viewing, and a place among attachments always is.
-        require(media in (1, 2, 3, 4, 5, 0x81, 0x82, 0x83, 0x84, 0x86), "attachment kind", media)
-        require(media == 5 or not name, "a name only on a file", name)
-        require(len(data[7]) <= 200, "file name of at most 200 bytes", len(data[7]))
+        # A file, a sticker and a set are never for one viewing, and a place among attachments always is.
+        require(media in (1, 2, 3, 4, 5, 7, 8, 0x81, 0x82, 0x83, 0x84, 0x86), "attachment kind", media)
+        require(media in (5, 8) or not name, "a name only on a file or a set", name)
+        require(len(data[7]) <= 120, "file name of at most 120 bytes", len(data[7]))
+        length, ms, sides = data[2], data[4], data[5:7]
+        if media == 7:
+            require(length in (65536, 131072, 262144) and all(64 <= side <= 512 for side in sides) and ms <= 5000,
+                    "a sticker of the table of §9.8", data)
+        if media == 8:
+            count = sides[0]
+            require(1 <= count <= 30 and not sides[1] and not ms and re.fullmatch(WORD, name) and len(name) <= 16
+                    and length in range(8192 + (count << 16), 8193 + (count << 18), 1 << 16), "a set of §9.9", data)
     elif kind == 4:
         data = None
     elif kind == 5:
@@ -1345,14 +1360,14 @@ def read_body(kind, message_id, p):
         data = (part, count, p.take(p.left()))
     elif kind == 8:
         head = (p.take(32), p.uint(4), p.take(48), p.uint())
-        inner = head[3] if head[3] in (1, 3, 10, 12, 13, 16) else None
+        inner = head[3] if head[3] in (1, 3, 10, 12, 13, 16, 21, 22, 23, 24) else None
         data = head + (read_body(inner, message_id, p),)
     elif kind == 9:
         data = read_affair(p)
     elif kind == 10:
         seconds, inner = p.uint(4), p.uint()
         require(seconds != 0, "lifetime not 0", seconds)
-        known = inner if inner in (1, 3, 13, 16, 19) else None
+        known = inner if inner in (1, 3, 13, 16, 19, 21, 24) else None
         data = (seconds, inner, read_body(known, message_id, p))
     elif kind == 11:
         data = (p.uint(4), p.uint(4))
@@ -1362,7 +1377,7 @@ def read_body(kind, message_id, p):
         data = (to, emoji)
     elif kind == 13:
         to, inner = p.take(16), p.uint()
-        data = (to, inner, read_body(inner if inner in (1, 3, 16) else None, message_id, p))
+        data = (to, inner, read_body(inner if inner in (1, 3, 16, 21, 24) else None, message_id, p))
     elif kind == 14:
         data = (p.uint(4), p.take(16))
     elif kind == 15:
@@ -1384,6 +1399,14 @@ def read_body(kind, message_id, p):
         photo = read_media(p) if p.left() else None
         require(photo is None or photo[0] == 1 and not photo[7], "a profile has only a photo", photo)
         data = (number, since, about, called, photo)
+    elif kind == 22:
+        data = (p.take(16), p.uint(4))
+    elif kind == 23:
+        data = (p.take(16), p.uint())
+        require(data[1] in (0, 1), "pinned or taken off", data[1])
+    elif kind == 24:
+        data = (p.uint(), p.uint(), p.take(p.left()).decode("utf-8"))
+        require(is_emoji(data[2]), "an emoji", data[2])
     else:
         data = p.take(p.left())
     return data
@@ -1437,7 +1460,7 @@ def encode_content(parsed):
 
 
 def encode_body(kind, data):
-    if kind == 1:
+    if kind in (1, 21):
         part, count, text = data
         payload = U(part) + U(count) + text
     elif kind == 2:
@@ -1478,6 +1501,12 @@ def encode_body(kind, data):
         payload = size(data, 16)
     elif kind == 19:
         payload = size(data[0], 16) + U(data[1]) + encode_body(data[1] & 0x7F, data[2])
+    elif kind == 22:
+        payload = size(data[0], 16) + U(data[1], 4)
+    elif kind == 23:
+        payload = size(data[0], 16) + U(data[1])
+    elif kind == 24:
+        payload = U(data[0]) + U(data[1]) + data[2].encode("utf-8")
     elif kind == 20:
         number, since, about, called, photo = data
         payload = (U(number, 4) + U(since, 4) + encode_var(about.encode("utf-8"), 2) + encode_var(called.encode("utf-8"))
@@ -1523,6 +1552,13 @@ CONTENT_TYPES = {
     "fading_answer": 10,
     "profile": 20,
     "profile_without_photo": 20,
+    "list": 21,
+    "ticks": 22,
+    "pin": 23,
+    "unpin": 8,
+    "sticker": 10,
+    "sticker_of_others": 3,
+    "set": 3,
 }
 
 
@@ -1569,10 +1605,11 @@ def verify_one_content(name, value, queue, mailbox, both, letter):
         )
     elif kind == 3:
         media, _, length, _, duration, width, height, title = data
-        kinds = {"photo": 1, "voice": 2, "voice_once": 0x82, "file": 5, "spot_once": 0x86}
+        kinds = {"photo": 1, "voice": 2, "voice_once": 0x82, "file": 5, "spot_once": 0x86,
+                 "sticker_of_others": 7, "set": 8}
         if name in kinds:
             check(prefix + ".media_type", equal, kinds[name], media)
-            check(prefix + ".title", equal, "отчёт.pdf" if name == "file" else "", title.decode("utf-8"))
+            check(prefix + ".title", equal, {"file": "отчёт.pdf", "set": "Black cat"}.get(name, ""), title.decode("utf-8"))
         media &= 0x7F
         check(
             prefix + ".file_size",
@@ -1611,13 +1648,18 @@ def verify_one_content(name, value, queue, mailbox, both, letter):
         check(prefix + ".clean", equal, about, clean_about(about))
         check(prefix + ".name", equal, ("Анна" if name == "profile" else "", called), (called, clean_name(called)))
         check(prefix + ".photo", equal, name == "profile", photo is not None)
-    elif kind in (10, 11, 12, 13, 18, 19):
+    elif kind == 21:
+        check(prefix + ".data", equal, (0, 1, "Купить\nмолоко\nхлеб".encode()), data)
+    elif name == "unpin":
+        check(prefix + ".data", equal, (23, (letter[1], 0)), data[3:])
+    elif kind in (10, 11, 12, 13, 18, 19, 22, 23):
         to, tag = letter
         line = (1, 3, "привет".encode())
         check(prefix + ".data", equal, {
             "fading_text": (86400, 1, (1, 3, "привет".encode())), "timer": (7, 86400),
             "reaction": (tag, "\N{THUMBS UP SIGN}"), "reaction_removed": (tag, ""),
             "reply": (tag, 1, line), "watched": to, "answer": (to, 1, line), "fading_answer": (86400, 19, (to, 1, line)),
+            "ticks": (tag, 1 << 31 | 2), "pin": (tag, 1), "sticker": (86400, 24, (1, 11, "1\ufe0f\u20e3")),
             "answer_reaction": (to, 0x81, (0, 1, "\N{FIRE}".encode())),
         }[name], data)
 
@@ -3055,6 +3097,15 @@ def verify_rejected(v):
             "long_timer": "unread remainder",
             "reaction_with_words": "an emoji or empty",
             "reaction_turned": "an emoji or empty",
+            "reaction_a_letter": "an emoji or empty",
+            "list_part_outside": "got (2, 2)",
+            "short_ticks": "4 bytes at offset 16, got 3",
+            "pin_not_told": "pinned or taken off, got 2",
+            "sticker_with_words": "an emoji, got",
+            "sticker_without_emoji": "an emoji, got",
+            "sticker_once": "attachment kind, got 135",
+            "sticker_of_no_weight": "a sticker of the table",
+            "set_of_nothing": "a set of",
             "story_once": "a story is a photo or a video, got 129",
             "story_voice": "a story is a photo or a video, got 2",
             "story_file": "a story is a photo or a video, got 5",

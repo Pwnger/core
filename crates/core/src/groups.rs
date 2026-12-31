@@ -12,7 +12,7 @@ use crate::client::{
 };
 use crate::content::{
     AFFAIR, Affair, Body as Wire, Content, Entry, GroupId, MAX_MEMBERS, ROSTER, Roster, Seat,
-    group_id, leads, letter_tag, split_text, turn,
+    group_id, leads, letter_tag, split_list, split_text, turn,
 };
 use crate::db::Tx;
 use crate::fading;
@@ -140,7 +140,7 @@ impl Client {
             MemberView {
                 peer,
                 // The person chose the name in the list themselves, and we have already given names to our own.
-                name: known(&peer).unwrap_or_else(|| name.to_owned()),
+                name: known(&peer).unwrap_or_else(|| member_name(name)),
                 leader,
                 me: peer == me,
                 contact: c.map(|c| c.id),
@@ -166,7 +166,7 @@ impl Client {
                 })
                 .collect(),
             leader: known(&g.leader)
-                .or_else(|| Some(g.member(&g.leader)?.name.clone()))
+                .or_else(|| Some(member_name(&g.member(&g.leader)?.name)))
                 .or_else(|| titled(&g.leader))
                 .unwrap_or_default(),
             split: g.split,
@@ -707,7 +707,11 @@ fn load(t: &Tx<'_>, seq: u64, body: &Body, group: bool) -> Result<Load> {
             Ok(Load::File(File::new(t, seq, *kind, *blob, name)?))
         }
         Body::Spot(spot) => Ok(Load::Text(vec![Wire::Spot(*spot)])),
-        Body::Joined | Body::Left | Body::Timer(_) | Body::Called(_) => Err(ClientError::Internal),
+        Body::Sticker(sticker) => Ok(Load::Text(vec![Wire::Sticker(sticker.clone())])),
+        Body::List(list) => Ok(Load::Text(split_list(&list.lines(), group)?)),
+        Body::Joined | Body::Left | Body::Timer(_) | Body::Called(_) | Body::Pinned { .. } => {
+            Err(ClientError::Internal)
+        }
     }
 }
 
@@ -715,6 +719,7 @@ fn parts(body: &Body, group: bool) -> Result<u16> {
     Ok(match body {
         // There are at most MAX_PARTS parts.
         Body::Text(text) => split_text(text.raw(), group)?.len() as u16,
+        Body::List(list) => split_list(&list.lines(), group)?.len() as u16,
         _ => 1,
     })
 }
@@ -906,7 +911,7 @@ pub(crate) fn letter(
         return Ok(None);
     };
     let member = g.member(&peer).filter(|_| g.standing == Standing::Member);
-    let Some(name) = member.map(|e| e.name.clone()) else {
+    let Some(name) = member.map(|e| member_name(&e.name)) else {
         remind(client, t, c, &g)?;
         return Ok(None);
     };

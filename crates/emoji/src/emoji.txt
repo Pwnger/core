@@ -1,0 +1,1766 @@
+# Smileys and emotions	Смайлики и эмоции
+😀		grinning face|happy|teeth|smile|smiling|nice|laugh|grin|cheerful	широко улыбается|лицо|улыбка|радость|смех|счастье
+😃		grinning face with big eyes|open|happy|teeth|smile|smiling|mouth|awesome|yay	смеется|лицо|улыбка|радость|смех|рот|весело
+😄		grinning face with smiling eyes|open|happy|smile|eye|mouth|laugh|lol|grin	смеется с закрытыми глазами|лицо|улыбка|глаза|радость|смех|закрытые|смеяться
+😁		beaming face with smiling eyes|happy|teeth|smile|eye|grinning|nice|grin	светится от счастья|лицо|улыбка|зубы|глаза|смех|счастье|весело|ухмылка
+😆		grinning squinting face|open|happy|smile|eyes|smiling|mouth|closed|laugh	смеется с прищуренными глазами|улыбка|глаза|радость|смех|закрытые|лол|смешно|ха-ха
+😅		grinning face with sweat|open|excited|smile|smiling|mouth|cold|nervous|dejected	нервно смеется|улыбка|смех|пот|рот|облегчение|лол|широкая|открытый
+😂		face with tears of joy|happy|feels|tear|crying|laugh|lol|haha|funny	смеется до слез|глаза|плач|слезы|лол|смешно|ха-ха|ржака|ржач
+🤣		rolling on the floor laughing|face|happy|tear|crying|laugh|lol|joy|haha	катается со смеху|глаза|плач|слезы|ха-ха|ржака|ржач|умора|хохот
+😭		loudly crying face|sad|unhappy|tear|cry|tears|bawling|sob	слезы рекой|за|плач|несчастный|почему|навзрыд|реветь|что
+🥹		face holding back tears|sad|please|joy|cry|embarrassed|proud|grateful|admiration	еле сдерживает слезы|радость|плакать|гордость|умиление|благодарность|восхищение|счастья
+🥺		pleading face|not|eyes|sad|please|big|pretty|puppy|begging	умоляет|глаза|умолять|слезы|грустно|почему|большие|просить|сжалься
+😗		kissing face|dating|love|kiss|you|date|flirt|xoxo|ily	целует|любовь|поцелуй|романтика|флирт|люблю|чмок|нежность|скучаю
+😙		kissing face with smiling eyes|dating|love|kiss|date|flirt|ily|smile|143	счастливый поцелуй|любовь|свидание|лицо|улыбка|флирт|глаза|чмок
+😚		kissing face with closed eyes|dating|bae|date|flirt|xoxo|ily|143|eye	целует с закрытыми глазами|поцелуй|флирт|глаза|румянец|закрытые|чмок|целовать
+😘		face blowing a kiss|bae|heart|love|you|flirt|xoxo|ily|adorbs	воздушный поцелуй|любовь|флирт|губы|сердечко|чмок|скучаю|комплимент|подмигивание
+🥰		smiling face with hearts|heart|love|romance|you|ily|smile|3|adore	улыбающееся лицо с сердечками|любовь|чувства|романтика|улыбка|радость|люблю|румянец|сердечки
+😍		smiling face with heart-eyes|bae|love|romance|xoxo|ily|smile|143|eye	влюбленное лицо|чувства|глаза|люблю|вау|сердечки|влюбленность|обожаю|без ума
+🤩		star-struck|face|excited|smile|eyes|grinning|wow|star-struck|starry-eyed	звезды в глазах|улыбка|звезда|глаза|радость|супер|вау|широкая|звездный
+😉		winking face|flirt|slide|sexy|wink|heartbreaker|tease|winks	подмигивает|договорились|улыбка|флирт|хорошо|окей|глаз|шутка|легкая
+🥲		smiling face with tear|happy|smile|joy|proud|relieved|smiley|glad|grateful	улыбающееся лицо со слезой|улыбка|радость|облегчение|боль|слеза|гордость|умиление|признательность
+🙂		slightly smiling face|happy|smile	слегка улыбается|лицо|улыбка|радость|легкая|смайлик
+🙃		upside-down face|smile|hehe|upside-down	вверх тормашками|улыбка|перевернутый|смайлик|ногами
+🫠		melting face|sarcastic|sarcasm|hot|lol|embarrassed|haha|heat|liquid	тает|улыбка|лол|жарко|нежность|жара|грустная|печальная|плавится
+🫫		cracking face|tension|breaking|transformation|crumbling|masking|resilience|reveal	трескается|маска|напряжение|трансформация|ломается|раскрытие|стойкость|трещины
+😋		face savoring food|smile|smiling|full|hungry|eat|delicious|yum|yummy	вкусно|лицо|еда|отлично|язык|вкус|объедение|смаковать
+😛		face with tongue|party|sweet|awesome|nice|cool|stuck-out	показывает язык|улыбка|шутка|смешно|забавно|вот|высунуть|ха
+😝		squinting face with tongue|whatever|omg|eyes|eye|closed|yolo|gross|stuck-out	морщится и показывает язык|омг|фу|показать|гадость|ужас|противно|бе|жмуриться
+😜		winking face with tongue|party|eye|yolo|crazy|epic|funny|stuck-out|wink	показывает язык и подмигивает|улыбка|показать|глаз|шутка|ха-ха|весело|подмигнуть|забавно
+🤪		zany face|small|eyes|eye|large|crazy|goofy	сумасшедшее лицо|язык|показать|чокнуться|крейзи|псих|сдвиг|сошел|сумасшедший
+🫪		distorted face|bloated|surprised|shocked|panic|anxiety|vulnerable	лицо перекосило|глаза|эмоции|удивление|шок|тревога|паника|выпучить
+😳		flushed face|disbelief|dead|hot|what|wow|awkward|crazy|embarrassed	краснеет|извини|прости|румянец|смущение|обидел|стесняется|стыдно|хотел
+🙄		face with rolling eyes|whatever|ugh|shade|eyeroll	закатывает глаза|омг|надоело|скука|скучно|тоска|блин|закатить|закончится
+😊		smiling face with smiling eyes|smile|eye|blush|glad|satisfied	довольно улыбается|улыбка|глаза|радость|румянец|закрытые|легкая|довольный|краснеть
+☺️		smiling face|happy|smile|outlined|relaxed	улыбается|улыбка|хорошо|окей|радость|румянец|счастье|довольный|смайлик
+😌		relieved face|peace|zen|calm|relief	испытывает облегчение|улыбка|хорошо|довольный|обошлось|пронесло|богу|слава
+🙂‍↕️		head shaking vertically|yes|nod	положительно качает головой|согласие|да|кивок|подтверждение
+🙂‍↔️		head shaking horizontally|no|shake	отрицательно качает головой|нет|отрицание|несогласие
+😏		smirking face|flirt|homie|sly|shade|swag|boss|dapper|kidding	ухмыляется|лицо|шутка|подмигнуть|ухмылка|подозрение|хитрый|задумал|попался
+😒		unamused face|whatever|smh|unhappy|bored|ugh|fine|jealous|jelly	скучает|надоело|фу|скука|скучно|гадость|грустно|недовольный|противно
+😬		grimacing face|smile|smiling|grimace|grinning|awkward|dentist|awk	гримаса|зубы|показать|злой|злость|злюсь|кривляться|рожа
+😑		expressionless face|not|whatever|omg|oh|dead|unhappy|awkward|meh	без эмоций|нет|надоело|спать|усталость|безразличие|незаинтересованный|ничего|совсем
+😐		neutral face|whatever|oh|unhappy|shade|awkward|meh|expressionless|fine	все равно|равнодушие|скучно|усталость|скептик|безразличие|незаинтересованный|эмоций
+😶		face without mouth|secret|quiet|awkward|expressionless|mute|silent|blank|mouthless	лицо без рта|нет|слов|секрет|рыба|немой|тайна|тихо|молчание
+😶‍🌫️		face in clouds|head|fog|absentminded	лицо в облаках|витающий в облаках|голова в облаках|лицо в тумане|рассеянный
+🫥		dotted line face|whatever|hidden|meh|hide|disappear|wtv|depressed|introvert	лицо пунктиром|печаль|грусть|усталость|депрессия|интроверт|исчезать|невидимка|пунктир
+🤐		zipper-mouth face|secret|quiet|zip|keep|shut|zipper-mouth	рот на замке|секрет|тайна|молния|могила|говори|никому|скажу
+🤫		shushing face|quiet|shh|shush	тс-с-с|секрет|тайна|тихо|говори|никому|тсс|шепот|закрой
+🫡		saluting face|good|ok|luck|yes|salute|ma’am|respect|sir	воинское приветствие|хорошо|окей|да|точно|есть|отдать|приказ|сделаю
+🤔		thinking face|hmm|chin|consider|ponder|pondering|wondering	думает|знаю|думаю|интересно|сложно|хм|мозгами|озадачен|пораскинуть
+🫢		face with open eyes and hand over mouth|omg|disbelief|shock|scared|quiet|surprise|embarrass|gasp	прикрывает рот рукой с открытыми глазами|страх|удивление|шок|испуг|изумление|недоверие|смущение
+🤭		face with hand over mouth|shock|secret|surprise|oops|giggle|giggling|realization|sudden	прикрывает рот рукой|секрет|тайна|сюрприз|лишнее|ляпнуть|посмеиваться|проговорился|смешок
+🥱		yawning face|whatever|night|tired|sleep|bored|goodnight|nap|zzz	зевает|устал|скука|спать|ночи|скучно|спокойной|боковую|поздно
+🤗		smiling face with open hands|hug|hugging	обнимает|руки|улыбка|радость|привет|румянец|обнимашки|объятия|пока
+🫣		face with peeking eye|scared|hide|embarrass|peep|shy|captivated|hiding|peek	подсматривает|рука|страх|румянец|испуг|глаз|интересно|стесняюсь|тайно
+😱		face screaming in fear|scared|surprised|shocked|epic|woah|fearful|munch|scream	в ужасе|нет|омг|страх|шок|испуг|ужас|кричать|крик
+🤨		face with raised eyebrow|disbelief|what|surprise|hmm|skeptical|disapproval|distrust|emoji	не верит|может|верю|скептик|быть|недоверие|подозрение|хм|правда
+🧐		face with monocle|fancy|rich|classy|stuffy|wealthy	с моноклем|сомнение|детектив|расследование|ученый|дедукция|доказательства|изучение|монокль
+😮‍💨		face exhaling|smoke|blow|smiley|blowing|exhausted|gasp|relief|exhale	выдыхает|облегчение|выдох|шепот|вздох|одышка|свист
+😤		face with steam from nose|feels|unhappy|mad|angry|anger|won|fume|fuming	в ожидании успеха|раздражение|зол|зла|злость|пар|дым|бешенстве|пыхтеть
+😠		angry face|upset|frustrated|feels|unhappy|mad|shade|anger|blame	сердится|злость|бешенство|рассержен|хмурится|злиться
+😡		enraged face|upset|red|pouting|feels|unhappy|mad|angry|shade	злится|красный|злой|рак|ярость|бешенство|рассержен|сердится|кипит
+🤬		face with symbols on mouth|mad|pissed|censor|cursing|cussing|swearing	цензура|браниться|брань|мат|материться|ругань|ругаться
+😔		pensive face|disappointed|sad|bored|awful|dejected|losing|died|lost	размышляет|плохо|жаль|разочарован|устал|скучно|грустный|достало|мысли
+😞		disappointed face|sad|unhappy|awful|blame|dejected|fail|losing	разочарование|обида|жаль|обижен|печаль|разочарован|устал|виноват|грустно
+😓		downcast face with sweat|headache|sad|cold|close|feels|scared|nervous|yikes	в холодном поту|боль|беспокойство|волнуюсь|головная|депресняк|нервничаю|уныние
+😟		worried face|sad|nervous|surprised|anxious|stressed|stress|worry|butterflies	беспокоится|лицо|беспокойство|тревога|расстройство|тревожность
+😥		sad but relieved face|not|disappointed|time|close|call|sweat|anxious|complicated	обошлось|разочарован|плач|пот|грустно|облегчение|тревога|беспокоюсь|пронесло
+😢		crying face|sad|feels|unhappy|tear|cry|awful|miss|triste	плачет|жаль|печаль|плач|плакать|грустный|слеза|обидно
+☹️		frowning face|frown|sad	грустит|расстроен|плохо|печаль|недовольный|грустный|досада|несчастный|очень
+🙁		slightly frowning face|frown|sad	немного грустит|хмурый|плохо|огорчен|печаль|разочарован|недовольный|грустный|досада
+🫤		face with diagonal mouth|whatever|disappointed|frustrated|doubt|meh|confused|skeptical|wtv	с перекошенным ртом|знаю|не|огорчен|разочарован|непонятно|скептик|думаю|досадно
+😕		confused face|not|frown|sad|dunno|sorry|sure|meh|befuddled	в замешательстве|расстроен|сомнение|плохо|огорчен|недовольный|непонятно|замешательство|сбит
+😰		anxious face with sweat|open|mouth|blue|cold|scared|nervous|yikes|eek	сильно беспокоится|грусть|плач|страх|пот|плакать|холодно|волнуюсь|беспокоюсь
+😨		fearful face|scared|anxious|blame|fear|worried|afraid	боится|омг|страх|испуг|волнуюсь|беспокоится|боюсь|жуть
+😧		anguished face|scary|unhappy|what|scared|surprise|wow|forgot|stressed	страдает|омг|удивление|испуг|боль|сюрприз|неприятный|стресс|забыл
+😦		frowning face with open mouth|frown|scary|guard|what|scared|surprise|wow|caught	в изумлении|омг|устал|страх|испуг|изумление|ого|сюрприз|неприятный
+😮		face with open mouth|you|omg|surprised|wow|shocked|whoa|forgot|believe	удивление|омг|шок|вау|ужас|изумление|ого|верю|невероятно
+😯		hushed face|omg|surprised|whoa|epic|woah|stunned	неприятный сюрприз|омг|удивление|вау|ого|верю
+😲		astonished face|no|omg|shocked|cost|way|totally	в шоке|омг|глаза|удивление|шок|вау|изумление|ого|лоб
+😖		confounded face|frustrated|sad|annoyed|feels|mad|confused|cringe|distraught	в растерянности|фу|гадость|непонятно|сбит|толку|кринж|невкусно|неприятно
+😣		persevering face|headache|concentrate|concentration|focus|persevere	упорство|хватит|боль|достало|головная|упрямый|мигрень|настойчивость|упорный
+😩		weary face|sad|tired|feels|unhappy|mad|crying|hungry|sleepy	усталость|нет|хватит|надоело|фу|устал|плач|гадость|достало
+😫		tired face|sad|feels|nap|cost|sneeze	сильная усталость|хватит|надоело|фу|устал|спать|достало|очень|сильно
+😵		face with crossed-out eyes|tired|dead|feels|sick|dizzy|crossed-out|knocked	головокружение|голова|глаза|плохо|устал|смерть|кружится|умереть|болею
+😵‍💫		face with spiral eyes|omg|dizzy|confused|whoa|smiley|woah|trouble|woozy	ошеломление|омг|голова|глаза|шок|кружится|замешательство|сложно|гипноз
+🫨		shaking face|omg|shock|surprise|wow|crazy|whoa|earthquake|panic	трясущееся лицо|омг|удивление|шок|вау|ужас|бум|головокружение|паника
+🤯		exploding head|no|shocked|way|explode|blown|mind|mindblown	взрыв мозга|омг|голова|может|не|шок|быть
+🥴		woozy face|eyes|mouth|dizzy|drunk|wavy|intoxicated|tipsy|uneven	чувствует головокружение|голова|плохо|кружится|глазах|мутит|окосел|плывет|пьяный
+🥵		hot face|stroke|tongue|heat|dying|feverish|panting|red-faced|sweating	жар|удар|плохо|язык|пот|болеть|температура|лихорадка|солнечный
+🥶		cold face|teeth|blue|blue-faced|freezing|frostbite|icicles|subzero	мерзнет|зубы|снег|синий|холодно|болею|дубак|мерзнуть|мороз
+🤢		nauseated face|sick|gross|vomit|nasty	тошнит|плохо|зеленый|блевать|болезнь|морская|отравиться|выворачивать|вырвет
+🤮		face vomiting|up|throw|sick|gross|vomit|barf|ew|puke	рвота|плохо|фу|гадость|блевать|болезнь|морская|отравиться|тошнит
+🫩		face with bags under eyes|tired|bored|sleepy|weary|exhausted|late|fatigued	лицо с мешками под глазами|сон|устал|спать|скучно|сил|без|истощение|мешки
+😴		sleeping face|whatever|good|night|tired|sleep|goodnight|nap|zzz	спит|сон|устал|спать|ночи|спокойной|боковую|пора|храп
+😪		sleepy face|good|sad|night|tired|sleep|crying|sleeping	хочет спать|сон|устал|плач|ночи|плакать|спокойной|пора|сплю
+🤤		drooling face	пускает слюни|лицо
+🤧		sneezing face|sick|fever|flu|sneeze|gesundheit	чихает|лицо|апчхи|насморк|пчхи
+🤒		face with thermometer|sick|ill	с градусником во рту|плохо|болеть|вирус|температура|больной|градусник|жар|простуда
+🤕		face with head-bandage|hurt|injury|ouch|head-bandage	с перевязанной головой|повязка|болеть|больной|бинт|гипс|перевязка|пострадал|ударился
+😷		face with medical mask|doctor|cold|sick|medicine|dentist|dr|dermatologist|germs	в медицинской маске|врач|болеть|вирус|маска|микроб|простуда|заражение|карантин
+🤥		lying face|liar|lie|pinocchio	лжец|лицо|буратино|врать|врешь|ложь|обман|обманывать|пиноккио
+🤑		money-mouth face|paid|money-mouth	деньги в глазах|язык|доллары|баксы|богатый|выиграть|джекпот|лотерея|мани
+😇		smiling face with halo|fantasy|fairy|tale|fairytale|happy|smile|angel|blessed	с нимбом|улыбка|глаза|ангел|нимб|закрытые|легкая|добрый|невинная
+🤠		cowboy hat face|cowgirl	в ковбойской шляпе|улыбка|радость|шляпа|шапка|веселый|вестерн|ковбой|техас
+🥳		partying face|party|celebration|hat|excited|happy|hooray|birthday|celebrate	на вечеринке|вечеринка|праздник|отмечать|день|колпак|конфетти|рождения|днюха
+🤓		nerd face|smart|glasses|intelligent|brainy|clever|expert|geek|gifted	очкарик|улыбка|радость|эврика|ботан|заучка|интеллигент|умник
+😎		smiling face with sunglasses|bro|beach|smile|style|awesome|rad|win|bright	лицо в темных очках|улыбка|солнце|свет|защита|очки|круто|солнцезащитные|клево
+🥸		disguised face|person|spy|nose|glasses|eyebrow|disguise|incognito|moustache	маскировка|усы|профессор|шпион|ученый|нос|очки|внешность|инкогнито
+🤡		clown face	клоун|улыбка|смех|смешно|цирк|арлекин|шут
+💩		pile of poo|face|smh|comic|monster|poop|stink|bs|doo	какашка|улыбка|фу|шутка|вонючка|воняет|говно|кака|куча
+😈		smiling face with horns|fantasy|fairy|tale|fairytale|evil|smile|purple|shade	улыбающийся чертенок|улыбка|зло|рога|дьявол|рожки|черт|злорадная
+👿		angry face with horns|fantasy|fairy|tale|fairytale|evil|purple|shade|devil	злой чертенок|расстроен|зло|грусть|рога|дьявол|рожки|хмурится|черт
+👻		ghost|face|fantasy|fairy|tale|fairytale|excited|halloween|scary	привидение|улыбка|подмигнуть|хэллоуин|призрак|смешной
+💀		skull|face|fairy|tale|fairytale|body|dead|monster|yolo	череп|монстр|кости|смерть|могила|умереть|мертвый
+☠️		skull and crossbones|face|dead|monster|bone|death	череп и кости|флаг|смерть|конец|опасно|умереть|пират|метка
+🤖		robot|face|monster	робот|лицо|страх|монстр
+👹		ogre|face|fantasy|fairy|tale|fairytale|scary|creature|monster	чудовище|лицо|страх|монстр|японский|дракон|змей|мифология|карнавал
+👺		goblin|face|fantasy|fairy|tale|fairytale|creature|monster|angry	японский гоблин|сказка|монстр|злой|страшный|чудище|тэнгу
+☃️		snowman|man|snow|cold	снеговик под снегом|человек|фигура|снег|человечек
+⛄		snowman without snow|man|cold	снеговик|человек|фигура|снег|человечек|снеговичок|снежная баба|снежная скульптура
+👽		alien|face|fantasy|fairy|tale|fairytale|space|creature|monster	инопланетянин|улыбка|космос|нло|пришелец|страшный|внеземная|цивилизация
+👾		alien monster|face|fantasy|fairy|tale|fairytale|space|creature|game	космический монстр|космос|нло|пришелец|чудовище|инопланетянин|аркада|пиксель
+🌚		new moon face|space	новая луна с лицом|лицо|новолуние|молодая луна с лицом|темная|черная луна
+🌝		full moon face|bright	полная луна с лицом|лицо|месяц|небо|круглая|круглая луна
+🌞		sun with face|beach|day|weather|bright|heat|sunny|shine|sunshine	солнце с лицом|лицо|небо
+🌛		first quarter moon face|space	луна в первой четверти с лицом|лицо|месяц|небо|четверть|половинка луны|четвертинка луны|четверть луны
+🌜		last quarter moon face|dreams	луна в последней четверти с лицом|лицо|месяц|небо|четверть|полумесяц|полу месяц
+😺		grinning cat|face|animal|open|smile|smiling|mouth	улыбающийся кот|животное|улыбка|усы|хорошо|питомец|домашнее|милашка|полосатый
+😸		grinning cat with smiling eyes|face|animal|smile|eye|grin	смеющийся кот|улыбка|морда|глаза|закрытые глаза|кот с широкой улыбкой и закрытыми глазами|широкая улыбка
+😹		cat with tears of joy|face|animal|tear|laugh|lol|laughing	смеющийся до слез кот|морда|радость|счастье|веселье|кот смеется|кот смеется до слез|слезы счастья|смеющийся кот
+😻		smiling cat with heart-eyes|love|face|animal|smile|eye|heart-eyes	влюбленный кот|любовь|улыбка|морда|сердечки|счастье|влюбиться
+😼		cat with wry smile|face|animal|ironic	ухмыляющийся кот|улыбка|сарказм|ухмылка|хитрый|кот с ухмылкой|хитрость
+😽		kissing cat|kiss|face|animal|eyes|eye|closed	целующий кот|поцелуй|морда|глаза|губы|морды|кот целует
+🙀		weary cat|face|animal|oh|surprised	кот в шоке|морда|удивление|усталость|морды|кот волнуется
+😿		crying cat|face|animal|sad|tear|cry	плачущий кот|морда|жаль|печаль|плач|слезы|грустно|кот плачет
+😾		pouting cat|face|animal	злой кот|морда|недовольный|раздраженный
+🙈		see-no-evil monkey|face|gesture|omg|forbidden|smh|prohibited|secret|scared	ничего не вижу|нельзя|глаза|запрещено|обезьяна|зрение
+🙉		hear-no-evil monkey|face|gesture|animal|not|forbidden|prohibited|secret|ears	ничего не слышу|уши|нельзя|запрещено|обезьяна|слух|лапы
+🙊		speak-no-evil monkey|face|gesture|animal|not|forbidden|prohibited|secret|quiet	ничего никому не скажу|запрещено|обезьяна|рот|закрыт|лапы|молчание
+💫		dizzy|star|comic|stars|shining|shooting	кружащаяся звезда|звезды|звездочка|головокружение|метеорит|астероид
+⭐		star|white|medium|stars|astronomy	желтая звезда|звезды|астрономия
+🌟		glowing star|night|win|sparkle|shining|glittery|glow	сияющая звезда|свет|сияние
+✨		sparkles|magic|star|sparkle|*	блестки|звезда|свет|звезды|искры|мерцание|блестка
+⚡		high voltage|nature|electric|lightning|danger|electricity|thunder|thunderbolt|zap	высокое напряжение|опасность|электричество|молния|гром|буря|высоковольтное|молниеносный
+💥		collision|comic|boom|bomb|explode|collide	взрыв|искра|бомба|бум|вспышка|столкновение
+🫯		fight cloud|wrestle|argument|brawl|debate|disagreement|ruckus	драка|агрессия|драться|заварушка|конфликт|потасовка|разборка|склоки|спор
+💢		anger symbol|upset|comic|mad|angry	значок «гнев»|злость|ярость|значок «гнев»
+💨		dashing away|fast|cloud|comic|dash|smoke|running|fart|go	исчезновение|облако|облачко|дым|быстро|пукнуть|пыли|пыль|убежать
+💤		zzz|good|night|tired|comic|sleep|goodnight|sleepy|sleeping	сон|ночь|спать|ночи|спокойной|храп
+🕳️		hole	дыра|черная|люк|отверстие|пропасть
+🔥		fire|tool|hot|burn|af|flame|lit|litaf	огонь|пламя|костер|очаг
+💯		hundred points|point|full|agree|fleek|100|keep|score|a+	сто баллов|точно|100|именно|сотка|сотня|сто процентов|сто пудов
+🎉		party popper|celebration|excited|awesome|hooray|birthday|celebrate|woohoo|tada	хлопушка|вечеринка|праздник|веселье|поздравление|день рождения|бабах|мишура
+🎊		confetti ball|party|celebration|celebrate|woohoo	конфетти|вечеринка|праздник
+❤️		red heart|love|emotion	алое сердце|любовь|чувства|свидание|эмоции|красное
+🧡		orange heart|143	оранжевое сердце|любовь|чувства|свидание|эмоции
+💛		yellow heart|love|ily|143|emotion|cardiac	желтое сердце|любовь|эмоции|чувство
+💚		green heart|love|ily|143|emotion|romantic	зеленое сердце|любовь|чувства|эмоции
+🩵		light blue heart|love|ily|143|emotion|like|special|cute|cyan	голубое сердце|любовь|чувства|люблю|нравится|сердечко|бирюзовое|милый
+💙		blue heart|love|romance|ily|143|emotion	синее сердце|любовь|чувства|эмоции|голубое
+💜		purple heart|love|ily|143|emotion|bestest	фиолетовое сердце|любовь|чувства|эмоции|сиреневое
+🤎		brown heart|143	коричневое сердце|любовь|чувства|эмоции
+🖤		black heart|evil|wicked	черное сердце|злое
+🩶		grey heart|love|ily|143|emotion|silver|special|gray|slate	серое сердце|любовь|серебряное
+🤍		white heart|143	белое сердце|любовь|чувства|эмоции
+🩷		pink heart|love|ily|sweet|143|emotion|like|special|cute	розовое сердце|любовь|люблю|нравится|мило
+💘		heart with arrow|love|romance|date|ily|143|emotion|adorbs|valentine	сердце, пронзенное стрелой|любовь|купидон|лук|сердце, пронзенное стрелой|стрела
+💝		heart with ribbon|anniversary|xoxo|ily|143|emotion|kisses|valentine	сердце с лентой|любовь|люблю|лента|подарок|валентинка|валентин|перевязано
+💖		sparkling heart|xoxo|good|excited|ily|143|emotion|night|kisses	сверкающее сердце|любовь|радость|блеск|звездочки
+💗		growing heart|xoxo|excited|ily|143|emotion|kisses|nervous|pulse	растущее сердце|любовь|чувства|больше|ритм|влюбленность|биение|размер
+💓		beating heart|love|ily|143|emotion|pulse|heartbeat|cardio|pulsating	пульсирующее сердце|красное|розовое|бьется|пульсирует
+💞		revolving hearts|heart|anniversary|143|emotion|adorbs	вращающиеся сердца|два|вращение|круги|танец любви
+💕		two hearts|dating|heart|love|anniversary|date|xoxo|ily|143	два сердца|любовь|чувства|свидание|влюбленные|сердечки|влюблен|влюблена|отношения
+💌		love letter|heart|romance|mail|valentine	любовное письмо|любовь|почта|тайна|валентинка|записка
+💟		heart decoration|white|143|emotion|purple|hearth	значок «сердце»|любовь|чувства|квадрат|фиолетовый|белое|сиреневый|эмоция
+♥️		heart suit|game|emotion|card|hearts	червы|игра|карты|масть
+❣️		heart exclamation|mark|heavy|punctuation|bang	восклицательный знак в виде сердца|сердце|восклицание|препинания|сердце в виде восклицательного знака
+❤️‍🩹		mending heart|well|healthier|improving|recovering|recuperating	заживающее сердце|хорошо|улучшение|выздоровление|излечение|поправка
+💔		broken heart|sad|emotion|break|crushed|heartbroken|lonely	разбитое сердце|разочарование|части
+❤️‍🔥		heart on fire|love|burn|lust|sacred	горящее сердце|любовь|огонь|пламя|пламенное сердце|страсть
+💋		kiss mark|dating|heart|romance|emotion|kissing|sexy|lips	след от поцелуя|любовь|чувства|свидание|поцелуй|романтика|губы|эмоции|помада
+🫂		people hugging|love|hug|hello|thanks|comfort|embrace|farewell|friendship	обнимающиеся люди|любовь|дружба|привет|спасибо|обнимашки|объятия|пока|прощай
+👥		busts in silhouette|bff|people|friends|bust|everyone|friend	два силуэта|люди|лицо|двое|силуэт|темный|бюст|тень|головы
+👤		bust in silhouette|mysterious|shadow	силуэт человека|человек|лицо|тайна|бюст|тень|таинственный
+🗣️		speaking head|face|silhouette|speak	говорящая голова|речь|силуэт|говорить|кричать
+👣		footprints|walk|clothing|print|omw|barefoot|footprint	следы|человек|нога|подошва|рельеф|след
+🫆		fingerprint|detective|safety|clue|print|identity|crime|forensics|mystery	отпечаток пальца|безопасность|идентификация|биометрия|криминалистика
+💦		sweat droplets|water|work|workout|comic|drip|droplet|drops|splashing	капли пота|вода|пот|брызги|капать|капельки|мокрый|тренировка
+🧠		brain|smart|intelligent	мозг|интеллект|разум|ум|умная|умный
+🫀		anatomical heart|red|pulse|beat|heartbeat|organ|cardiology|real	сердце человека|красный|орган|анатомия|кардиология|пульс|сердцебиение|человеческое
+🫁		lungs|organ|breath|breathe|exhalation|inhalation|lung|respiration	легкие|выдох|легкое|орган|вдох|дыхание|дышать
+🩸		drop of blood|medicine|injury|bleed|donation|menstruation	капля крови|кровь|красный|медицина|донор|кровить|кровоточить|менструация
+🦠		microbe|science|bacteria|virus|amoeba	микроб|наука|вирус|амеба|бактерия
+🦷		tooth|white|teeth|dentist|pearly	зуб|зубы|белый|дантист|зубной|стоматолог
+🦴		bone|dog|bones|skeleton|wishbone	кость|собака|скелет|костлявый|косточка
+👀		eyes|face|omg|eye|body|peep|see|googly|look	глаза|человек|тело|два|наблюдать|подглядывать|смотреть
+👁️		eye|body|one|1	глаз|человек|тело|зрачок
+👄		mouth|kiss|beauty|body|kissing|lipstick|lips	рот|зубы|губы|помада|алые|красные|накрашенные губы
+🫦		biting lip|kiss|flirt|nervous|anxious|fear|lipstick|sexy|worried	кусать губы|флирт|помада|беспокойство|укус|беспокоиться|волнение|переживания
+👅		tongue|body|lick|slurp	язык|рот|розовый
+👃	👃🏻 👃🏼 👃🏽 👃🏾 👃🏿	nose|body|smell|noses|nosey|odor|smells	нос|человек|тело
+👂	👂🏻 👂🏼 👂🏽 👂🏾 👂🏿	ear|hear|sound|body|hearing|ears|listen|listening	ухо|человек|звук|тело|слышать|слушать|подслушивать
+🦻	🦻🏻 🦻🏼 🦻🏽 🦻🏾 🦻🏿	ear with hearing aid|accessibility|hard	ухо со слуховым аппаратом|глухота|возможности|аппарат|ограниченные|слух|слабослышащий|слуховой
+🦶	🦶🏻 🦶🏼 🦶🏽 🦶🏾 🦶🏿	foot|kick|feet|ankle|stomp	щиколотка|нога|стопа|лодыжка|ступня
+🦵	🦵🏻 🦵🏼 🦵🏽 🦵🏾 🦵🏿	leg|kick|foot|bent|knee|limb	нога|стопа|бедро|голень|колено|конечность|пинать|пинок
+🦿		mechanical leg|accessibility|prosthetic	механическая нога|инвалид|возможности|ограниченные|инвалидность|протез
+🦾		mechanical arm|accessibility|prosthetic	механическая рука|инвалид|возможности|ограниченные|инвалидность|протез
+💪	💪🏻 💪🏼 💪🏽 💪🏾 💪🏿	flexed biceps|bro|bodybuilder|arm|strong|beast|bench|curls|flex	бицепс|спорт|атлет|зал|качать|качок|мышцы|сила
+👏	👏🏻 👏🏼 👏🏽 👏🏾 👏🏿	clapping hands|hand|good|excited|awesome|nice|homie|clap|congratulations	аплодисменты|рука|жест|движение|овация|хлопать
+👍	👍🏻 👍🏼 👍🏽 👍🏾 👍🏿	thumbs up|hand|good|thumb|like|yes|+1	большой палец вверх|рука|жест|отлично|договорились|хорошо|нравится|супер|лайк
+🫺	🫺🏻 🫺🏼 🫺🏽 🫺🏾 🫺🏿	rightwards thumb sign|right|point|this|neutral|grip|that	большой палец вправо|указывать|нейтральный|там|туда|хват|это
+👎	👎🏻 👎🏼 👎🏽 👎🏾 👎🏿	thumbs down|hand|no|good|bad|thumb|-1|dislike|nope	большой палец вниз|рука|нет|плохо|фу|бу|недоволен|недовольна|порицание
+🫹	🫹🏻 🫹🏼 🫹🏽 🫹🏾 🫹🏿	leftwards thumb sign|point|left|this|neutral|grip|that	большой палец влево|указывать|нейтральный|там|туда|хват|это
+🫶	🫶🏻 🫶🏼 🫶🏽 🫶🏾 🫶🏿	heart hands|love|you|<3	жест «сердце»|любовь|руки
+🙌	🙌🏻 🙌🏼 🙌🏽 🙌🏾 🙌🏿	raising hands|hand|gesture|celebration|raised|hooray|praise	ура|жест|руки|вверх|отлично|победа|класс
+👐	👐🏻 👐🏼 👐🏽 👐🏾 👐🏿	open hands|hand|hug|jazz|swerve	ладони в стороны|рука|руки|врозь|открытые
+🤲	🤲🏻 🤲🏼 🤲🏽 🤲🏾 🤲🏿	palms up together|hands|pray|prayer|cupped|dua|wish	ладони лодочкой|руки|вверх|молитва|желание|молиться|вместе|горсть|дуа
+🤜	🤜🏻 🤜🏼 🤜🏽 🤜🏾 🤜🏿	right-facing fist|rightwards|right-facing	кулак вправо|рука
+🤛	🤛🏻 🤛🏼 🤛🏽 🤛🏾 🤛🏿	left-facing fist|leftwards|left-facing	кулак влево|рука
+✊	✊🏻 ✊🏼 ✊🏽 ✊🏾 ✊🏿	raised fist|hand|clenched|punch|solidarity	поднятый кулак|рука|пальцы|удар
+👊	👊🏻 👊🏼 👊🏽 👊🏾 👊🏿	oncoming fist|hand|rock|bro|clenched|punch|ttyl|boom|pound	кулак|рука|удар|опасность|бокс|боксировать|бро|кулачок
+🫳	🫳🏻 🫳🏼 🫳🏽 🫳🏾 🫳🏿	palm down hand|up|pick|drop|dismiss|dropped|shoo	рука ладонью вниз|бросить|ладонь вниз|отпустить
+🫴	🫴🏻 🫴🏼 🫴🏽 🫴🏾 🫴🏿	palm up hand|hold|me|catch|know|lift|beckon|come|offer	рука ладонью вверх|жест|ладонь|манить|подзывать|поднимать|подойди|позвать|предложить
+🫱	🫱🏻 🫱🏼 🫱🏽 🫱🏾 🫱🏿	rightwards hand|right|hold|shake|handshake|reach|rightward	рука вправо|рукопожатие|кисть|направо
+🫲	🫲🏻 🫲🏼 🫲🏽 🫲🏾 🫲🏿	leftwards hand|hold|left|shake|handshake|leftward|reach	рука влево|рукопожатие|кисть|налево
+🫸	🫸🏻 🫸🏼 🫸🏽 🫸🏾 🫸🏿	rightwards pushing hand|hold|stop|five|high|pause|block|halt|push	рука ладонью вправо|нет|стоп|отказ|пять|ждать|подождать|подожди|толкать
+🫷	🫷🏻 🫷🏼 🫷🏽 🫷🏾 🫷🏿	leftwards pushing hand|hold|stop|five|high|pause|block|halt|leftward	рука ладонью влево|нет|стоп|отказ|пять|ждать|подождать|подожди|толкать
+👋	👋🏻 👋🏼 👋🏽 👋🏾 👋🏿	waving hand|you|ttyl|wave|hello|bye|cya|g2g|greetings	машет рукой|рука|приветствие|привет|взмах|прощание
+🤚	🤚🏻 🤚🏼 🤚🏽 🤚🏾 🤚🏿	raised back of hand|backhand	поднятая рука|тыльная|ладонь|сторона
+🖐️	🖐🏻 🖐🏼 🖐🏽 🖐🏾 🖐🏿	hand with fingers splayed|finger|raised|stop	раскрытая ладонь|рука|пальцы|стоп
+✋	✋🏻 ✋🏼 ✋🏽 ✋🏾 ✋🏿	raised hand|stop|five|high|5	поднятая ладонь|рука|вверх|пальцы|стоп|пять
+🖖	🖖🏻 🖖🏼 🖖🏽 🖖🏾 🖖🏿	vulcan salute|hand|finger|hands	вулканский салют|рука|жест|пальцы|приветствие|спок
+🤟	🤟🏻 🤟🏼 🤟🏽 🤟🏾 🤟🏿	love-you gesture|hand|fingers|ily|three|love-you	я-тебя-люблю|рука|жест|пальцы|три|пальца
+🤘	🤘🏻 🤘🏼 🤘🏽 🤘🏾 🤘🏿	sign of the horns|hand|finger|rock-on	рокерский жест|рука|пальцы|рок|коза|фанат
+✌️	✌🏻 ✌🏼 ✌🏽 ✌🏾 ✌🏿	victory hand|peace|v	жест v|рука|пальцы|победа|мир|виктория
+🤞	🤞🏻 🤞🏼 🤞🏽 🤞🏾 🤞🏿	crossed fingers|hand|finger|cross|luck	скрещенные пальцы|жест|удача|везение|скрестить
+🫰	🫰🏻 🫰🏼 🫰🏽 🫰🏾 🫰🏿	hand with index finger and thumb crossed|heart|love|money|<3|snap|expensive	жест «деньги»|сердечко|дорого|щелчок
+🤙	🤙🏻 🤙🏼 🤙🏽 🤙🏾 🤙🏿	call me hand|hang|loose|shaka	жест «позвони мне»|рука|набери|серферский|шака
+🤌	🤌🏻 🤌🏼 🤌🏽 🤌🏾 🤌🏿	pinched fingers|hand|hold|gesture|relax|sarcastic|what|ugh|zip	щепоть|жест|пальцы|вопрос|сарказм|рега|щепотка
+🤏	🤏🏻 🤏🏼 🤏🏽 🤏🏾 🤏🏿	pinching hand|fingers|small|amount|bit|little|sort	жест «мало»|небольшое количество|немного|чуть-чуть
+👌	👌🏻 👌🏼 👌🏽 👌🏾 👌🏿	ok hand|sweet|awesome|three|bet|fleek|okay|rad|sure	жест «все хорошо»|рука|отлично|окей|ок|ясно
+🫵	🫵🏻 🫵🏼 🫵🏽 🫵🏾 🫵🏿	index pointing at the viewer|hand|you|finger|poke	указательный палец на себя|рука|жест|указывать|показать|ты
+👉	👉🏻 👉🏼 👉🏽 👉🏾 👉🏿	backhand index pointing right|hand|finger|point	указывающий направо палец|рука|жест|вправо|указывать|направление|указательный|тыльная
+👈	👈🏻 👈🏼 👈🏽 👈🏾 👈🏿	backhand index pointing left|hand|finger|point	указывающий налево палец|рука|жест|указывать|влево|направление|указательный|тыльная
+☝️	☝🏻 ☝🏼 ☝🏽 ☝🏾 ☝🏿	index pointing up|hand|finger|point|this	указательный палец вверх|рука|направление|внимание|послушайте
+👆	👆🏻 👆🏼 👆🏽 👆🏾 👆🏿	backhand index pointing up|hand|finger|point	указывающий вверх палец|рука|жест|указывать|направление|указательный|тыльная|наверх|выше
+👇	👇🏻 👇🏼 👇🏽 👇🏾 👇🏿	backhand index pointing down|hand|finger|point	указывающий вниз палец|рука|жест|указывать|направление|указательный|тыльная|ниже
+🖕	🖕🏻 🖕🏼 🖕🏽 🖕🏾 🖕🏿	middle finger|hand	средний палец|рука|жест|фак
+✍️	✍🏻 ✍🏼 ✍🏽 ✍🏾 ✍🏿	writing hand|write	пишущая рука|бумага|письмо|ручка|писать|написать|пишет|пишу
+🤳	🤳🏻 🤳🏼 🤳🏽 🤳🏾 🤳🏿	selfie|phone|camera	селфи|телефон|снимок
+🙏	🙏🏻 🙏🏼 🙏🏽 🙏🏾 🙏🏿	folded hands|hand|gesture|five|bow|high|ask|beg|pray	сложенные руки|пожалуйста|прошу|молитва|просьба|спасибо|умолять
+💅	💅🏻 💅🏼 💅🏽 💅🏾 💅🏿	nail polish|whatever|done|bored|makeup|cosmetics|care|manicure	маникюр|руки|пальцы|кисть|уход|готово|скука|косметика|лак
+🤝	🤝🏻 🫱🏻‍🫲🏼 🫱🏻‍🫲🏽 🫱🏻‍🫲🏾 🫱🏻‍🫲🏿 🫱🏼‍🫲🏻 🤝🏼 🫱🏼‍🫲🏽 🫱🏼‍🫲🏾 🫱🏼‍🫲🏿 🫱🏽‍🫲🏻 🫱🏽‍🫲🏼 🤝🏽 🫱🏽‍🫲🏾 🫱🏽‍🫲🏿 🫱🏾‍🫲🏻 🫱🏾‍🫲🏼 🫱🏾‍🫲🏽 🤝🏾 🫱🏾‍🫲🏿 🫱🏿‍🫲🏻 🫱🏿‍🫲🏼 🫱🏿‍🫲🏽 🫱🏿‍🫲🏾 🤝🏿	handshake|hand|shake|agreement|deal|meeting	рукопожатие|руки|договорились|согласие|встреча|соглашение
+# People	Люди
+🙇	🙇🏻 🙇🏼 🙇🏽 🙇🏾 🙇🏿 🙇‍♀️ 🙇🏻‍♀️ 🙇🏼‍♀️ 🙇🏽‍♀️ 🙇🏾‍♀️ 🙇🏿‍♀️ 🙇‍♂️ 🙇🏻‍♂️ 🙇🏼‍♂️ 🙇🏽‍♂️ 🙇🏾‍♂️ 🙇🏿‍♂️	person bowing|gesture|meditation|bow|ask|beg|sorry|apology|favor	человек кланяется|пожалуйста|поклон|прошу|жаль|извини|прости|прощения|стыд
+🙋	🙋🏻 🙋🏼 🙋🏽 🙋🏾 🙋🏿 🙋‍♀️ 🙋🏻‍♀️ 🙋🏼‍♀️ 🙋🏽‍♀️ 🙋🏾‍♀️ 🙋🏿‍♀️ 🙋‍♂️ 🙋🏻‍♂️ 🙋🏼‍♂️ 🙋🏽‍♂️ 🙋🏾‍♂️ 🙋🏿‍♂️	person raising hand|gesture|me|pick|know|question|here|raise	человек с поднятой рукой|знаю|вопрос|задать|ответить|поднять|руку|сказать|спросить
+💁	💁🏻 💁🏼 💁🏽 💁🏾 💁🏿 💁‍♀️ 💁🏻‍♀️ 💁🏼‍♀️ 💁🏽‍♀️ 💁🏾‍♀️ 💁🏿‍♀️ 💁‍♂️ 💁🏻‍♂️ 💁🏼‍♂️ 💁🏽‍♂️ 💁🏾‍♂️ 💁🏿‍♂️	person tipping hand|whatever|flip|sarcastic|sarcasm|fetch|flick|gossip|sassy	человек тянет руку|жест|знаю|не|секрет|выдать|информацию|себе|сплетни
+🙆	🙆🏻 🙆🏼 🙆🏽 🙆🏾 🙆🏿 🙆‍♀️ 🙆🏻‍♀️ 🙆🏼‍♀️ 🙆🏽‍♀️ 🙆🏾‍♀️ 🙆🏿‍♀️ 🙆‍♂️ 🙆🏻‍♂️ 🙆🏼‍♂️ 🙆🏽‍♂️ 🙆🏾‍♂️ 🙆🏿‍♂️	person gesturing ok|hand|gesture|omg|exercise	человек за|руки|вверх|омг|отлично|хорошо|окей|зарядка|домик
+🙅	🙅🏻 🙅🏼 🙅🏽 🙅🏾 🙅🏿 🙅‍♀️ 🙅🏻‍♀️ 🙅🏼‍♀️ 🙅🏽‍♀️ 🙅🏾‍♀️ 🙅🏿‍♀️ 🙅‍♂️ 🙅🏻‍♂️ 🙅🏼‍♂️ 🙅🏽‍♂️ 🙅🏾‍♂️ 🙅🏿‍♂️	person gesturing no|hand|gesture|not|forbidden|prohibit	человек против|жест|нет|хватит|нельзя|отказ|запрет|возражаю
+🤷	🤷🏻 🤷🏼 🤷🏽 🤷🏾 🤷🏿 🤷‍♀️ 🤷🏻‍♀️ 🤷🏼‍♀️ 🤷🏽‍♀️ 🤷🏾‍♀️ 🤷🏿‍♀️ 🤷‍♂️ 🤷🏻‍♂️ 🤷🏼‍♂️ 🤷🏽‍♂️ 🤷🏾‍♂️ 🤷🏿‍♂️	person shrugging|whatever|doubt|dunno|guess|idk|ignorance|indifference|knows	человек пожимает плечами|может|равно|сомнение|равнодушие|все
+🤦	🤦🏻 🤦🏼 🤦🏽 🤦🏾 🤦🏿 🤦‍♀️ 🤦🏻‍♀️ 🤦🏼‍♀️ 🤦🏽‍♀️ 🤦🏾‍♀️ 🤦🏿‍♀️ 🤦‍♂️ 🤦🏻‍♂️ 🤦🏼‍♂️ 🤦🏽‍♂️ 🤦🏾‍♂️ 🤦🏿‍♂️	person facepalming|not|no|omg|disbelief|oh|shock|smh|again	человек потерял дар речи|нет|омг|хватит|надоело|раздражение|слов|позор|фейспалм
+🙍	🙍🏻 🙍🏼 🙍🏽 🙍🏾 🙍🏿 🙍‍♀️ 🙍🏻‍♀️ 🙍🏼‍♀️ 🙍🏽‍♀️ 🙍🏾‍♀️ 🙍🏿‍♀️ 🙍‍♂️ 🙍🏻‍♂️ 🙍🏼‍♂️ 🙍🏽‍♂️ 🙍🏾‍♂️ 🙍🏿‍♂️	person frowning|gesture|disappointed|frown|upset|frustrated|annoyed|disgruntled|disturbed	нахмурившийся человек|лицо|расстроен|обида|хмурый|печаль|грусть|грустит|грущу
+🙎	🙎🏻 🙎🏼 🙎🏽 🙎🏾 🙎🏿 🙎‍♀️ 🙎🏻‍♀️ 🙎🏼‍♀️ 🙎🏽‍♀️ 🙎🏾‍♀️ 🙎🏿‍♀️ 🙎‍♂️ 🙎🏻‍♂️ 🙎🏼‍♂️ 🙎🏽‍♂️ 🙎🏾‍♂️ 🙎🏿‍♂️	person pouting|disappointed|frown|upset|grimace|downtrodden|scowl|sulk|whine	обиженный человек|надоело|расстроен|раздражение|губы|огорчен|зол|обижен|надуть
+🧏	🧏🏻 🧏🏼 🧏🏽 🧏🏾 🧏🏿 🧏‍♀️ 🧏🏻‍♀️ 🧏🏼‍♀️ 🧏🏽‍♀️ 🧏🏾‍♀️ 🧏🏿‍♀️ 🧏‍♂️ 🧏🏻‍♂️ 🧏🏼‍♂️ 🧏🏽‍♂️ 🧏🏾‍♂️ 🧏🏿‍♂️	deaf person|accessibility|gesture|ear|hear	глухой человек|ухо|язык|слышать|немой|жестов|сурдопереводчик
+💆	💆🏻 💆🏼 💆🏽 💆🏾 💆🏿 💆‍♀️ 💆🏻‍♀️ 💆🏼‍♀️ 💆🏽‍♀️ 💆🏾‍♀️ 💆🏿‍♀️ 💆‍♂️ 💆🏻‍♂️ 💆🏼‍♂️ 💆🏽‍♂️ 💆🏾‍♂️ 💆🏿‍♂️	person getting massage|face|relax|spa|headache|tension|relaxing|salon|soothe	человеку массируют лицо|салон|голова|массаж|массаж головы|массаж лица|спа|процедура
+💇	💇🏻 💇🏼 💇🏽 💇🏾 💇🏿 💇‍♀️ 💇🏻‍♀️ 💇🏼‍♀️ 💇🏽‍♀️ 💇🏾‍♀️ 💇🏿‍♀️ 💇‍♂️ 💇🏻‍♂️ 💇🏼‍♂️ 💇🏽‍♂️ 💇🏾‍♂️ 💇🏿‍♂️	person getting haircut|hair|groom|cut|beauty|chop|barber|style|cosmetology	человек у парикмахера|волосы|салон|красота|ножницы|стрижка|парикмахер|прическа|уход
+🧖	🧖🏻 🧖🏼 🧖🏽 🧖🏾 🧖🏿 🧖‍♀️ 🧖🏻‍♀️ 🧖🏼‍♀️ 🧖🏽‍♀️ 🧖🏾‍♀️ 🧖🏿‍♀️ 🧖‍♂️ 🧖🏻‍♂️ 🧖🏼‍♂️ 🧖🏽‍♂️ 🧖🏾‍♂️ 🧖🏿‍♂️	person in steamy room|relax|spa|steam|day|luxurious|pamper|sauna|steambath	человек в бане|парная|сауна|паром|баня|париться|паровая|пропотеть|хамам
+🛀	🛀🏻 🛀🏼 🛀🏽 🛀🏾 🛀🏿	person taking bath|bathtub|tub	человек в ванне|вода|ванна|ванная
+🛌	🛌🏻 🛌🏼 🛌🏽 🛌🏾 🛌🏿	person in bed|good|night|tired|hotel|sleep|goodnight|nap|zzz	человек в кровати|ночь|гостиница|отель|сон|кровать|спит
+🧘	🧘🏻 🧘🏼 🧘🏽 🧘🏾 🧘🏿 🧘‍♀️ 🧘🏻‍♀️ 🧘🏼‍♀️ 🧘🏽‍♀️ 🧘🏾‍♀️ 🧘🏿‍♀️ 🧘‍♂️ 🧘🏻‍♂️ 🧘🏼‍♂️ 🧘🏽‍♂️ 🧘🏾‍♂️ 🧘🏿‍♂️	person in lotus position|relax|meditation|cross|peace|serenity|zen|legged|legs	человек в позе лотоса|йога|медитация|расслабление|лотос|поза
+🧍	🧍🏻 🧍🏼 🧍🏽 🧍🏾 🧍🏿 🧍‍♀️ 🧍🏻‍♀️ 🧍🏼‍♀️ 🧍🏽‍♀️ 🧍🏾‍♀️ 🧍🏿‍♀️ 🧍‍♂️ 🧍🏻‍♂️ 🧍🏼‍♂️ 🧍🏽‍♂️ 🧍🏾‍♂️ 🧍🏿‍♂️	person standing|stand	человек стоит|стоя|стоять
+🤸	🤸🏻 🤸🏼 🤸🏽 🤸🏾 🤸🏿 🤸‍♀️ 🤸🏻‍♀️ 🤸🏼‍♀️ 🤸🏽‍♀️ 🤸🏾‍♀️ 🤸🏿‍♀️ 🤸‍♂️ 🤸🏻‍♂️ 🤸🏼‍♂️ 🤸🏽‍♂️ 🤸🏾‍♂️ 🤸🏿‍♂️	person cartwheeling|flip|excited|happy|active|cartwheel|gymnastics|somersault	акробатический трюк|человек|спорт|акробатика|гимнастика|колесо|активный|вверх ногами|счастливый
+🧎	🧎🏻 🧎🏼 🧎🏽 🧎🏾 🧎🏿 🧎‍➡️ 🧎🏻‍➡️ 🧎🏼‍➡️ 🧎🏽‍➡️ 🧎🏾‍➡️ 🧎🏿‍➡️ 🧎‍♀️ 🧎🏻‍♀️ 🧎🏼‍♀️ 🧎🏽‍♀️ 🧎🏾‍♀️ 🧎🏿‍♀️ 🧎‍♀️‍➡️ 🧎🏻‍♀️‍➡️ 🧎🏼‍♀️‍➡️ 🧎🏽‍♀️‍➡️ 🧎🏾‍♀️‍➡️ 🧎🏿‍♀️‍➡️ 🧎‍♂️ 🧎🏻‍♂️ 🧎🏼‍♂️ 🧎🏽‍♂️ 🧎🏾‍♂️ 🧎🏿‍♂️ 🧎‍♂️‍➡️ 🧎🏻‍♂️‍➡️ 🧎🏼‍♂️‍➡️ 🧎🏽‍♂️‍➡️ 🧎🏾‍♂️‍➡️ 🧎🏿‍♂️‍➡️	person kneeling|kneel|knees	человек на коленях|колени|йога|сидеть
+🧑‍🦼	🧑🏻‍🦼 🧑🏼‍🦼 🧑🏽‍🦼 🧑🏾‍🦼 🧑🏿‍🦼 🧑‍🦼‍➡️ 🧑🏻‍🦼‍➡️ 🧑🏼‍🦼‍➡️ 🧑🏽‍🦼‍➡️ 🧑🏾‍🦼‍➡️ 🧑🏿‍🦼‍➡️ 👩‍🦼 👩🏻‍🦼 👩🏼‍🦼 👩🏽‍🦼 👩🏾‍🦼 👩🏿‍🦼 👩‍🦼‍➡️ 👩🏻‍🦼‍➡️ 👩🏼‍🦼‍➡️ 👩🏽‍🦼‍➡️ 👩🏾‍🦼‍➡️ 👩🏿‍🦼‍➡️ 👨‍🦼 👨🏻‍🦼 👨🏼‍🦼 👨🏽‍🦼 👨🏾‍🦼 👨🏿‍🦼 👨‍🦼‍➡️ 👨🏻‍🦼‍➡️ 👨🏼‍🦼‍➡️ 👨🏽‍🦼‍➡️ 👨🏾‍🦼‍➡️ 👨🏿‍🦼‍➡️	person in motorized wheelchair|accessibility	человек в кресле-коляске с мотором|инвалид|инвалидная коляска|человек в кресле-коляске с мотором
+🧑‍🦽	🧑🏻‍🦽 🧑🏼‍🦽 🧑🏽‍🦽 🧑🏾‍🦽 🧑🏿‍🦽 🧑‍🦽‍➡️ 🧑🏻‍🦽‍➡️ 🧑🏼‍🦽‍➡️ 🧑🏽‍🦽‍➡️ 🧑🏾‍🦽‍➡️ 🧑🏿‍🦽‍➡️ 👩‍🦽 👩🏻‍🦽 👩🏼‍🦽 👩🏽‍🦽 👩🏾‍🦽 👩🏿‍🦽 👩‍🦽‍➡️ 👩🏻‍🦽‍➡️ 👩🏼‍🦽‍➡️ 👩🏽‍🦽‍➡️ 👩🏾‍🦽‍➡️ 👩🏿‍🦽‍➡️ 👨‍🦽 👨🏻‍🦽 👨🏼‍🦽 👨🏽‍🦽 👨🏾‍🦽 👨🏿‍🦽 👨‍🦽‍➡️ 👨🏻‍🦽‍➡️ 👨🏼‍🦽‍➡️ 👨🏽‍🦽‍➡️ 👨🏾‍🦽‍➡️ 👨🏿‍🦽‍➡️	person in manual wheelchair|accessibility	человек в кресле-коляске с ручным приводом|инвалид|инвалидная коляска|человек в кресле-коляске с ручным приводом
+🧑‍🦯	🧑🏻‍🦯 🧑🏼‍🦯 🧑🏽‍🦯 🧑🏾‍🦯 🧑🏿‍🦯 🧑‍🦯‍➡️ 🧑🏻‍🦯‍➡️ 🧑🏼‍🦯‍➡️ 🧑🏽‍🦯‍➡️ 🧑🏾‍🦯‍➡️ 🧑🏿‍🦯‍➡️ 👩‍🦯 👩🏻‍🦯 👩🏼‍🦯 👩🏽‍🦯 👩🏾‍🦯 👩🏿‍🦯 👩‍🦯‍➡️ 👩🏻‍🦯‍➡️ 👩🏼‍🦯‍➡️ 👩🏽‍🦯‍➡️ 👩🏾‍🦯‍➡️ 👩🏿‍🦯‍➡️ 👨‍🦯 👨🏻‍🦯 👨🏼‍🦯 👨🏽‍🦯 👨🏾‍🦯 👨🏿‍🦯 👨‍🦯‍➡️ 👨🏻‍🦯‍➡️ 👨🏼‍🦯‍➡️ 👨🏽‍🦯‍➡️ 👨🏾‍🦯‍➡️ 👨🏿‍🦯‍➡️	person with white cane|accessibility|blind|probing	человек с белой тростью|инвалид|слепой
+🚶	🚶🏻 🚶🏼 🚶🏽 🚶🏾 🚶🏿 🚶‍➡️ 🚶🏻‍➡️ 🚶🏼‍➡️ 🚶🏽‍➡️ 🚶🏾‍➡️ 🚶🏿‍➡️ 🚶‍♀️ 🚶🏻‍♀️ 🚶🏼‍♀️ 🚶🏽‍♀️ 🚶🏾‍♀️ 🚶🏿‍♀️ 🚶‍♀️‍➡️ 🚶🏻‍♀️‍➡️ 🚶🏼‍♀️‍➡️ 🚶🏽‍♀️‍➡️ 🚶🏾‍♀️‍➡️ 🚶🏿‍♀️‍➡️ 🚶‍♂️ 🚶🏻‍♂️ 🚶🏼‍♂️ 🚶🏽‍♂️ 🚶🏾‍♂️ 🚶🏿‍♂️ 🚶‍♂️‍➡️ 🚶🏻‍♂️‍➡️ 🚶🏼‍♂️‍➡️ 🚶🏽‍♂️‍➡️ 🚶🏾‍♂️‍➡️ 🚶🏿‍♂️‍➡️	person walking|man|pedestrian|walk|amble|gait|hike|pace|stride	человек идет|дорога|ходьба|прогулка|тротуар|гулять
+🏃	🏃🏻 🏃🏼 🏃🏽 🏃🏾 🏃🏿 🏃‍➡️ 🏃🏻‍➡️ 🏃🏼‍➡️ 🏃🏽‍➡️ 🏃🏾‍➡️ 🏃🏿‍➡️ 🏃‍♀️ 🏃🏻‍♀️ 🏃🏼‍♀️ 🏃🏽‍♀️ 🏃🏾‍♀️ 🏃🏿‍♀️ 🏃‍♀️‍➡️ 🏃🏻‍♀️‍➡️ 🏃🏼‍♀️‍➡️ 🏃🏽‍♀️‍➡️ 🏃🏾‍♀️‍➡️ 🏃🏿‍♀️‍➡️ 🏃‍♂️ 🏃🏻‍♂️ 🏃🏼‍♂️ 🏃🏽‍♂️ 🏃🏾‍♂️ 🏃🏿‍♂️ 🏃‍♂️‍➡️ 🏃🏻‍♂️‍➡️ 🏃🏼‍♂️‍➡️ 🏃🏽‍♂️‍➡️ 🏃🏾‍♂️‍➡️ 🏃🏿‍♂️‍➡️	person running|racing|fast|speed|move|race|hurry|marathon|quick	человек бежит|спорт|бег|марафон|трусцой
+⛹️	⛹🏻 ⛹🏼 ⛹🏽 ⛹🏾 ⛹🏿 ⛹️‍♀️ ⛹🏻‍♀️ ⛹🏼‍♀️ ⛹🏽‍♀️ ⛹🏾‍♀️ ⛹🏿‍♀️ ⛹️‍♂️ ⛹🏻‍♂️ ⛹🏼‍♂️ ⛹🏽‍♂️ ⛹🏾‍♂️ ⛹🏿‍♂️	person bouncing ball|throw|athletic|basketball|net|championship|dribble|player	баскетболист|мяч|игра|баскетбол|ведение
+🤾	🤾🏻 🤾🏼 🤾🏽 🤾🏾 🤾🏿 🤾‍♀️ 🤾🏻‍♀️ 🤾🏼‍♀️ 🤾🏽‍♀️ 🤾🏾‍♀️ 🤾🏿‍♀️ 🤾‍♂️ 🤾🏻‍♂️ 🤾🏼‍♂️ 🤾🏽‍♂️ 🤾🏾‍♂️ 🤾🏿‍♂️	person playing handball|sport|ball|throw|catch|athletics|chuck|hurl|lob	гандбол|человек|спорт|мяч|спортсмен|бросок|гандболист
+🚴	🚴🏻 🚴🏼 🚴🏽 🚴🏾 🚴🏿 🚴‍♀️ 🚴🏻‍♀️ 🚴🏼‍♀️ 🚴🏽‍♀️ 🚴🏾‍♀️ 🚴🏿‍♀️ 🚴‍♂️ 🚴🏻‍♂️ 🚴🏼‍♂️ 🚴🏽‍♂️ 🚴🏾‍♂️ 🚴🏿‍♂️	person biking|sport|riding|bike|bicycle|cycle|cyclist|bicyclist	велосипедист|человек|спорт|велосипед|педали|кататься|велоспорт
+🚵	🚵🏻 🚵🏼 🚵🏽 🚵🏾 🚵🏿 🚵‍♀️ 🚵🏻‍♀️ 🚵🏼‍♀️ 🚵🏽‍♀️ 🚵🏾‍♀️ 🚵🏿‍♀️ 🚵‍♂️ 🚵🏻‍♂️ 🚵🏼‍♂️ 🚵🏽‍♂️ 🚵🏾‍♂️ 🚵🏿‍♂️	person mountain biking|sport|riding|bike|bicycle|cycle|cyclist|bicyclist	человек на горном велосипеде|спорт|велосипед|педали|горы|байк|велик|горный|соревнование
+🧗	🧗🏻 🧗🏼 🧗🏽 🧗🏾 🧗🏿 🧗‍♀️ 🧗🏻‍♀️ 🧗🏼‍♀️ 🧗🏽‍♀️ 🧗🏾‍♀️ 🧗🏿‍♀️ 🧗‍♂️ 🧗🏻‍♂️ 🧗🏼‍♂️ 🧗🏽‍♂️ 🧗🏾‍♂️ 🧗🏿‍♂️	person climbing|up|rock|mountain|climb|scale|climber	человек взбирается по скале|скала|гора|подъем|альпинистка|взбираться|восхождение|скалолазание
+🏋️	🏋🏻 🏋🏼 🏋🏽 🏋🏾 🏋🏿 🏋️‍♀️ 🏋🏻‍♀️ 🏋🏼‍♀️ 🏋🏽‍♀️ 🏋🏾‍♀️ 🏋🏿‍♀️ 🏋️‍♂️ 🏋🏻‍♂️ 🏋🏼‍♂️ 🏋🏽‍♂️ 🏋🏾‍♂️ 🏋🏿‍♂️	person lifting weights|bodybuilder|weight|workout|barbell|deadlift|lifter|powerlifting|weightlifter	тяжелоатлет|атлет|атлетика|вес|помост|тяжелая|штанга
+🤼	🤼🏻 🧑🏻‍🫯‍🧑🏼 🧑🏻‍🫯‍🧑🏽 🧑🏻‍🫯‍🧑🏾 🧑🏻‍🫯‍🧑🏿 🧑🏼‍🫯‍🧑🏻 🤼🏼 🧑🏼‍🫯‍🧑🏽 🧑🏼‍🫯‍🧑🏾 🧑🏼‍🫯‍🧑🏿 🧑🏽‍🫯‍🧑🏻 🧑🏽‍🫯‍🧑🏼 🤼🏽 🧑🏽‍🫯‍🧑🏾 🧑🏽‍🫯‍🧑🏿 🧑🏾‍🫯‍🧑🏻 🧑🏾‍🫯‍🧑🏼 🧑🏾‍🫯‍🧑🏽 🤼🏾 🧑🏾‍🫯‍🧑🏿 🧑🏿‍🫯‍🧑🏻 🧑🏿‍🫯‍🧑🏼 🧑🏿‍🫯‍🧑🏽 🧑🏿‍🫯‍🧑🏾 🤼🏿	people wrestling|ring|wrestle|combat|duel|grapple|tournament	борцы|человек|спорт|борьба|спарринг|бороться|драка|рестлинг|ринг
+🤼‍♂️	🤼🏻‍♂️ 👨🏻‍🫯‍👨🏼 👨🏻‍🫯‍👨🏽 👨🏻‍🫯‍👨🏾 👨🏻‍🫯‍👨🏿 👨🏼‍🫯‍👨🏻 🤼🏼‍♂️ 👨🏼‍🫯‍👨🏽 👨🏼‍🫯‍👨🏾 👨🏼‍🫯‍👨🏿 👨🏽‍🫯‍👨🏻 👨🏽‍🫯‍👨🏼 🤼🏽‍♂️ 👨🏽‍🫯‍👨🏾 👨🏽‍🫯‍👨🏿 👨🏾‍🫯‍👨🏻 👨🏾‍🫯‍👨🏼 👨🏾‍🫯‍👨🏽 🤼🏾‍♂️ 👨🏾‍🫯‍👨🏿 👨🏿‍🫯‍👨🏻 👨🏿‍🫯‍👨🏼 👨🏿‍🫯‍👨🏽 👨🏿‍🫯‍👨🏾 🤼🏿‍♂️	men wrestling|ring|wrestle|combat|duel|grapple|tournament	мужчины-борцы|мужчина|спорт|борьба|мужчины-борцы
+🤼‍♀️	🤼🏻‍♀️ 👩🏻‍🫯‍👩🏼 👩🏻‍🫯‍👩🏽 👩🏻‍🫯‍👩🏾 👩🏻‍🫯‍👩🏿 👩🏼‍🫯‍👩🏻 🤼🏼‍♀️ 👩🏼‍🫯‍👩🏽 👩🏼‍🫯‍👩🏾 👩🏼‍🫯‍👩🏿 👩🏽‍🫯‍👩🏻 👩🏽‍🫯‍👩🏼 🤼🏽‍♀️ 👩🏽‍🫯‍👩🏾 👩🏽‍🫯‍👩🏿 👩🏾‍🫯‍👩🏻 👩🏾‍🫯‍👩🏼 👩🏾‍🫯‍👩🏽 🤼🏾‍♀️ 👩🏾‍🫯‍👩🏿 👩🏿‍🫯‍👩🏻 👩🏿‍🫯‍👩🏼 👩🏿‍🫯‍👩🏽 👩🏿‍🫯‍👩🏾 🤼🏿‍♀️	women wrestling|ring|wrestle|combat|duel|grapple|tournament	женщины-борцы|спорт|борьба|спарринг|борчихи
+🤹	🤹🏻 🤹🏼 🤹🏽 🤹🏾 🤹🏿 🤹‍♀️ 🤹🏻‍♀️ 🤹🏼‍♀️ 🤹🏽‍♀️ 🤹🏾‍♀️ 🤹🏿‍♀️ 🤹‍♂️ 🤹🏻‍♂️ 🤹🏼‍♂️ 🤹🏽‍♂️ 🤹🏾‍♂️ 🤹🏿‍♂️	person juggling|balance|handle|act|balancing|juggle|manage|multitask|skill	жонглер|многозадачность|жонглирование|навык|равновесие
+🏌️	🏌🏻 🏌🏼 🏌🏽 🏌🏾 🏌🏿 🏌️‍♀️ 🏌🏻‍♀️ 🏌🏼‍♀️ 🏌🏽‍♀️ 🏌🏾‍♀️ 🏌🏿‍♀️ 🏌️‍♂️ 🏌🏻‍♂️ 🏌🏼‍♂️ 🏌🏽‍♂️ 🏌🏾‍♂️ 🏌🏿‍♂️	person golfing|ball|green|golf|birdie|driving|caddy|pga|putt	гольфист|удар|клюшка|гольф|игрок
+🏇	🏇🏻 🏇🏼 🏇🏽 🏇🏾 🏇🏿	horse racing|sport|riding|racehorse|jockey	скачки|спорт|конь|бега|жокей|ипподром|конный|лошади|ставки
+🤺		person fencing|fencer|sword	фехтовальщик|человек|спорт|рапира|фехтование|шпага
+⛷️		skier|snow|ski	горные лыжи|человек|спортсмен|склон|скорость|горнолыжный
+🏂	🏂🏻 🏂🏼 🏂🏽 🏂🏾 🏂🏿	snowboarder|sport|snow|ski|snowboard	сноубордист|спорт|спортсмен|горы|снег|склон|сноуборд
+🪂		parachute|hang-glide|parasail|skydive	парашют|крыло|параглайд|парасейл|парашютист|скайдайв
+🏄	🏄🏻 🏄🏼 🏄🏽 🏄🏾 🏄🏿 🏄‍♀️ 🏄🏻‍♀️ 🏄🏼‍♀️ 🏄🏽‍♀️ 🏄🏾‍♀️ 🏄🏿‍♀️ 🏄‍♂️ 🏄🏻‍♂️ 🏄🏼‍♂️ 🏄🏽‍♂️ 🏄🏾‍♂️ 🏄🏿‍♂️	person surfing|sport|ocean|beach|surf|surfer|swell|waves	серфинг|спорт|вода|доска|волны
+🚣	🚣🏻 🚣🏼 🚣🏽 🚣🏾 🚣🏿 🚣‍♀️ 🚣🏻‍♀️ 🚣🏼‍♀️ 🚣🏽‍♀️ 🚣🏾‍♀️ 🚣🏿‍♀️ 🚣‍♂️ 🚣🏻‍♂️ 🚣🏼‍♂️ 🚣🏽‍♂️ 🚣🏾‍♂️ 🚣🏿‍♂️	person rowing boat|fishing|canoe|lake|paddle|cruise|oar|raft|river	гребля|вода|лодка|море|весла
+🏊	🏊🏻 🏊🏼 🏊🏽 🏊🏾 🏊🏿 🏊‍♀️ 🏊🏻‍♀️ 🏊🏼‍♀️ 🏊🏽‍♀️ 🏊🏾‍♀️ 🏊🏿‍♀️ 🏊‍♂️ 🏊🏻‍♂️ 🏊🏼‍♂️ 🏊🏽‍♂️ 🏊🏾‍♂️ 🏊🏿‍♂️	person swimming|sport|swim|freestyle|swimmer|triathlon	плавание|спорт|вода|спортсмен|море|пловец|бассейн|водный спорт|плыть
+🤽	🤽🏻 🤽🏼 🤽🏽 🤽🏾 🤽🏿 🤽‍♀️ 🤽🏻‍♀️ 🤽🏼‍♀️ 🤽🏽‍♀️ 🤽🏾‍♀️ 🤽🏿‍♀️ 🤽‍♂️ 🤽🏻‍♂️ 🤽🏼‍♂️ 🤽🏽‍♂️ 🤽🏾‍♂️ 🤽🏿‍♂️	person playing water polo|sport|swimming|waterpolo	водное поло|человек|спорт|вода
+🧜	🧜🏻 🧜🏼 🧜🏽 🧜🏾 🧜🏿 🧜‍♀️ 🧜🏻‍♀️ 🧜🏼‍♀️ 🧜🏽‍♀️ 🧜🏾‍♀️ 🧜🏿‍♀️ 🧜‍♂️ 🧜🏻‍♂️ 🧜🏼‍♂️ 🧜🏽‍♂️ 🧜🏾‍♂️ 🧜🏿‍♂️	merperson|fairytale|ocean|folklore|creature|sea|siren|trident	русалка|сказка|полурыба|тритон|ариэль|морские существа|русалочка|ундина
+🧚	🧚🏻 🧚🏼 🧚🏽 🧚🏾 🧚🏿 🧚‍♀️ 🧚🏻‍♀️ 🧚🏼‍♀️ 🧚🏽‍♀️ 🧚🏾‍♀️ 🧚🏿‍♀️ 🧚‍♂️ 🧚🏻‍♂️ 🧚🏼‍♂️ 🧚🏽‍♂️ 🧚🏾‍♂️ 🧚🏿‍♂️	fairy|person|fantasy|tale|fairytale|myth|wings|pixie	фея|фэнтези|сказка|крылья|динь-динь|титания|крылышки|оберон|пак
+🧞	🧞‍♀️ 🧞‍♂️	genie|fantasy|myth|lamp|rub|djinn|jinn|wishes	джинн|сказка|лампа|потереть
+🧝	🧝🏻 🧝🏼 🧝🏽 🧝🏾 🧝🏿 🧝‍♀️ 🧝🏻‍♀️ 🧝🏼‍♀️ 🧝🏽‍♀️ 🧝🏾‍♀️ 🧝🏿‍♀️ 🧝‍♂️ 🧝🏻‍♂️ 🧝🏼‍♂️ 🧝🏽‍♂️ 🧝🏾‍♂️ 🧝🏿‍♂️	elf|fantasy|magic|myth|folklore|elves|enchantment|magical	эльф|уши|фэнтези|сказка|магия
+🧙	🧙🏻 🧙🏼 🧙🏽 🧙🏾 🧙🏿 🧙‍♀️ 🧙🏻‍♀️ 🧙🏼‍♀️ 🧙🏽‍♀️ 🧙🏾‍♀️ 🧙🏿‍♀️ 🧙‍♂️ 🧙🏻‍♂️ 🧙🏼‍♂️ 🧙🏽‍♂️ 🧙🏾‍♂️ 🧙🏿‍♂️	mage|fantasy|magic|play|witch|wizard|sorcerer|sorceress|sorcery	маг|магия|волшебник|чародей|заклинание|колдун
+🧛	🧛🏻 🧛🏼 🧛🏽 🧛🏾 🧛🏿 🧛‍♀️ 🧛🏻‍♀️ 🧛🏼‍♀️ 🧛🏽‍♀️ 🧛🏾‍♀️ 🧛🏿‍♀️ 🧛‍♂️ 🧛🏻‍♂️ 🧛🏼‍♂️ 🧛🏽‍♂️ 🧛🏾‍♂️ 🧛🏿‍♂️	vampire|halloween|scary|teeth|blood|undead|fangs|supernatural|dracula	вампир|зубы|кровь|дракула|граф|кровопийца|упырь
+🧟	🧟‍♀️ 🧟‍♂️	zombie|walking|halloween|scary|undead|dead|apocalypse|horror	зомби|страх|ужас|живой|мертвец|хэллоуин|апокалипсис|страшилка
+🧌		troll|fantasy|fairy|tale|monster|trolling	тролль|сказка|монстр|чудовище|чудище|троллинг
+🫈		hairy creature|forest|bigfoot|cryptid|giant|sasquatch|woodwose|yeti	снежный человек|монстр|великан|волосатый|йети|криптид
+🦸	🦸🏻 🦸🏼 🦸🏽 🦸🏾 🦸🏿 🦸‍♀️ 🦸🏻‍♀️ 🦸🏼‍♀️ 🦸🏽‍♀️ 🦸🏾‍♀️ 🦸🏿‍♀️ 🦸‍♂️ 🦸🏻‍♂️ 🦸🏼‍♂️ 🦸🏽‍♂️ 🦸🏾‍♂️ 🦸🏿‍♂️	superhero|good|superpower|hero	супергерой|суперсила|героиня|герой|супервумен|супермен|бэтмен|сильная
+🦹	🦹🏻 🦹🏼 🦹🏽 🦹🏾 🦹🏿 🦹‍♀️ 🦹🏻‍♀️ 🦹🏼‍♀️ 🦹🏽‍♀️ 🦹🏾‍♀️ 🦹🏿‍♀️ 🦹‍♂️ 🦹🏻‍♂️ 🦹🏼‍♂️ 🦹🏽‍♂️ 🦹🏾‍♂️ 🦹🏿‍♂️	supervillain|superpower|bad|evil|criminal|villain	суперзлодей|суперсила|зло|вампир|дракула|злодей|плохой|преступник
+🧑‍🎄	🧑🏻‍🎄 🧑🏼‍🎄 🧑🏽‍🎄 🧑🏾‍🎄 🧑🏿‍🎄 🤶 🤶🏻 🤶🏼 🤶🏽 🤶🏾 🤶🏿 🎅 🎅🏻 🎅🏼 🎅🏽 🎅🏾 🎅🏿	mx claus|fantasy|fairy|tale|celebration|christmas|holiday|merry|santa	санта|новый год|рождество|дед мороз|клаус
+🥷	🥷🏻 🥷🏼 🥷🏽 🥷🏾 🥷🏿	ninja|person|secret|sly|fight|hidden|soldier|stealth|war	ниндзя|человек|солдат|шпион|воин|диверсант|синоби|скрытный|убийца
+💂	💂🏻 💂🏼 💂🏽 💂🏾 💂🏿 💂‍♀️ 💂🏻‍♀️ 💂🏼‍♀️ 💂🏽‍♀️ 💂🏾‍♀️ 💂🏿‍♀️ 💂‍♂️ 💂🏻‍♂️ 💂🏼‍♂️ 💂🏽‍♂️ 💂🏾‍♂️ 💂🏿‍♂️	guard|helmet|buckingham|london|palace	гвардеец|солдат|охрана|шапка|гвардия|караул|почетный|шлем
+🫅	🫅🏻 🫅🏼 🫅🏽 🫅🏾 🫅🏿 👸 👸🏻 👸🏼 👸🏽 👸🏾 👸🏿 🤴 🤴🏻 🤴🏼 🤴🏽 🤴🏾 🤴🏿	person with crown|royal|royalty|monarch|noble|regal	человек с короной|король|монарх|царь|владыка|власть|князь|правитель|престол
+🤵	🤵🏻 🤵🏼 🤵🏽 🤵🏾 🤵🏿 🤵‍♀️ 🤵🏻‍♀️ 🤵🏼‍♀️ 🤵🏽‍♀️ 🤵🏾‍♀️ 🤵🏿‍♀️ 🤵‍♂️ 🤵🏻‍♂️ 🤵🏼‍♂️ 🤵🏽‍♂️ 🤵🏾‍♂️ 🤵🏿‍♂️	person in tuxedo|wedding|formal	жених|мужчина|человек|смокинг|мужчина в смокинге|человек в смокинге
+👰	👰🏻 👰🏼 👰🏽 👰🏾 👰🏿 👰‍♀️ 👰🏻‍♀️ 👰🏼‍♀️ 👰🏽‍♀️ 👰🏾‍♀️ 👰🏿‍♀️ 👰‍♂️ 👰🏻‍♂️ 👰🏼‍♂️ 👰🏽‍♂️ 👰🏾‍♂️ 👰🏿‍♂️	person with veil|wedding	невеста|фата|свадьба
+🧑‍🚀	🧑🏻‍🚀 🧑🏼‍🚀 🧑🏽‍🚀 🧑🏾‍🚀 🧑🏿‍🚀 👩‍🚀 👩🏻‍🚀 👩🏼‍🚀 👩🏽‍🚀 👩🏾‍🚀 👩🏿‍🚀 👨‍🚀 👨🏻‍🚀 👨🏼‍🚀 👨🏽‍🚀 👨🏾‍🚀 👨🏿‍🚀	astronaut|space|rocket	космонавт|астронавт|ракета
+👷	👷🏻 👷🏼 👷🏽 👷🏾 👷🏿 👷‍♀️ 👷🏻‍♀️ 👷🏼‍♀️ 👷🏽‍♀️ 👷🏾‍♀️ 👷🏿‍♀️ 👷‍♂️ 👷🏻‍♂️ 👷🏼‍♂️ 👷🏽‍♂️ 👷🏾‍♂️ 👷🏿‍♂️	construction worker|man|person|hat|build|work|fix|hardhat|rebuild	строитель|инженер|лицо|рабочий|каска|стройка|ремонт|строить|ремонтник
+👮	👮🏻 👮🏼 👮🏽 👮🏾 👮🏿 👮‍♀️ 👮🏻‍♀️ 👮🏼‍♀️ 👮🏽‍♀️ 👮🏾‍♀️ 👮🏿‍♀️ 👮‍♂️ 👮🏻‍♂️ 👮🏼‍♂️ 👮🏽‍♂️ 👮🏾‍♂️ 👮🏿‍♂️	police officer|law|over|apprehend|arrest|citation|cop|pulled|undercover	полицейский|закон|милиция|коп|органы|порядка|правоохранительные|блюститель
+🕵️	🕵🏻 🕵🏼 🕵🏽 🕵🏾 🕵🏿 🕵️‍♀️ 🕵🏻‍♀️ 🕵🏼‍♀️ 🕵🏽‍♀️ 🕵🏾‍♀️ 🕵🏿‍♀️ 🕵️‍♂️ 🕵🏻‍♂️ 🕵🏼‍♂️ 🕵🏽‍♂️ 🕵🏾‍♂️ 🕵🏿‍♂️	detective|spy|sleuth	детектив|расследование|шпион|ищейка|сыщик
+🧑‍✈️	🧑🏻‍✈️ 🧑🏼‍✈️ 🧑🏽‍✈️ 🧑🏾‍✈️ 🧑🏿‍✈️ 👩‍✈️ 👩🏻‍✈️ 👩🏼‍✈️ 👩🏽‍✈️ 👩🏾‍✈️ 👩🏿‍✈️ 👨‍✈️ 👨🏻‍✈️ 👨🏼‍✈️ 👨🏽‍✈️ 👨🏾‍✈️ 👨🏿‍✈️	pilot|plane	пилот|самолет|летчик
+🧑‍🔬	🧑🏻‍🔬 🧑🏼‍🔬 🧑🏽‍🔬 🧑🏾‍🔬 🧑🏿‍🔬 👩‍🔬 👩🏻‍🔬 👩🏼‍🔬 👩🏽‍🔬 👩🏾‍🔬 👩🏿‍🔬 👨‍🔬 👨🏻‍🔬 👨🏼‍🔬 👨🏽‍🔬 👨🏾‍🔬 👨🏿‍🔬	scientist|biologist|chemist|engineer|mathematician|physicist	ученый|инженер|наука|биолог|химик|физик
+🧑‍⚕️	🧑🏻‍⚕️ 🧑🏼‍⚕️ 🧑🏽‍⚕️ 🧑🏾‍⚕️ 🧑🏿‍⚕️ 👩‍⚕️ 👩🏻‍⚕️ 👩🏼‍⚕️ 👩🏽‍⚕️ 👩🏾‍⚕️ 👩🏿‍⚕️ 👨‍⚕️ 👨🏻‍⚕️ 👨🏼‍⚕️ 👨🏽‍⚕️ 👨🏾‍⚕️ 👨🏿‍⚕️	health worker|doctor|healthcare|nurse|therapist	медицинский работник|врач|доктор|медбрат|медицина|медсестра|терапевт
+🧑‍🔧	🧑🏻‍🔧 🧑🏼‍🔧 🧑🏽‍🔧 🧑🏾‍🔧 🧑🏿‍🔧 👩‍🔧 👩🏻‍🔧 👩🏼‍🔧 👩🏽‍🔧 👩🏾‍🔧 👩🏿‍🔧 👨‍🔧 👨🏻‍🔧 👨🏼‍🔧 👨🏽‍🔧 👨🏾‍🔧 👨🏿‍🔧	mechanic|plumber|electrician|tradesperson	механик|сантехник|электрик|специалист
+🧑‍🏭	🧑🏻‍🏭 🧑🏼‍🏭 🧑🏽‍🏭 🧑🏾‍🏭 🧑🏿‍🏭 👩‍🏭 👩🏻‍🏭 👩🏼‍🏭 👩🏽‍🏭 👩🏾‍🏭 👩🏿‍🏭 👨‍🏭 👨🏻‍🏭 👨🏼‍🏭 👨🏽‍🏭 👨🏾‍🏭 👨🏿‍🏭	factory worker|assembly|industrial	рабочий|завод|промышленность
+🧑‍🚒	🧑🏻‍🚒 🧑🏼‍🚒 🧑🏽‍🚒 🧑🏾‍🚒 🧑🏿‍🚒 👩‍🚒 👩🏻‍🚒 👩🏼‍🚒 👩🏽‍🚒 👩🏾‍🚒 👩🏿‍🚒 👨‍🚒 👨🏻‍🚒 👨🏼‍🚒 👨🏽‍🚒 👨🏾‍🚒 👨🏿‍🚒	firefighter|fire|firetruck	пожарный|пожарная машина
+🧑‍🌾	🧑🏻‍🌾 🧑🏼‍🌾 🧑🏽‍🌾 🧑🏾‍🌾 🧑🏿‍🌾 👩‍🌾 👩🏻‍🌾 👩🏼‍🌾 👩🏽‍🌾 👩🏾‍🌾 👩🏿‍🌾 👨‍🌾 👨🏻‍🌾 👨🏼‍🌾 👨🏽‍🌾 👨🏾‍🌾 👨🏿‍🌾	farmer|gardener|rancher	фермер|дачник|садовник|скотовод
+🧑‍🏫	🧑🏻‍🏫 🧑🏼‍🏫 🧑🏽‍🏫 🧑🏾‍🏫 🧑🏿‍🏫 👩‍🏫 👩🏻‍🏫 👩🏼‍🏫 👩🏽‍🏫 👩🏾‍🏫 👩🏿‍🏫 👨‍🏫 👨🏻‍🏫 👨🏼‍🏫 👨🏽‍🏫 👨🏾‍🏫 👨🏿‍🏫	teacher|instructor|lecturer|professor	педагог|профессор|инструктор|преподаватель|учитель
+🧑‍🎓	🧑🏻‍🎓 🧑🏼‍🎓 🧑🏽‍🎓 🧑🏾‍🎓 🧑🏿‍🎓 👩‍🎓 👩🏻‍🎓 👩🏼‍🎓 👩🏽‍🎓 👩🏾‍🎓 👩🏿‍🎓 👨‍🎓 👨🏻‍🎓 👨🏼‍🎓 👨🏽‍🎓 👨🏾‍🎓 👨🏿‍🎓	student|graduate	учащийся|выпускник|бакалавр|студент
+🧑‍💼	🧑🏻‍💼 🧑🏼‍💼 🧑🏽‍💼 🧑🏾‍💼 🧑🏿‍💼 👩‍💼 👩🏻‍💼 👩🏼‍💼 👩🏽‍💼 👩🏾‍💼 👩🏿‍💼 👨‍💼 👨🏻‍💼 👨🏼‍💼 👨🏽‍💼 👨🏾‍💼 👨🏿‍💼	office worker|business|architect|manager|white-collar	офисный работник|бизнес|офис|менеджер|белый воротничок
+🧑‍⚖️	🧑🏻‍⚖️ 🧑🏼‍⚖️ 🧑🏽‍⚖️ 🧑🏾‍⚖️ 🧑🏿‍⚖️ 👩‍⚖️ 👩🏻‍⚖️ 👩🏼‍⚖️ 👩🏽‍⚖️ 👩🏾‍⚖️ 👩🏿‍⚖️ 👨‍⚖️ 👨🏻‍⚖️ 👨🏼‍⚖️ 👨🏽‍⚖️ 👨🏾‍⚖️ 👨🏿‍⚖️	judge|law|justice|scales	судья|правосудие|весы|фемида
+🧑‍💻	🧑🏻‍💻 🧑🏼‍💻 🧑🏽‍💻 🧑🏾‍💻 🧑🏿‍💻 👩‍💻 👩🏻‍💻 👩🏼‍💻 👩🏽‍💻 👩🏾‍💻 👩🏿‍💻 👨‍💻 👨🏻‍💻 👨🏼‍💻 👨🏽‍💻 👨🏾‍💻 👨🏿‍💻	technologist|computer|coder|developer|inventor|software	инженер|ноутбук|технарь|программист|разработчик
+🧑‍🎤	🧑🏻‍🎤 🧑🏼‍🎤 🧑🏽‍🎤 🧑🏾‍🎤 🧑🏿‍🎤 👩‍🎤 👩🏻‍🎤 👩🏼‍🎤 👩🏽‍🎤 👩🏾‍🎤 👩🏿‍🎤 👨‍🎤 👨🏻‍🎤 👨🏼‍🎤 👨🏽‍🎤 👨🏾‍🎤 👨🏿‍🎤	singer|rock|star|actor|entertainer|rockstar	певец|звезда|рок|пение|актер|развлечения
+🧑‍🎨	🧑🏻‍🎨 🧑🏼‍🎨 🧑🏽‍🎨 🧑🏾‍🎨 🧑🏿‍🎨 👩‍🎨 👩🏻‍🎨 👩🏼‍🎨 👩🏽‍🎨 👩🏾‍🎨 👩🏿‍🎨 👨‍🎨 👨🏻‍🎨 👨🏼‍🎨 👨🏽‍🎨 👨🏾‍🎨 👨🏿‍🎨	artist|palette	художник|палитра|кисти
+🧑‍🍳	🧑🏻‍🍳 🧑🏼‍🍳 🧑🏽‍🍳 🧑🏾‍🍳 🧑🏿‍🍳 👩‍🍳 👩🏻‍🍳 👩🏼‍🍳 👩🏽‍🍳 👩🏾‍🍳 👩🏿‍🍳 👨‍🍳 👨🏻‍🍳 👨🏼‍🍳 👨🏽‍🍳 👨🏾‍🍳 👨🏿‍🍳	cook|chef	повар|шеф|шеф-повар
+👳	👳🏻 👳🏼 👳🏽 👳🏾 👳🏿 👳‍♀️ 👳🏻‍♀️ 👳🏼‍♀️ 👳🏽‍♀️ 👳🏾‍♀️ 👳🏿‍♀️ 👳‍♂️ 👳🏻‍♂️ 👳🏼‍♂️ 👳🏽‍♂️ 👳🏾‍♂️ 👳🏿‍♂️	person wearing turban	человек в тюрбане|религия|тюрбан|повязка|сикх|индус|ранение головы|чалма
+🧕	🧕🏻 🧕🏼 🧕🏽 🧕🏾 🧕🏿	woman with headscarf|head|bandana|hijab|kerchief|mantilla|tichel	женщина в платке|женщина с платком|закрытые волосы|мантилья|монахиня|монашка|платок|прикрытые волосы|тичел
+👲	👲🏻 👲🏼 👲🏽 👲🏾 👲🏿	person with skullcap|hat|cap|chinese|gua|guapi|mao|pi	мужчина в китайской шапке|человек|китай|шапка|китайский
+👼	👼🏻 👼🏼 👼🏽 👼🏾 👼🏿	baby angel|face|fantasy|fairy|tale|fairytale|church	ангелочек|фэнтези|дитя|крылья|младенец|ангел|нимб|лик
+👶	👶🏻 👶🏼 👶🏽 👶🏾 👶🏿	baby|newborn|young|pregnant|babies|children|infant|goo	младенец|ребенок|дитя|маленький|карапуз
+🧒	🧒🏻 🧒🏼 🧒🏽 🧒🏾 🧒🏿 👧 👧🏻 👧🏼 👧🏽 👧🏾 👧🏿 👦 👦🏻 👦🏼 👦🏽 👦🏾 👦🏿	child|young|bright-eyed|kid|younger|grandchild	ребенок|гендерно нейтральный|дитя|малыш
+🧑	🧑🏻 🧑🏼 🧑🏽 🧑🏾 🧑🏿 👩 👩🏻 👩🏼 👩🏽 👩🏾 👩🏿 👨 👨🏻 👨🏼 👨🏽 👨🏾 👨🏿	person|adult	взрослый|гендерно нейтральный|совершеннолетний
+🧓	🧓🏻 🧓🏼 🧓🏽 🧓🏾 🧓🏿 👵 👵🏻 👵🏼 👵🏽 👵🏾 👵🏿 👴 👴🏻 👴🏼 👴🏽 👴🏾 👴🏿	older person|adult|old|wise|elderly|grandparent	пожилой человек|гендерно нейтральный|старый|в возрасте
+🧑‍🦳	🧑🏻‍🦳 🧑🏼‍🦳 🧑🏽‍🦳 🧑🏾‍🦳 🧑🏿‍🦳 👩‍🦳 👩🏻‍🦳 👩🏼‍🦳 👩🏽‍🦳 👩🏾‍🦳 👩🏿‍🦳 👨‍🦳 👨🏻‍🦳 👨🏼‍🦳 👨🏽‍🦳 👨🏾‍🦳 👨🏿‍🦳	person: white hair|adult	взрослый: седые волосы|гендерно нейтральный|совершеннолетний
+🧑‍🦰	🧑🏻‍🦰 🧑🏼‍🦰 🧑🏽‍🦰 🧑🏾‍🦰 🧑🏿‍🦰 👩‍🦰 👩🏻‍🦰 👩🏼‍🦰 👩🏽‍🦰 👩🏾‍🦰 👩🏿‍🦰 👨‍🦰 👨🏻‍🦰 👨🏼‍🦰 👨🏽‍🦰 👨🏾‍🦰 👨🏿‍🦰	person: red hair|adult	взрослый: рыжие волосы|гендерно нейтральный|совершеннолетний
+👱	👱🏻 👱🏼 👱🏽 👱🏾 👱🏿 👱‍♀️ 👱🏻‍♀️ 👱🏼‍♀️ 👱🏽‍♀️ 👱🏾‍♀️ 👱🏿‍♀️ 👱‍♂️ 👱🏻‍♂️ 👱🏼‍♂️ 👱🏽‍♂️ 👱🏾‍♂️ 👱🏿‍♂️	person: blond hair|blond-haired|human	человек со светлыми волосами|мужчина|волосы|парень|блондин|молодой|мужское лицо|светлые
+🧑‍🦱	🧑🏻‍🦱 🧑🏼‍🦱 🧑🏽‍🦱 🧑🏾‍🦱 🧑🏿‍🦱 👩‍🦱 👩🏻‍🦱 👩🏼‍🦱 👩🏽‍🦱 👩🏾‍🦱 👩🏿‍🦱 👨‍🦱 👨🏻‍🦱 👨🏼‍🦱 👨🏽‍🦱 👨🏾‍🦱 👨🏿‍🦱	person: curly hair|adult	взрослый: кудрявые волосы|гендерно нейтральный|совершеннолетний
+🧑‍🦲	🧑🏻‍🦲 🧑🏼‍🦲 🧑🏽‍🦲 🧑🏾‍🦲 🧑🏿‍🦲 👩‍🦲 👩🏻‍🦲 👩🏼‍🦲 👩🏽‍🦲 👩🏾‍🦲 👩🏿‍🦲 👨‍🦲 👨🏻‍🦲 👨🏼‍🦲 👨🏽‍🦲 👨🏾‍🦲 👨🏿‍🦲	person: bald|adult	взрослый: без волос|гендерно нейтральный|совершеннолетний
+🧔	🧔🏻 🧔🏼 🧔🏽 🧔🏾 🧔🏿 🧔‍♀️ 🧔🏻‍♀️ 🧔🏼‍♀️ 🧔🏽‍♀️ 🧔🏾‍♀️ 🧔🏿‍♀️ 🧔‍♂️ 🧔🏻‍♂️ 🧔🏼‍♂️ 🧔🏽‍♂️ 🧔🏾‍♂️ 🧔🏿‍♂️	person: beard|bearded|whiskers	бородатый человек|мужчина|борода|бородач
+🕴️	🕴🏻 🕴🏼 🕴🏽 🕴🏾 🕴🏿	person in suit levitating|business	бизнесмен в воздухе|человек|бизнес|полет|костюм
+🧑‍🩰	🧑🏻‍🩰 🧑🏼‍🩰 🧑🏽‍🩰 🧑🏾‍🩰 🧑🏿‍🩰	ballet dancer	артист балета|танец|танцор|сцена|балерина|балет|искусство|пуанты
+💃	💃🏻 💃🏼 💃🏽 💃🏾 💃🏿	woman dancing|dancer|dance|elegant|festive|salsa|flair|flamenco|groove	танцующая женщина|человек|красота|танцы|движения|дискотека|красное платье|танцовщица
+🕺	🕺🏻 🕺🏼 🕺🏽 🕺🏾 🕺🏿	man dancing|dancer|dance|elegant|festive|salsa|flair|flamenco|groove	танцующий мужчина|человек|танец|красота|танцы|движения
+👯	👯🏻 🧑🏻‍🐰‍🧑🏼 🧑🏻‍🐰‍🧑🏽 🧑🏻‍🐰‍🧑🏾 🧑🏻‍🐰‍🧑🏿 🧑🏼‍🐰‍🧑🏻 👯🏼 🧑🏼‍🐰‍🧑🏽 🧑🏼‍🐰‍🧑🏾 🧑🏼‍🐰‍🧑🏿 🧑🏽‍🐰‍🧑🏻 🧑🏽‍🐰‍🧑🏼 👯🏽 🧑🏽‍🐰‍🧑🏾 🧑🏽‍🐰‍🧑🏿 🧑🏾‍🐰‍🧑🏻 🧑🏾‍🐰‍🧑🏼 🧑🏾‍🐰‍🧑🏽 👯🏾 🧑🏾‍🐰‍🧑🏿 🧑🏿‍🐰‍🧑🏻 🧑🏿‍🐰‍🧑🏼 🧑🏿‍🐰‍🧑🏽 🧑🏿‍🐰‍🧑🏾 👯🏿	people with bunny ears|bff|bestie|double|ear|dancer|party|identical|partying	люди с ушами кролика|танец|уши|вечеринка|кролик|кордебалет|двое|двойняшки|близкие
+👯‍♂️	👯🏻‍♂️ 👨🏻‍🐰‍👨🏼 👨🏻‍🐰‍👨🏽 👨🏻‍🐰‍👨🏾 👨🏻‍🐰‍👨🏿 👨🏼‍🐰‍👨🏻 👯🏼‍♂️ 👨🏼‍🐰‍👨🏽 👨🏼‍🐰‍👨🏾 👨🏼‍🐰‍👨🏿 👨🏽‍🐰‍👨🏻 👨🏽‍🐰‍👨🏼 👯🏽‍♂️ 👨🏽‍🐰‍👨🏾 👨🏽‍🐰‍👨🏿 👨🏾‍🐰‍👨🏻 👨🏾‍🐰‍👨🏼 👨🏾‍🐰‍👨🏽 👯🏾‍♂️ 👨🏾‍🐰‍👨🏿 👨🏿‍🐰‍👨🏻 👨🏿‍🐰‍👨🏼 👨🏿‍🐰‍👨🏽 👨🏿‍🐰‍👨🏾 👯🏿‍♂️	men with bunny ears|bff|bestie|people|double|ear|dancer|party|identical	мужчины с ушами кролика|танец|уши|вечеринка|кролик|кордебалет|уши кролика|танцор
+👯‍♀️	👯🏻‍♀️ 👩🏻‍🐰‍👩🏼 👩🏻‍🐰‍👩🏽 👩🏻‍🐰‍👩🏾 👩🏻‍🐰‍👩🏿 👩🏼‍🐰‍👩🏻 👯🏼‍♀️ 👩🏼‍🐰‍👩🏽 👩🏼‍🐰‍👩🏾 👩🏼‍🐰‍👩🏿 👩🏽‍🐰‍👩🏻 👩🏽‍🐰‍👩🏼 👯🏽‍♀️ 👩🏽‍🐰‍👩🏾 👩🏽‍🐰‍👩🏿 👩🏾‍🐰‍👩🏻 👩🏾‍🐰‍👩🏼 👩🏾‍🐰‍👩🏽 👯🏾‍♀️ 👩🏾‍🐰‍👩🏿 👩🏿‍🐰‍👩🏻 👩🏿‍🐰‍👩🏼 👩🏿‍🐰‍👩🏽 👩🏿‍🐰‍👩🏾 👯🏿‍♀️	women with bunny ears|bff|bestie|people|double|ear|dancer|party|identical	женщины с ушами кролика|танец|уши|вечеринка|кролик|кордебалет|уши кролика
+🧑‍🤝‍🧑	🧑🏻‍🤝‍🧑🏻 🧑🏻‍🤝‍🧑🏼 🧑🏻‍🤝‍🧑🏽 🧑🏻‍🤝‍🧑🏾 🧑🏻‍🤝‍🧑🏿 🧑🏼‍🤝‍🧑🏻 🧑🏼‍🤝‍🧑🏼 🧑🏼‍🤝‍🧑🏽 🧑🏼‍🤝‍🧑🏾 🧑🏼‍🤝‍🧑🏿 🧑🏽‍🤝‍🧑🏻 🧑🏽‍🤝‍🧑🏼 🧑🏽‍🤝‍🧑🏽 🧑🏽‍🤝‍🧑🏾 🧑🏽‍🤝‍🧑🏿 🧑🏾‍🤝‍🧑🏻 🧑🏾‍🤝‍🧑🏼 🧑🏾‍🤝‍🧑🏽 🧑🏾‍🤝‍🧑🏾 🧑🏾‍🤝‍🧑🏿 🧑🏿‍🤝‍🧑🏻 🧑🏿‍🤝‍🧑🏼 🧑🏿‍🤝‍🧑🏽 🧑🏿‍🤝‍🧑🏾 🧑🏿‍🤝‍🧑🏿	people holding hands|hand|dating|bae|couple|bff|bestie|hold|flirt	люди, держащиеся за руки|пара|друзья|семья|держаться|лучшие
+👭	👭🏻 👩🏻‍🤝‍👩🏼 👩🏻‍🤝‍👩🏽 👩🏻‍🤝‍👩🏾 👩🏻‍🤝‍👩🏿 👩🏼‍🤝‍👩🏻 👭🏼 👩🏼‍🤝‍👩🏽 👩🏼‍🤝‍👩🏾 👩🏼‍🤝‍👩🏿 👩🏽‍🤝‍👩🏻 👩🏽‍🤝‍👩🏼 👭🏽 👩🏽‍🤝‍👩🏾 👩🏽‍🤝‍👩🏿 👩🏾‍🤝‍👩🏻 👩🏾‍🤝‍👩🏼 👩🏾‍🤝‍👩🏽 👭🏾 👩🏾‍🤝‍👩🏿 👩🏿‍🤝‍👩🏻 👩🏿‍🤝‍👩🏼 👩🏿‍🤝‍👩🏽 👩🏿‍🤝‍👩🏾 👭🏿	women holding hands|hand|dating|bae|couple|bff|bestie|hold|flirt	две женщины|пара|руки|держаться за руки|лучшие подруги|подружки|сестры
+👬	👬🏻 👨🏻‍🤝‍👨🏼 👨🏻‍🤝‍👨🏽 👨🏻‍🤝‍👨🏾 👨🏻‍🤝‍👨🏿 👨🏼‍🤝‍👨🏻 👬🏼 👨🏼‍🤝‍👨🏽 👨🏼‍🤝‍👨🏾 👨🏼‍🤝‍👨🏿 👨🏽‍🤝‍👨🏻 👨🏽‍🤝‍👨🏼 👬🏽 👨🏽‍🤝‍👨🏾 👨🏽‍🤝‍👨🏿 👨🏾‍🤝‍👨🏻 👨🏾‍🤝‍👨🏼 👨🏾‍🤝‍👨🏽 👬🏾 👨🏾‍🤝‍👨🏿 👨🏿‍🤝‍👨🏻 👨🏿‍🤝‍👨🏼 👨🏿‍🤝‍👨🏽 👨🏿‍🤝‍👨🏾 👬🏿	men holding hands|hand|dating|bae|couple|bff|bestie|hold|flirt	двое мужчин|пара|друзья|двойняшки|близнецы|дружба|мужчины|братья
+👫	👫🏻 👩🏻‍🤝‍👨🏼 👩🏻‍🤝‍👨🏽 👩🏻‍🤝‍👨🏾 👩🏻‍🤝‍👨🏿 👩🏼‍🤝‍👨🏻 👫🏼 👩🏼‍🤝‍👨🏽 👩🏼‍🤝‍👨🏾 👩🏼‍🤝‍👨🏿 👩🏽‍🤝‍👨🏻 👩🏽‍🤝‍👨🏼 👫🏽 👩🏽‍🤝‍👨🏾 👩🏽‍🤝‍👨🏿 👩🏾‍🤝‍👨🏻 👩🏾‍🤝‍👨🏼 👩🏾‍🤝‍👨🏽 👫🏾 👩🏾‍🤝‍👨🏿 👩🏿‍🤝‍👨🏻 👩🏿‍🤝‍👨🏼 👩🏿‍🤝‍👨🏽 👩🏿‍🤝‍👨🏾 👫🏿	woman and man holding hands|hand|dating|bae|couple|bff|bestie|hold|flirt	мужчина и женщина|пара|руки|свидание|друзья|держаться за руки|флирт
+💏	💏🏻 🧑🏻‍❤️‍💋‍🧑🏼 🧑🏻‍❤️‍💋‍🧑🏽 🧑🏻‍❤️‍💋‍🧑🏾 🧑🏻‍❤️‍💋‍🧑🏿 🧑🏼‍❤️‍💋‍🧑🏻 💏🏼 🧑🏼‍❤️‍💋‍🧑🏽 🧑🏼‍❤️‍💋‍🧑🏾 🧑🏼‍❤️‍💋‍🧑🏿 🧑🏽‍❤️‍💋‍🧑🏻 🧑🏽‍❤️‍💋‍🧑🏼 💏🏽 🧑🏽‍❤️‍💋‍🧑🏾 🧑🏽‍❤️‍💋‍🧑🏿 🧑🏾‍❤️‍💋‍🧑🏻 🧑🏾‍❤️‍💋‍🧑🏼 🧑🏾‍❤️‍💋‍🧑🏽 💏🏾 🧑🏾‍❤️‍💋‍🧑🏿 🧑🏿‍❤️‍💋‍🧑🏻 🧑🏿‍❤️‍💋‍🧑🏼 🧑🏿‍❤️‍💋‍🧑🏽 🧑🏿‍❤️‍💋‍🧑🏾 💏🏿	kiss|person|dating|bae|couple|heart|love|romance|together	поцелуй|пара|любовь|чувства|романтика
+👩‍❤️‍💋‍👨	👩🏻‍❤️‍💋‍👨🏻 👩🏻‍❤️‍💋‍👨🏼 👩🏻‍❤️‍💋‍👨🏽 👩🏻‍❤️‍💋‍👨🏾 👩🏻‍❤️‍💋‍👨🏿 👩🏼‍❤️‍💋‍👨🏻 👩🏼‍❤️‍💋‍👨🏼 👩🏼‍❤️‍💋‍👨🏽 👩🏼‍❤️‍💋‍👨🏾 👩🏼‍❤️‍💋‍👨🏿 👩🏽‍❤️‍💋‍👨🏻 👩🏽‍❤️‍💋‍👨🏼 👩🏽‍❤️‍💋‍👨🏽 👩🏽‍❤️‍💋‍👨🏾 👩🏽‍❤️‍💋‍👨🏿 👩🏾‍❤️‍💋‍👨🏻 👩🏾‍❤️‍💋‍👨🏼 👩🏾‍❤️‍💋‍👨🏽 👩🏾‍❤️‍💋‍👨🏾 👩🏾‍❤️‍💋‍👨🏿 👩🏿‍❤️‍💋‍👨🏻 👩🏿‍❤️‍💋‍👨🏼 👩🏿‍❤️‍💋‍👨🏽 👩🏿‍❤️‍💋‍👨🏾 👩🏿‍❤️‍💋‍👨🏿	kiss: woman, man|person|dating|bae|couple|heart|love|romance|together	поцелуй: женщина мужчина|пара|любовь|чувства|романтика
+👨‍❤️‍💋‍👨	👨🏻‍❤️‍💋‍👨🏻 👨🏻‍❤️‍💋‍👨🏼 👨🏻‍❤️‍💋‍👨🏽 👨🏻‍❤️‍💋‍👨🏾 👨🏻‍❤️‍💋‍👨🏿 👨🏼‍❤️‍💋‍👨🏻 👨🏼‍❤️‍💋‍👨🏼 👨🏼‍❤️‍💋‍👨🏽 👨🏼‍❤️‍💋‍👨🏾 👨🏼‍❤️‍💋‍👨🏿 👨🏽‍❤️‍💋‍👨🏻 👨🏽‍❤️‍💋‍👨🏼 👨🏽‍❤️‍💋‍👨🏽 👨🏽‍❤️‍💋‍👨🏾 👨🏽‍❤️‍💋‍👨🏿 👨🏾‍❤️‍💋‍👨🏻 👨🏾‍❤️‍💋‍👨🏼 👨🏾‍❤️‍💋‍👨🏽 👨🏾‍❤️‍💋‍👨🏾 👨🏾‍❤️‍💋‍👨🏿 👨🏿‍❤️‍💋‍👨🏻 👨🏿‍❤️‍💋‍👨🏼 👨🏿‍❤️‍💋‍👨🏽 👨🏿‍❤️‍💋‍👨🏾 👨🏿‍❤️‍💋‍👨🏿	kiss: man, man|person|dating|bae|couple|heart|love|romance|together	поцелуй: мужчина мужчина|пара|любовь|чувства|романтика
+👩‍❤️‍💋‍👩	👩🏻‍❤️‍💋‍👩🏻 👩🏻‍❤️‍💋‍👩🏼 👩🏻‍❤️‍💋‍👩🏽 👩🏻‍❤️‍💋‍👩🏾 👩🏻‍❤️‍💋‍👩🏿 👩🏼‍❤️‍💋‍👩🏻 👩🏼‍❤️‍💋‍👩🏼 👩🏼‍❤️‍💋‍👩🏽 👩🏼‍❤️‍💋‍👩🏾 👩🏼‍❤️‍💋‍👩🏿 👩🏽‍❤️‍💋‍👩🏻 👩🏽‍❤️‍💋‍👩🏼 👩🏽‍❤️‍💋‍👩🏽 👩🏽‍❤️‍💋‍👩🏾 👩🏽‍❤️‍💋‍👩🏿 👩🏾‍❤️‍💋‍👩🏻 👩🏾‍❤️‍💋‍👩🏼 👩🏾‍❤️‍💋‍👩🏽 👩🏾‍❤️‍💋‍👩🏾 👩🏾‍❤️‍💋‍👩🏿 👩🏿‍❤️‍💋‍👩🏻 👩🏿‍❤️‍💋‍👩🏼 👩🏿‍❤️‍💋‍👩🏽 👩🏿‍❤️‍💋‍👩🏾 👩🏿‍❤️‍💋‍👩🏿	kiss: woman, woman|person|dating|bae|couple|heart|love|romance|together	поцелуй: женщина женщина|пара|любовь|чувства|романтика
+💑	💑🏻 🧑🏻‍❤️‍🧑🏼 🧑🏻‍❤️‍🧑🏽 🧑🏻‍❤️‍🧑🏾 🧑🏻‍❤️‍🧑🏿 🧑🏼‍❤️‍🧑🏻 💑🏼 🧑🏼‍❤️‍🧑🏽 🧑🏼‍❤️‍🧑🏾 🧑🏼‍❤️‍🧑🏿 🧑🏽‍❤️‍🧑🏻 🧑🏽‍❤️‍🧑🏼 💑🏽 🧑🏽‍❤️‍🧑🏾 🧑🏽‍❤️‍🧑🏿 🧑🏾‍❤️‍🧑🏻 🧑🏾‍❤️‍🧑🏼 🧑🏾‍❤️‍🧑🏽 💑🏾 🧑🏾‍❤️‍🧑🏿 🧑🏿‍❤️‍🧑🏻 🧑🏿‍❤️‍🧑🏼 🧑🏿‍❤️‍🧑🏽 🧑🏿‍❤️‍🧑🏾 💑🏿	couple with heart|person|dating|bae|love|romance|kiss|together|anniversary	влюбленная пара|любовь|чувства|свидание|люди|сердце|влюбленные
+👩‍❤️‍👨	👩🏻‍❤️‍👨🏻 👩🏻‍❤️‍👨🏼 👩🏻‍❤️‍👨🏽 👩🏻‍❤️‍👨🏾 👩🏻‍❤️‍👨🏿 👩🏼‍❤️‍👨🏻 👩🏼‍❤️‍👨🏼 👩🏼‍❤️‍👨🏽 👩🏼‍❤️‍👨🏾 👩🏼‍❤️‍👨🏿 👩🏽‍❤️‍👨🏻 👩🏽‍❤️‍👨🏼 👩🏽‍❤️‍👨🏽 👩🏽‍❤️‍👨🏾 👩🏽‍❤️‍👨🏿 👩🏾‍❤️‍👨🏻 👩🏾‍❤️‍👨🏼 👩🏾‍❤️‍👨🏽 👩🏾‍❤️‍👨🏾 👩🏾‍❤️‍👨🏿 👩🏿‍❤️‍👨🏻 👩🏿‍❤️‍👨🏼 👩🏿‍❤️‍👨🏽 👩🏿‍❤️‍👨🏾 👩🏿‍❤️‍👨🏿	couple with heart: woman, man|person|dating|bae|love|romance|kiss|together|anniversary	влюбленная пара: женщина мужчина|любовь|чувства|свидание|люди|сердце|влюбленные
+👨‍❤️‍👨	👨🏻‍❤️‍👨🏻 👨🏻‍❤️‍👨🏼 👨🏻‍❤️‍👨🏽 👨🏻‍❤️‍👨🏾 👨🏻‍❤️‍👨🏿 👨🏼‍❤️‍👨🏻 👨🏼‍❤️‍👨🏼 👨🏼‍❤️‍👨🏽 👨🏼‍❤️‍👨🏾 👨🏼‍❤️‍👨🏿 👨🏽‍❤️‍👨🏻 👨🏽‍❤️‍👨🏼 👨🏽‍❤️‍👨🏽 👨🏽‍❤️‍👨🏾 👨🏽‍❤️‍👨🏿 👨🏾‍❤️‍👨🏻 👨🏾‍❤️‍👨🏼 👨🏾‍❤️‍👨🏽 👨🏾‍❤️‍👨🏾 👨🏾‍❤️‍👨🏿 👨🏿‍❤️‍👨🏻 👨🏿‍❤️‍👨🏼 👨🏿‍❤️‍👨🏽 👨🏿‍❤️‍👨🏾 👨🏿‍❤️‍👨🏿	couple with heart: man, man|person|dating|bae|love|romance|kiss|together|anniversary	влюбленная пара: мужчина мужчина|любовь|чувства|свидание|люди|сердце|влюбленные
+👩‍❤️‍👩	👩🏻‍❤️‍👩🏻 👩🏻‍❤️‍👩🏼 👩🏻‍❤️‍👩🏽 👩🏻‍❤️‍👩🏾 👩🏻‍❤️‍👩🏿 👩🏼‍❤️‍👩🏻 👩🏼‍❤️‍👩🏼 👩🏼‍❤️‍👩🏽 👩🏼‍❤️‍👩🏾 👩🏼‍❤️‍👩🏿 👩🏽‍❤️‍👩🏻 👩🏽‍❤️‍👩🏼 👩🏽‍❤️‍👩🏽 👩🏽‍❤️‍👩🏾 👩🏽‍❤️‍👩🏿 👩🏾‍❤️‍👩🏻 👩🏾‍❤️‍👩🏼 👩🏾‍❤️‍👩🏽 👩🏾‍❤️‍👩🏾 👩🏾‍❤️‍👩🏿 👩🏿‍❤️‍👩🏻 👩🏿‍❤️‍👩🏼 👩🏿‍❤️‍👩🏽 👩🏿‍❤️‍👩🏾 👩🏿‍❤️‍👩🏿	couple with heart: woman, woman|person|dating|bae|love|romance|kiss|together|anniversary	влюбленная пара: женщина женщина|любовь|чувства|свидание|люди|сердце|влюбленные
+🫄	🫄🏻 🫄🏼 🫄🏽 🫄🏾 🫄🏿 🤰 🤰🏻 🤰🏼 🤰🏽 🤰🏾 🤰🏿 🫃 🫃🏻 🫃🏼 🫃🏽 🫃🏾 🫃🏿	pregnant person|full|bloated|belly|overeat|stuffed	беременный человек|беременность|беременная|вздутие|животик|переедание
+🤱	🤱🏻 🤱🏼 🤱🏽 🤱🏾 🤱🏿	breast-feeding|woman|baby|nursing|mother|mom|breast-feeding	кормление грудью|ребенок|младенец|кормящая|мать|молоко|кормить|вскармливание|грудь
+🧑‍🍼	🧑🏻‍🍼 🧑🏼‍🍼 🧑🏽‍🍼 🧑🏾‍🍼 🧑🏿‍🍼 👩‍🍼 👩🏻‍🍼 👩🏼‍🍼 👩🏽‍🍼 👩🏾‍🍼 👩🏿‍🍼 👨‍🍼 👨🏻‍🍼 👨🏼‍🍼 👨🏽‍🍼 👨🏾‍🍼 👨🏿‍🍼	person feeding baby|newborn|nursing|feed|nanny|parent	кормящий человек|ребенок|малыш|новорожденный|забота|кормление|няня|родитель
+# Animals and nature	Животные и природа
+💐		bouquet|love|romance|anniversary|date|plant|flower|birthday	букет|любовь|свидание|романтика|праздник|подарок|поздравление|цветы|розы
+🌹		rose|love|beauty|red|plant|elegant|flower|valentine	роза|любовь|красота|растение|цветок|валентинка|красная|бутон|элегантность
+🥀		wilted flower|dying	увядший цветок|роза|завяла|лепесток
+🌷		tulip|plant|flower|blossom|growth	тюльпан|цветок|цвести
+🪻		hyacinth|plant|flower|purple|spring|bloom|bluebonnet|indigo|lavender	гиацинт|цветок|лаванда|львиный зев|люпин
+🌻		sunflower|plant|flower|sun|outdoors	подсолнух|солнце|цветок
+🪷		lotus|peace|beauty|serenity|flower|calm|buddhism|hinduism|purity	лотос|красота|медитация|цветок|чистота|буддизм|индуизм|спокойствие|умиротворение
+🌺		hibiscus|plant|flower	гибискус|цветок|китайская роза
+🌸		cherry blossom|plant|flower|spring|springtime	цветок вишни|цвести|мальва|сакура
+💮		white flower	белый цветок
+🏵️		rosette|plant	розетка|растение|цветок|розочка
+🌼		blossom|plant|flower|buttercup|dandelion	цветок|растение
+🍂		fallen leaf|falling|autumn|fall	падающие листья|осень|листопад
+🍁		maple leaf|falling	кленовый лист|красный|осень|клен
+🍄		mushroom|fungus|toadstool	гриб|мухомор|несъедобный|поганка|ядовитый
+🌾		sheaf of rice|ear|plant|grain|grains	колос|рис|зерно|пшеница
+🌱		seedling|young|plant|sprout|sapling	росток|растение|молодой|новый|молодое растение|новое растение
+🌿		herb|plant|leaf	веточка|листья|трава|ветка
+🍃		leaf fluttering in wind|blow|flutter	листья на ветру|ветер|листопад
+☘️		shamrock|plant|irish	трилистник|растение|клевер|ирландия
+🍀		four leaf clover|plant|4|irish|four-leaf|lucky	четырехлистный клевер|удача|четыре
+🪴		potted plant|house|pot|decor|grow|nurturing	растение в горшке|горшок|домашнее растение|растение в доме|цветок в горшке
+🌵		cactus|plant|nature|desert|drought	кактус|растение|зеленое|мексика|колючки|текила
+🌴		palm tree|beach|plant|tropical	пальма|дерево|тропики
+🪾		leafless tree|dead|wood|drought|bare|barren|branches|trunk|winter	дерево без листвы|зима|дерево без листьев|засуха
+🌳		deciduous tree|green|forest|habitat|shedding	дерево|растение|зеленое|листва
+🌲		evergreen tree|christmas|forest|pine	елка|новый год|дерево|лес|вечнозеленое дерево|ель
+🪵		wood|lumber|log|timber	древесина|дрова|лес|бревно|пень|полено
+🪹		empty nest|home|nesting|branch	пустое гнездо|природа|гнездование|птицы|пусто|домой
+🪺		nest with eggs|bird|egg|nesting|branch	гнездо с яйцами|природа|гнездование|птицы|кладка яиц|яйца
+🪨		rock|heavy|stone|boulder|solid|tough	камень|скала|булыжник|жесткий|твердый|тяжелый
+🛘		landslide|mountain|danger|earthquake|avalanche|disaster|mudslide|rocks	оползень|опасность|землетрясение|камнепад|лавина|обвал|осыпь|сель
+⛰️		mountain	гора|вершина|пик
+🏔️		snow-capped mountain|cold|snow-capped	гора со снежной шапкой|снег|вершина
+❄️		snowflake|weather|snow|cold	снежинка|небо|снег|холодно|зима|холод|рисунок|снежок
+☃️		snowman|man|snow|cold	снеговик под снегом|человек|фигура|снег|человечек
+⛄		snowman without snow|man|cold	снеговик|человек|фигура|снег|человечек|снеговичок|снежная баба|снежная скульптура
+🌡️		thermometer|weather	термометр|измерение|температура|градусник
+🔥		fire|tool|hot|burn|af|flame|lit|litaf	огонь|пламя|костер|очаг
+🌋		volcano|mountain|nature|eruption	вулкан|извержение вулкана|кратер|лава
+🏜️		desert	пустыня|солнце|песок|кактус
+🏞️		national park	национальный парк|природа|заповедник
+🌅		sunrise|nature|sun|morning	восход|солнце|вечер|пейзаж|заря|лучи|рассвет|утро
+🌄		sunrise over mountains|sun|morning	восход солнца над горами|горы|солнце|пейзаж|закат|заря|рассвет|утро
+🌫️		fog|weather|cloud	густой туман|низкая|видимость|облачность|плохая видимость
+🌪️		tornado|weather|cloud|whirlwind	торнадо|ветер|вихрь|катастрофа|смерч|ураган
+🌬️		wind face|cloud|blow	дует ветер|лицо|вьюга|пурга|снежная королева
+🌀		cyclone|weather|dizzy|hurricane|twister|typhoon	циклон|юла|завихрение|тайфун
+🌊		water wave|ocean|surf|surfer|surfing|nature	волна|вода|море|серфинг|океан|морская пена
+🏝️		desert island	остров|море|пальма|пустыня|лето|отпуск|кокос|необитаемый
+🏖️		beach with umbrella	пляж|море|солнце|зонт|пальма|песок|лето|остров|отпуск
+☔		umbrella with rain drops|clothing|weather|drop	зонт под дождем|погода|зонтик|капли|капля|зонтик под дождем|ливень
+💧		droplet|water|sad|weather|cold|comic|nature|drop|tear	капля|вода|дождь|пот|слеза|капелька
+⚡		high voltage|nature|electric|lightning|danger|electricity|thunder|thunderbolt|zap	высокое напряжение|опасность|электричество|молния|гром|буря|высоковольтное|молниеносный
+🌈		rainbow|weather|nature|rain|transgender|gay|genderqueer|glbt|glbtq	радуга|природа|дождь|погода|осадки|цвета
+☁️		cloud|weather	облако|небо|туча
+🌨️		cloud with snow|weather|cold	снег|облако|туча|погода|осадки|снегопад
+🌧️		cloud with rain|weather	дождь|туча|осадки
+🌩️		cloud with lightning|weather	молния|облако|туча|погода|гром
+⛈️		cloud with lightning and rain|thunder|thunderstorm	гроза|облако|дождь|туча|молния|гром
+🌦️		sun behind rain cloud|weather	слепой дождь|солнце|облако|туча|осадки|грибной дождь|солнце за тучей
+🌥️		sun behind large cloud|weather	солнце за облаком|облако|туча|облачно
+⛅		sun behind cloud|weather|cloudy	солнце за облаками|облако|погода|непогода|облака|облачно
+🌤️		sun behind small cloud|weather	солнце за облачком|облако|туча|облачко|пасмурно
+☀️		sun|space|weather|bright|sunny|rays	солнце|погода|планета|жарко|лучи
+🌞		sun with face|beach|day|weather|bright|heat|sunny|shine|sunshine	солнце с лицом|лицо|небо
+🌝		full moon face|bright	полная луна с лицом|лицо|месяц|небо|круглая|круглая луна
+🌚		new moon face|space	новая луна с лицом|лицо|новолуние|молодая луна с лицом|темная|черная луна
+🌜		last quarter moon face|dreams	луна в последней четверти с лицом|лицо|месяц|небо|четверть|полумесяц|полу месяц
+🌛		first quarter moon face|space	луна в первой четверти с лицом|лицо|месяц|небо|четверть|половинка луны|четвертинка луны|четверть луны
+🌙		crescent moon|space|ramadan	полумесяц|месяц|луна
+⭐		star|white|medium|stars|astronomy	желтая звезда|звезды|астрономия
+🌟		glowing star|night|win|sparkle|shining|glittery|glow	сияющая звезда|свет|сияние
+✨		sparkles|magic|star|sparkle|*	блестки|звезда|свет|звезды|искры|мерцание|блестка
+🕳️		hole	дыра|черная|люк|отверстие|пропасть
+🌠		shooting star|space|night|falling	падающая звезда|небо|желание|загадать желание|звездопад
+🌌		milky way|space	млечный путь|космос|молоко|звезды|созвездие
+☄️		comet|space	комета|космос|небо|планета|метеорит|метеор|метеоритный дождь
+🪋		meteor|rock|space|star|apocalypse|falling|fireball|gravity	метеорит|звезда|шар|космос|камень|апокалипсис|падающая|падение|гравитация
+🪐		ringed planet|saturn|saturnine	планета с кольцом|космос|кольцо|кольца|сатурн
+🌑		new moon|space|dark	новолуние|месяц|луна|ночь|новая|темно|темная ночь
+🌒		waxing crescent moon|space|dreams	молодая луна|месяц|молодой
+🌓		first quarter moon|space	луна в первой четверти|месяц|небо|четверть
+🌔		waxing gibbous moon|space	прибывающая луна|месяц|небо
+🌕		full moon|space	полнолуние|месяц|небо|луна|полная|полный
+🌖		waning gibbous moon|space	убывающая луна|месяц|небо|планета
+🌗		last quarter moon|space	луна в последней четверти|месяц|небо|четверть
+🌘		waning crescent moon|space	старая луна|месяц|небо|убывающая|затмение
+🌍		globe showing europe-africa|world|earth|europe-africa	европа и африка на земном шаре|шар|глобус|земля|земной шар
+🌎		globe showing americas|world|earth	америка на земном шаре|шар|мир|глобус|земной
+🌏		globe showing asia-australia|world|earth|asia-australia	азия и австралия на земном шаре|шар|глобус|земля|земной шар
+🙈		see-no-evil monkey|face|gesture|omg|forbidden|smh|prohibited|secret|scared	ничего не вижу|нельзя|глаза|запрещено|обезьяна|зрение
+🙉		hear-no-evil monkey|face|gesture|animal|not|forbidden|prohibited|secret|ears	ничего не слышу|уши|нельзя|запрещено|обезьяна|слух|лапы
+🙊		speak-no-evil monkey|face|gesture|animal|not|forbidden|prohibited|secret|quiet	ничего никому не скажу|запрещено|обезьяна|рот|закрыт|лапы|молчание
+🐵		monkey face|animal|banana	морда обезьяны|животное|обезьяна|обезьянья
+🦁		lion|face|animal|zodiac|strong|leo|alpha|mane|order	морда льва|животное|знак|зодиак|гороскоп|знак зодиака|лев|грива
+🐯		tiger face|animal|cat|big|predator	морда тигра|животное|зверь|тигр|тигренок|тигриная
+🐱		cat face|animal|pet|kitten|kitty	морда кошки|животное|кот|кошка|питомец|кошачья
+🐶		dog face|animal|pet|adorbs|puppy|puppies	морда собаки|животное|собака|пес|собачья
+🐺		wolf|face|animal	морда волка|животное|собака|волк|волчья
+🐻		bear|face|animal|honey|grizzly|growl	морда медведя|животное|медведь|бурый
+🐻‍❄️		polar bear|animal|white|arctic	морда белого медведя|животное|медведь|белый медведь|полярный медведь|северный полюс
+🐨		koala|face|animal|down|bear|under|australia|marsupial	морда коалы|животное|австралия|медведь|коала|эвкалипт
+🐼		panda|face|animal|bamboo	морда панды|животное|медведь|панда
+🐹		hamster|face|animal|pet	морда хомяка|животное|мышь|домашнее животное|мордочка|хомяк
+🐭		mouse face|animal	морда мыши|мышь|грызун|мышка
+🐰		rabbit face|animal|bunny|pet	морда кролика|кролик|животное|домашнее|зайчик
+🦊		fox|face|animal	морда лисицы|животное|лис|лиса|лисица|лисья
+🐮		cow face|animal|farm|milk|moo	морда коровы|животное|рога|корова|коровья|му
+🐷		pig face|animal|farm|bacon|pork	морда свиньи|животное|бекон|свинья|хрюшка|поросенок|пятачок|сало|свинина
+🐽		pig nose|face|animal|farm|smell|snout	свиной пятачок|морда|свинья|хрюшка|поросенок|пятак|хрю
+🐗		boar|animal|pig	кабан|животное|голова|дикий|клыки
+🦄		unicorn|face	голова единорога|животное|фэнтези|морда|рог|единорог|сказочное
+🐴		horse face|animal|farm|dressage|equine|horses	морда лошади|конь|лошадь|лошадиная
+🫎		moose|animal|mammal|alces|antlers|elk	лось|животное|рога|млекопитающее|рогатый|сохатый
+🐲		dragon face|animal|fairy|tale|fairytale	голова дракона|фэнтези|сказка|морда|дракон|фентези|морда дракона
+🦎		lizard|animal|reptile	ящерица|зеленая|рептилия
+🐉		dragon|animal|fairy|tale|fairytale|knights	дракон|фэнтези|сказка|морда|голова|змея|фентези|зеленый дракон
+🦖		t-rex|dinosaur|t-rex|tyrannosaurus	ти-рекс|динозавр|ти-рекс|тираннозавр
+🦕		sauropod|dinosaur|brachiosaurus|brontosaurus|diplodocus	зауропод|динозавр|брахиозавр|бронтозавр|диплодок
+🐢		turtle|animal|tortoise|terrapin	черепаха|зеленая
+🐊		crocodile|animal|zoo	крокодил|зеленый|аллигатор
+🐍		snake|animal|zodiac|bearer|ophiuchus|serpent	змея|знак|зодиак|опасность|змееносец|гадюка|яд
+🐸		frog|face|animal	голова лягушки|морда|зеленая|жаба|лягушка
+🐇		rabbit|animal|bunny|pet	кролик|животное|белый|домашнее|зайчик|заяц
+🐁		mouse|animal|animals	мышь|грызун|мышка|крыса|хвост|белая мышь|мышонок
+🐀		rat|animal	крыса|грызун
+🐈		cat|animal|pet|animals|kitten|cats	кошка|животное|кот|питомец|котенок
+🐈‍⬛		black cat|animal|halloween|feline|meow|unlucky	черная кошка|кот|черный|неудача|мяу|несчастье|плохая|примета
+🐩		poodle|animal|dog|fluffy	пудель|животное|собака|домашнее животное|порода
+🐕		dog|animal|pet|animals|dogs	собака|животное|питомец|пес|щенок
+🦮		guide dog|accessibility|animal|blind	собака-поводырь|инвалид|слепой|помощь
+🐕‍🦺		service dog|accessibility|animal|assistance	служебная собака|инвалид|помощь|поиск|поисковая
+🐖		pig|animal|farm|bacon|pork|sow	свинья|животное|бекон|ферма|хрюшка
+🐎		horse|animal|racing|farm|racehorse|equestrian	лошадь|животное|конь|скачки|жеребец|скаковая|скакун
+🫏		donkey|animal|mammal|ass|burro|hinny|mule|stubborn	осел|животное|млекопитающее|упрямый|ишак|мул|ослик
+🐄		cow|animal|farm|milk|animals|moo	корова|животное|молоко|рога|ферма
+🐂		ox|animal|zodiac|farm|animals|bull|taurus	бык|животное|знак|зодиак|гороскоп|телец
+🐃		water buffalo|animal|zoo	буйвол|животное|рога|зверь|зоопарк
+🦬		bison|animal|buffalo|herd|wisent	бизон|животное|буйвол|зубр|стадо|як
+🐏		ram|animal|zodiac|horns|zoo|aries|male|sheep	баран|животное|знак|зодиак|гороскоп|рога|овен
+🐑		ewe|animal|farm|female|fluffy|sheep|wool|baa|lamb	овца|животное|рога|баран|ферма|жвачное|парнокопытное|шерсть|ягненок
+🐐		goat|animal|zodiac|farm|milk|capricorn	коза|животное|зодиак|знак зодиака|козерог|козел
+🦌		deer|animal	олень|животное|рога|зверь|грация
+🦙		llama|animal|wool|alpaca|guanaco|vicuña	лама|животное|шерсть|альпака|викунья|гуанако|копытное|руно
+🦥		sloth|lazy|slow	ленивец|животное|спать|лень|медленно|медленный
+🦘		kangaroo|animal|marsupial|joey|jump	кенгуру|животное|австралия|сумка|скакать|сумчатое|сумчатые
+🐘		elephant|animal	слон|животное|хобот
+🦣		mammoth|animal|large|extinction|tusk|wooly	мамонт|животное|большой|бивень|вымирание|мохнатый|предок
+🦏		rhinoceros|animal	носорог|животное|рог
+🦛		hippopotamus|animal|hippo	гиппопотам|животное|бегемот
+🦒		giraffe|animal|spots	жираф|животное|шея|длинная шея|пятна|пятнистый
+🐆		leopard|animal|cat|big|zoo|predator	леопард|животное|зверь|кошка|хищник|зоопарк|гепард
+🐅		tiger|animal|cat|big|zoo|predator	тигр|животное|зверь|кошка|хищник|зоопарк
+🦓		zebra|animal|stripe	зебра|зебры|полосатая|полоски|черно-белая
+🐒		monkey|animal|banana	обезьяна|животное
+🦍		gorilla|animal	горилла|животное|обезьяна
+🦧		orangutan|animal|monkey|ape	орангутан|обезьяна|орангутанг|примат|человекоподобная|человекоподобный
+🐪		camel|animal|one|desert|hump|dromedary	одногорбый верблюд|один|пустыня|горб|дромадер
+🐫		two-hump camel|animal|desert|bactrian|two-hump	двугорбый верблюд|животное|один|пустыня|горб|жвачное|парнокопытное|бактриан
+🐿️		chipmunk|animal|squirrel	бурундук|животное|орех|белочка
+🦫		beaver|animal|teeth|dam	бобр|животное|зубы|бобер|грызть|плотина
+🦨		skunk|animal|stink	скунс|животное|фу|вонючка|вонь|вонять
+🦝		raccoon|animal|sly|curious	морда енота|животное|енот|любопытный|полоскун
+🦡		badger|animal|honey|pester	барсук|животное|носуха
+🦔		hedgehog|animal|spiny	еж|животное|иголка|иголки|колючки|ежик|колючий
+🦦		otter|animal|fishing|playful	выдра|вода|животное|играть|рыбалка|ловить
+🦇		bat|animal|vampire	летучая мышь|животное|вампир
+🪽		wing|bird|fly|flying|angelic|ascend|soar|aviation|heavenly	крыло|птица|полет|летать|мифология|авиация|ангельский
+🪶		feather|bird|light|flight|plumage	перо|птица|писать|лёгкий|оперение|перышко|полёт
+🐦		bird|animal|ornithology	птица|голова|голубь
+🐦‍⬛		black bird|animal|ornithology|beak|caw|corvid|crow|raven|rook	черная птица|клюв|ворон|ворона|врановый|грач|каркать|чёрный
+🐓		rooster|animal|bird|ornithology	петух|птица|гребешок|петушок
+🐔		chicken|animal|bird|ornithology	курица|голова|птица|цыпленок|петух
+🐣		hatching chick|animal|baby|bird|egg	цыпленок в яйце|желтый|яйцо|вылупился
+🐤		baby chick|animal|bird|ornithology	цыпленок боком|голова|маленький|клюв|голова цыпленка
+🐥		front-facing baby chick|animal|newborn|bird|ornithology|front-facing	цыпленок|крылья|маленький|курица
+🦅		eagle|animal|bird|ornithology	орел|птица|хищник
+🦉		owl|animal|bird|wise|ornithology	сова|птица|мудрость|филин
+🦜		parrot|animal|bird|ornithology|pirate|talk	попугай|птица|говорить|пират|ара|говорящий|птица-говорун
+🕊️		dove|peace|bird|ornithology|fly	голубь|белый|мир|полет|чистота|преданность
+🦤		dodo|animal|bird|ornithology|large|extinction	дронт|птица|большой|вымерший|додо|маврикий
+🦢		swan|animal|bird|ornithology|cygnet|duckling|ugly	лебедь|птица|белый лебедь|водоплавающее|гадкий утенок
+🦆		duck|animal|bird|ornithology	утка|птица|селезень
+🪿		goose|animal|bird|ornithology|duck|silly|flock|fowl|gaggle	гусь|птица|утка|глупый|гогот|гоготать|гуси|дичь
+🦩		flamingo|animal|bird|ornithology|tropical|flamboyant	фламинго|птица|тропики|розовый|тропический|тропическая
+🦚		peacock|animal|bird|ornithology|pretty|proud|colorful|ostentatious|peahen	павлин|птица|веер|хвост|красивый|перья|цветной
+🐦‍🔥		phoenix|fantasy|ascend|rise|ascension|emerge|firebird|glory|immortal	феникс|сказка|возрождение|восстать|заново|огненная птица|птица феникс|реинкарнация|сказочная птица
+🦃		turkey|bird|gobble|thanksgiving	индейка|крылья|птица|благодарение|благодарения|индюк
+🐧		penguin|animal|bird|ornithology|antarctica	пингвин|животное|голова|птица|зоопарк|антарктика|арктика
+🦭		seal|animal|ocean|sea|lion	тюлень|животное|океан|морской котик|морской лев|нерпа
+🦈		shark|animal|fish	акула|рыба|хищник
+🫍		orca|ocean|whale|marine	косатка|животное|море|хищник|кит|морское|черно-белый|касатка
+🐬		dolphin|animal|ocean|beach|flipper	дельфин|вода|море|океан|пляж
+🐋		whale|animal|ocean|beach	кит|животное|океан
+🐳		spouting whale|face|animal|ocean|beach	кит с фонтанчиком|вода|брызги
+🐟		fish|animal|zodiac|fishing|dinner|fishes|pisces	рыба|зодиак|гороскоп|знак зодиака|рыбалка|рыбы
+🐠		tropical fish|animal|fishes	тропическая рыба|тропики|экзотическая
+🐡		blowfish|animal|fish	рыба-еж|иголки|рыба-еж
+🦐		shrimp|food|small|shellfish	креветка|еда|маленькая|морепродукты|ракообразные|рачок
+🦞		lobster|animal|seafood|bisque|claws	омар|животное|рак|клешни|морепродукты|лангуст|лобстер
+🦀		crab|zodiac|cancer	краб|знак|зодиак|рак|клешни
+🦑		squid|animal|food|mollusk	кальмар|еда|моллюск|щупальца
+🐙		octopus|animal|ocean|creature	осьминог|океан|щупальца|спрут
+🪼		jellyfish|animal|ocean|sea|burn|life|jelly|marine|ouch	медуза|морское|беспозвоночное|ожог|ой|ужалить
+🦪		oyster|pearl|diving	устрица|нырять|раковина|ракушка|жемчуг|жемчужина|устричный
+🪸		coral|ocean|sea|change|climate|reef	коралл|море|природа|океан|изменение климата|риф
+🫧		bubbles|bubble|clean|pearl|soap|burp|floating|underwater	пузыри|вода|предмет|мыло|мыть|чистый|мыльные пузыри|пузырь
+🦂		scorpion|zodiac|scorpio|scorpius	скорпион|знак|зодиак|гороскоп|знак зодиака
+🕷️		spider|animal|insect	паук|насекомое|черная вдова
+🕸️		spider web	паутина|сеть|паук|сети
+🐚		spiral shell|animal|beach|sea|conch	раковина|моллюск|ракушка|улитка|спираль
+🐌		snail|animal|nature|garden|escargot|slug	улитка|раковина|медленно|ползти
+🐜		ant|animal|insect|garden	муравей|насекомое
+🦗		cricket|animal|insect|bug|grasshopper|orthoptera	сверчок|насекомое|кузнечик|цикада
+🪲		beetle|animal|insect|bug	жук|насекомое|жучок|букашка|клоп
+🦟		mosquito|insect|pest|bite|disease|fever|virus|malaria	комар|насекомое|вирус|лихорадка|укус|кровосос|малярия|москит
+🪳		cockroach|animal|insect|pest|roach	таракан|насекомое|вредитель|мерзкий|прусак
+🪰		fly|animal|insect|pest|disease|maggot|rotting	муха|насекомое|вредитель|зараза|личинка
+🐝		honeybee|animal|insect|nature|honey|spring|bee|bumblebee	пчела|насекомое|природа|мед|жало|желто-черная
+🐞		lady beetle|animal|insect|nature|garden|ladybird|ladybug	божья коровка|насекомое|природа|жук|жучок|сад
+🦋		butterfly|insect|pretty	бабочка|красота|насекомое|мотылек
+🫌		monarch butterfly|insect|change|hope|transformation|caterpillar|fragile|metamorphosis|migration	бабочка-монарх|насекомое|гусеница|надежда|трансформация|изменение|метаморфозы|миграция|хрупкость
+🐛		bug|animal|insect|garden	гусеница|насекомое|жук|многоножка|сороконожка
+🪱		worm|animal|annelid|earthworm|parasite	червяк|животное|дождевой червь|земляной червь|круглый червь|паразит|червь
+🦠		microbe|science|bacteria|virus|amoeba	микроб|наука|вирус|амеба|бактерия
+🐾		paw prints|feet|print|paws	следы животного|животное|лапы|отпечатки
+# Food and drink	Еда и напитки
+🍓		strawberry|fruit|berry	клубника|ягода|земляника
+🍒		cherries|red|fruit|berries|cherry	вишня|фрукт|дерево|вишни|плоды|черешни|черешня
+🍎		red apple|food|fruit|health|diet|ripe	красное яблоко|фрукт|зрелое
+🍅		tomato|food|fruit|vegetable	помидор|овощ|ягода|томат
+🌶️		hot pepper	острый перец|красный|растение|чили
+🍉		watermelon|fruit	арбуз|фрукт|растение|ягода
+🍑		peach|fruit	персик|фрукт|нектарин
+🍊		tangerine|fruit|orange|citrus|c|vitamin|nectarine	мандарин|фрукт|цитрус|цитрусовый|апельсин|клементин
+🥕		carrot|food|vegetable	морковь|еда|овощ|морковка
+🥭		mango|food|fruit|tropical	манго|еда|фрукт|тропики|сладкий|тропический
+🍍		pineapple|fruit|tropical|colada|pina	ананас|фрукт
+🍌		banana|fruit|potassium	банан|фрукт
+🌽		ear of corn|farm|crops|maize|maze	кукурузный початок|кукуруза
+🍋		lemon|fruit|citrus|sour	лимон|фрукт|цитрус|цитрусовый|кислый
+🍋‍🟩		lime|fruit|salsa|tropical|key|citrus|cocktail|sour|acidity	лайм|фрукт|зеленый|сок|коктейль|тропический|цитрус|цитрусовый|текила
+🍈		melon|fruit|cantaloupe	дыня|фрукт|растение|ягода
+🍐		pear|fruit	груша|фрукт
+🫛		pea pod|vegetable|beans|legume|veggie|beanstalk|edamame|soybean	стручок гороха|овощ|бобы|бобовые|горох|эдамамэ
+🥬		leafy green|salad|cabbage|bok|burgers|choy|kale|lettuce	зеленый салат|листья|капуста|ботва|латук|листовой
+🫑		bell pepper|food|vegetable|capsicum	болгарский перец|еда|растение|овощ|сладкий
+🍏		green apple|fruit	зеленое яблоко|фрукт
+🥝		kiwi fruit|food	киви|еда|фрукт
+🥑		avocado|food|fruit	авокадо|еда|фрукт
+🫒		olive|food	оливка|еда|маслина|олива
+🥦		broccoli|cabbage|wild	брокколи|капуста
+🫝		pickle|condiment|cucumber|trouble|brine|ferment|gherkin|relish	маринованный огурец|закуска|огурчик|соленья|засолка|рассол|ферментация
+🥒		cucumber|food|vegetable|pickle	огурец|еда|овощ|огурчик|зелень|соленье
+🫐		blueberries|food|fruit|blue|berries|berry|bilberry|blueberry	голубика|голубой|ягода|черника
+🍇		grapes|fruit|dionysus|grape	виноград|фрукт|сок|ветвь винограда|виноградина
+🍆		eggplant|vegetable|aubergine	баклажан|овощ|синенькие|синенький
+🍠		roasted sweet potato|food	печеный сладкий картофель|картошка|батат
+🫜		root vegetable|food|garden|salad|vegetarian|beet|radish|turnip	корнеплод|огород|овощ|корень|репа|свекла
+🥥		coconut|palm|colada|piña	кокос|пальма|орех|кокосы|пина колада
+🥔		potato|food|vegetable	картофель|еда|овощ|картошка
+🍄‍🟫		brown mushroom|food|nature|vegetable|fungus|pizza|sprout|vegetarian|veggie	бурый гриб|еда|овощ|природа|грибы|вегетарианство|веги|грибок|грибочек
+🧅		onion|flavoring	лук|еда|готовить|плакать|головка|луковица|луковый|репчатый
+🫚		ginger root|health|beer|herb|natural|spice	корень имбиря|специя|имбирь
+🧄		garlic|flavoring	чеснок|еда|готовить|вкус|головка|приправа|специя|запах|чесночный
+🫘		beans|food|small|legume|kidney	фасоль|еда|бобы|бобовые|кидни
+🌰		chestnut|plant|almond	каштан|растение
+🥜		peanuts|food|vegetable|nut|peanut	арахис|еда|овощ|орех
+🍞		bread|food|restaurant|grain|carbs|loaf|toast|wheat	хлеб|батон|буханка
+🫓		flatbread|food|bread|arepa|gordita|lavash|naan|pita	лепешка|еда|хлеб|лаваш|пита|тортилья|наан
+🥐		croissant|food|breakfast|bread|crescent|french|roll	круассан|еда|хлеб|французский|рогалик
+🥖		baguette bread|food|french	багет|еда|хлеб|батон|французский|булка
+🥯		bagel|breakfast|bread|bakery|schmear	бублик|еда|выпечка|завтрак|баранка|бейгель|бейгл|намазать
+🧇		waffle|breakfast|indecisive|iron	вафля|еда|десерт|завтрак|вафельный|вафли
+🥞		pancakes|food|breakfast|crêpe|hotcake|pancake	блины|еда|блинчики|масленица|оладьи|оладья
+🍳		cooking|up|over|restaurant|breakfast|egg|sunny|pan|easy	яичница на сковороде|завтрак|яйцо|сковорода|глазунья|жарить|желток
+🥚		egg|food|breakfast	яйцо|еда|завтрак|скорлупа
+🧀		cheese wedge	сыр|желтый|кусок|дырки
+🥓		bacon|food|breakfast|meat	бекон|еда|мясо
+🥩		cut of meat|red|chop|lambchop|porkchop|steak	кусок мяса|мясо|вырезка|красное мясо|отбивная|стейк
+🍗		poultry leg|hungry|bone|chicken|turkey|drumstick	куриная ножка|еда|птица|нога|кость|курица|окорочок
+🍖		meat on bone	мясо на косточке|кость|рулька
+🍔		hamburger|food|fast|hungry|eat|burger	гамбургер|бутерброд|сэндвич|фастфуд|бургер
+🌭		hot dog|frankfurter|hotdog|sausage	хот-дог|перекус|в тесте|горчица|сосиска|тесто|хот-дог
+🥪		sandwich|bread	сэндвич|хлеб|бутерброд|сендвич
+🥨		pretzel|convoluted|twisted	крендель|бублик|брецель|закрученный|претцель
+🍟		french fries|food|fast	картофель фри|картошка|фастфуд
+🍕		pizza|food|hungry|cheese|slice|pepperoni	пицца|перекус|сыр|кусок|кусок пиццы
+🫔		tamale|food|mexican|wrapped|pamonha	тамале|еда|мексиканский|завернутый|памонья|тамал
+🌮		taco|mexican	тако|перекус|кухня|мексика|мексиканская кухня
+🌯		burrito|mexican|wrap	буррито|кухня|мексика|мексиканская кухня|тортилья|бурритос|ролл
+🥙		stuffed flatbread|food|falafel|kebab|gyro	шаурма|еда|перекус|лаваш|пита|фалафель|кебаб|шаверма
+🧆		falafel|chickpea|meatball	фалафель|еда|шарик|бобы|горох|бобовый|вегетарианский|гороховый|нут
+🥘		shallow pan of food|casserole|paella	рагу в сковороде|еда|сковорода|паэлья|плов
+🍝		spaghetti|food|restaurant|meatballs|pasta	спагетти|лапша|вермишель|макаронные изделия|макароны|паста
+🥫		canned food|can	консервы|банка|банка сгущенки|жестянка|консервированная еда|консервная банка
+🫕		fondue|food|ski|pot|cheese|chocolate|melted	фондю|еда|сыр|шоколад|какелон|плавленый|швейцарский
+🥣		bowl with spoon|breakfast|cereal|congee|oatmeal|porridge	миска с ложкой|завтрак|тарелка|глубокая|гранола|каша|мюсли|пиала|хлопья
+🥗		green salad|food	овощной салат|еда|огород|урожай|овощи|овощная нарезка
+🍲		pot of food|soup|stew	кастрюля с горячей едой|обед|горячее|горячая еда|первое|суп|тарелка с горячей едой
+🍛		curry rice|food	рис с карри|обед
+🍜		steaming bowl|food|chopsticks|soup|noodle|pho|ramen	лапша|обед|пар|миска|чашка|доширак|локшина
+🦪		oyster|pearl|diving	устрица|нырять|раковина|ракушка|жемчуг|жемчужина|устричный
+🦞		lobster|animal|seafood|bisque|claws	омар|животное|рак|клешни|морепродукты|лангуст|лобстер
+🍣		sushi|food	суши|япония|кухня
+🍤		fried shrimp|prawn|tempura	жареная креветка|креветки|темпура
+🥡		takeout box|food|chopsticks|delivery|oyster|pail	коробка для еды на вынос|палочки|доставка еды|еда на вынос|еда с собой|коробка с едой|с собой
+🍚		cooked rice|food	рис|еда|обед|тарелка|миска|чашка|вареный|гарнир|плошка
+🍱		bento box|food	бэнто|обед|бенто|бизнес ланч|коробка с суши и рисом
+🥟		dumpling|empanada|gyōza|jiaozi|pierogi|potsticker	вареник|вареники|гёдза|колдуны|пельмени|равиоли|ушки|цзяоцзы
+🍢		oden|food|restaurant|stick|kebab|seafood|skewer	одэн|на палочке|закуска|шашлык|шашлычок из морепродуктов
+🍙		rice ball|food|japanese	онигири|япония|шарик|рис|рисовый шар|рисовый шарик
+🍘		rice cracker|food	рисовый крекер|рис
+🍥		fish cake with swirl|food|restaurant|pastry	камабоко|рыба|юла|начинка|рыбная котлета|сурими
+🍡		dango|japanese|sweet|dessert|stick|skewer	данго|десерт|сладость|японский|конфета|леденец|на палочке|сладости|мороженое на палочке
+🥠		fortune cookie|prophecy	печенье с предсказанием|гадание|предсказание|оракул
+🥮		moon cake|autumn|festival|yuèbǐng	лунный пирог|осень|фестиваль|лунный пряник|юэбин
+🍧		shaved ice|sweet|restaurant|dessert	мороженое в креманке|десерт|креманка|строганый лед
+🍨		ice cream|food|sweet|restaurant|dessert	мороженое|десерт|сладкое|холодное
+🍦		soft ice cream|food|sweet|restaurant|dessert|icecream|serve	мороженое в стаканчике|десерт|вафля|рожок|ванильное мороженое|вафельный стаканчик|мягкое мороженое
+🥧		pie|fruit|meat|pastry|apple|slice|pumpkin|filling	пирог|выпечка|торт|кусок пирога|мясной пирог|сдоба|фруктовый пирог|шарлотка
+🍰		shortcake|sweet|dessert|cake|pastry|slice	кусочек торта|десерт|выпечка|торт|крем|сладкая
+🍮		custard|sweet|dessert|pudding	пудинг|десерт|сладкий
+🎂		birthday cake|celebration|happy|sweet|dessert|pastry|bday	торт ко дню рождения|праздник|выпечка|отмечать|сладкое|день рождения|пирог|свечи|с днем рождения
+🧁		cupcake|sweet|dessert|bakery|sprinkles|sugar|treat	капкейк|еда|десерт|выпечка|сладости|кекс|корзиночка с кремом|пирожное|сахар
+🍭		lollipop|food|sweet|restaurant|dessert|candy	леденец|палочка|сладость|сладкий|конфета|на палочке|радуга|конфета на палочке|леденец на палочке
+🍬		candy|halloween|sweet|restaurant|dessert|tooth|cavities|wrapper	конфета|сладость|леденец|сладкая|обертка|фантик
+🍫		chocolate bar|halloween|sweet|dessert|candy|tooth	шоколад|десерт|сладость|какао|плитка шоколада|шоколадка
+🍩		doughnut|food|sweet|dessert|breakfast|donut	пончик|сладкое|глазурь|пирожок
+🍪		cookie|sweet|dessert|chocolate|chip	печенье|десерт|выпечка|сладость|сладкое
+🍯		honey pot|food|sweet|bear|jar|barrel|honeypot	мед|горшок|бочонок|бочонок меда|горшок с медом
+🧂		salt|upset|mad|condiment|shaker|taste|flavor|salty	солонка|еда|вкус|приправа|морская соль|соленый|соль
+🧈		butter|dairy	масло|еда|готовить|масленка|масляный|молокопродукты|молочный|сливки|сливочное
+🍿		popcorn|movie|corn|pop	попкорн|стакан|кукуруза
+🧊		ice|cold|cube|iceberg	кубик льда|лед|холод|ледяной|холодный
+🫙		jar|empty|condiment|store|container|nothing|sauce	банка|пустая|соленья|варенье|мариновать|хранить
+🚰		potable water|drinking	питьевая вода|пить|кран
+🥤		cup with straw|water|drink|soft|juice|malt|soda	стакан с соломинкой|вода|напиток|сок|газировка|кола|минеральная вода|питье|стакан с газировкой
+🧋		bubble tea|food|milk|pearl|boba	чай с шариками|еда|молоко|напиток|шарик|бабл|баббл|боба чай|жемчужный
+🧃		beverage box|sweet|juice|straw	пакетик сока|напиток|пить|сок|трубочка|картон|пакет
+🥛		glass of milk|drink	стакан молока|молоко|напиток|полный стакан
+🍼		baby bottle|newborn|drink|babies|infant|milk|birth|born	бутылочка с соской|новорожденный|молоко|кормить|дети|бутылка|прикорм|сосать|соска
+🍵		teacup without handle|drink|beverage|cup|tea|oolong	чашка без ручки|зеленый|чай|чашка зеленого чая|чашка чая
+☕		hot beverage|drink|morning|tea|steaming|cafe|caffeine|chai|coffee	горячий напиток|чай|пар|кипяток|кофе|чаепитие
+🫖		teapot|food|drink|pot|tea|brew	чайник|напиток|чай|заварка|заварочный чайник
+🧉		mate|drink	мате|напиток|чай|пить|трубочка|матэ
+🍺		beer mug|bar|drink|drinking|alcohol|booze|drinks|summer|ale	кружка пива|пена|пенное|пиво|пивная кружка
+🍻		clinking beer mugs|bar|drinking|alcohol|booze|drinks|clink|bottoms|cheers	чокающиеся кружки|бар|выпивать|пенное|пиво|чокнуться|кружки пива|пивные кружки|тост
+🥂		clinking glasses|drink|glass|celebrate|clink	чокающиеся бокалы|праздник|напиток|отмечать|бокал|праздновать|звон|шампанское|годовщина
+🍾		bottle with popping cork|bar|drink	шампанское|отмечать|вино|праздновать|бутылка|игристое|пробка
+🍷		wine glass|bar|drink|restaurant|drinking|alcohol|beverage|booze|drinks	бокал вина|вино|алкоголь|красное вино
+🥃		tumbler glass|shot|liquor|scotch|whiskey|whisky	стакан с виски|вино|коктейль|бурбон|коньяк|ликер|стакан для виски
+🫗		pouring liquid|water|drink|glass|empty|oops|spill|accident|pour	стакан с жидкостью|вода|напиток|пролить|пустой|выливать|вылить|наливать|оплошность
+🍸		cocktail glass|men|bar|drink|mad|drinking|alcohol|booze|drinks	коктейль|напиток|бокал|бар
+🍹		tropical drink|party|bar|drinking|alcohol|booze|drinks|club|cocktail	тропический коктейль|напиток|зонтик|тропики|прохладительный|соломинка
+🍶		sake|bar|drink|restaurant|beverage|bottle|cup	бутылка саке|япония|выпивать|горячее|водка
+🥢		chopsticks|hashi|jeotgarak|kuaizi	палочки для еды|приборы|столовые|палочки для суши|японские палочки
+🍴		fork and knife|food|feed|restaurant|breakfast|hungry|cooking|eat|dinner	вилка и нож|еда|завтрак|обед|перекус|прибор|ресторан|ужин
+🥄		spoon|eat|tableware	ложка|прибор|стол|приборы|столовые|ложечка|столовый прибор|чайная
+🔪		kitchen knife|tool|chef|weapon|cooking|hocho	нож|оружие|резать|холодное|кухонный|острие
+🍽️		fork and knife with plate|cooking|eat|dinner	тарелка с приборами|прибор|нож|стол|вилка|сервировка|столовый
+# Travel and places	Путешествия и места
+🛑		stop sign|octagonal	знак «стоп»|остановка|восьмиугольник|знак «стоп»|красный знак
+🚧		construction|barrier	строительные работы|опасность|стройка|строительство|барьер|заграждение|преграда|препятствие
+🚨		police car light|siren|emergency|alarm|beacon|revolving|alert	мигалка|полиция|красная|проблесковый маячок|сирена|сигнальные огни|экстренная ситуация
+⛽		fuel pump|station|diesel|fuelpump|gas|gasoline	заправка|станция|автозаправка|автозаправочная станция|азс|бензин|дизель|топливо
+🛢️		oil drum	бочка|емкость|нефть
+🧭		compass|direction|magnetic|navigation|orienteering	компас|направление|поход|путь|магнит|навигация|путешествие|ориентирование|света
+🛞		wheel|circle|car|vehicle|tire|turn	автомобильное колесо|круг|диск|поворот|колпак|шина
+🛟		ring buoy|swim|safety|life|rescue|float|lifesaver|preserver|save	спасательный круг|помощь|безопасность|надувной|спасение
+⚓		anchor|tool|ship	якорь|корабль
+🚏		bus stop|busstop	автобусная остановка|знак|автобус
+🚇		metro|travel|subway	метро|транспорт|поезд|станция|подземка|тоннель
+🚥		horizontal traffic light|stop|intersection|signal|stoplight	горизонтальный светофор|свет
+🚦		vertical traffic light|stop|intersection|signal|drove|stoplight	вертикальный светофор|свет|перекресток
+🛴		kick scooter	самокат|транспорт|колеса|руль
+🦽		manual wheelchair|accessibility	кресло-коляска с ручным приводом|инвалид|транспорт|ручной
+🦼		motorized wheelchair|accessibility	кресло-коляска с мотором|инвалид|транспорт|кресло-коляска|кресло-коляска с мотором|электропривод
+🩼		crutch|cane|aid|stick|help|hurt|disability|injured|mobility	костыль|инвалид|трость|помощь|предмет|инвалидность|костыли|опора|перелом
+🚲		bicycle|bike|cycle|cyclist|class|cycling|gang|ride|spin	велосипед|спорт|транспорт|педали|велик|колеса|руль|крутить педали|прокатиться
+🛵		motor scooter	скутер|транспорт|мопед|мотороллер
+🏍️		motorcycle|racing	мотоцикл|опасность|байк|скорость|гонки
+🚙		sport utility vehicle|car|drive|recreational|sportutility	джип|машина|автомобиль|отдых|suv|жилой|легковой|фургон
+🚗		automobile|driving|car|vehicle	автомобиль|транспорт|машина
+🛻		pickup truck|car|automobile|flatbed|pick-up|transportation	пикап|транспорт|машина|автомобиль|грузовик|перевозка
+🚐		minibus|vehicle|bus|drive|van	микроавтобус|автобус|газель|маршрутка|бусик|поездка
+🚚		delivery truck|car|vehicle|drive	грузовик|транспорт|перевозки|газель|груз|доставка|кузов|грузовой
+🚛		articulated lorry|move|car|vehicle|drive|truck|semi	фура|транспорт|газель|грузовик|кузов|перевозка|переезд
+🚜		tractor|vehicle	трактор|транспорт|сельское|техника|хозяйство
+🏎️		racing car|zoom	гоночный автомобиль|скорость|гонки|спортивный автомобиль
+🚒		fire engine|truck	пожарная машина|огонь|пожар|пожарные|спасатели
+🚑		ambulance|vehicle|emergency	машина скорой помощи|помощь|больница|скорая|врачи
+🚓		police car|5–0|cops|patrol	полицейская машина|милиция|полиция|полицейские|патруль
+🚕		taxi|car|vehicle|yellow|drive|cab|cabbie	такси|транспорт|машина|водитель|желтое такси|убер|шашечки
+🛺		auto rickshaw|tuk	авторикша|транспорт|такси|мопед|моторикша|рикша|тук-тук|туктук
+🚌		bus|vehicle|school	автобус|транспорт|маршрутка|общественный транспорт|мини автобус|школьный автобус
+🚈		light rail|railway|arrived|monorail	легкий рельсовый транспорт|трамвай|метро|электричка|монорельс
+🚝		monorail|vehicle	монорельс|транспорт|рельсы|метро|легкое
+🚅		bullet train|speed|travel|nose|railway|high-speed|shinkansen	поезд-пуля|скорость|синкансэн|поезд-пуля
+🚄		high-speed train|railway|high-speed|shinkansen	скоростной поезд|дорога|скорость|железная|пуля|синкансэн
+🚂		locomotive|steam|travel|railway|train|engine|caboose|trains	паровоз|поезд|вагон|локомотив
+🚃		railway car|travel|train|electric|tram|trolleybus	вагон|транспорт|поезд|рельсы|трамвай|общественный|фуникулер
+🚋		tram car|bus|trolleybus|trolley	трамвайный вагон|рельсы|электричество|трамвай
+🚎		trolleybus|bus|tram|trolley	троллейбус|дорога|транспорт|электричество|общественный|провода
+🚞		mountain railway|car|trip	поезд в горах|дорога|транспорт|горы|рельсы|железная|электричка
+🚊		tram|trolleybus	трамвай|транспорт|рельсы
+🚉		station|railway|train	железнодорожный вокзал|рельсы|станция|электричка|ж/д вокзал|ж/д станция|железнодорожная станция
+🚍		oncoming bus|cars	автобус спереди|транспорт|стекло|общественный транспорт|лобовое|приближающийся автобус
+🚔		oncoming police car	полицейская машина спереди|полиция|полицейские|проблесковый маячок|сирена|лобовое стекло|приближающаяся полицейская машина
+🚘		oncoming automobile|car|vehicle|cars|drove	автомобиль спереди|транспорт|машина|машина спереди|приближающаяся машина|приближающийся автомобиль
+🚖		oncoming taxi|yellow|cars|drove|cab|cabbie|hail	такси спереди|транспорт|машина|приближающееся такси
+🚆		train|railway|arrived|choo	поезд|дорога|транспорт|ж/д|железная дорога
+🚢		ship|boat|travel|passenger	корабль|перевозки|круиз|груз|лайнер|судно|морской|пароход|титаник
+🛳️		passenger ship	пассажирский лайнер|перевозки|круиз|судно|пассажиры
+🛥️		motor boat|motorboat	моторная лодка|вода|корабль|яхта|двигатель|катер|мотор|моторка
+🚤		speedboat|boat|lake|travel|summer|billionaire|luxury|millionaire	катер|вода|лодка|море|круиз|яхта|двигатель|мотор
+⛴️		ferry|boat|passenger	паром|транспорт|перевозки
+⛵		sailboat|boat|sea|resort|sailing|yacht	парусник|лодка|яхта|отдых|кораблик|парус
+🛶		canoe|boat	каноэ|лодка|байдарка|весло|индейцы|каяк
+🚟		suspension railway	подвесная железная дорога|вагон
+🚠		mountain cableway|ski|lift|cable|gondola	вагон фуникулера|горы|подъем|подъемник|фуникулер|кабинка|тросы
+🚡		aerial tramway|car|cable|gondola|ropeway	канатная дорога|трамвай|подъемник|фуникулер|канат|тросы|подвесная дорога
+🚁		helicopter|vehicle|travel|copter|roflcopter	вертолет|транспорт|воздух|винт|лопасти
+🛸		flying saucer|ufo|aliens|extra|terrestrial	летающая тарелка|нло|пришелец|инопланетный гость|инопланетяне|марсианин|пришельцы
+🚀		rocket|space|travel|launch|rockets	ракета|космос|скорость|быстро|взлет
+✈️		airplane|plane|travel|fly|aeroplane|flying|jet	самолет|крылья|перевозки|воздух
+🛫		airplane departure|plane|aeroplane|check-in|departures	взлет|самолет|посадка|взлетаю|отправление|регистрация|улетать
+🛬		airplane arrival|plane|aeroplane|arrivals|arriving|landing	посадка|самолет|прибытие|приземляется|садится
+🛩️		small airplane|plane|aeroplane	маленький самолет|крылья|перевозки|воздух
+🛝		playground slide|playing|play|park|amusement|theme|sliding	детская горка|кататься|играть|парк|игровая|площадка|развлечений
+🎢		roller coaster|park|amusement|theme	американские горки|аттракцион|горка
+🎡		ferris wheel|park|amusement|theme	колесо обозрения|аттракцион|веселье|чертово
+🎠		carousel horse|entertainment	лошадь на карусели|аттракцион|карусель|лошадка
+🎪		circus tent	цирковой шатер|цирк|шапито
+🛙		lighthouse|sea|light|signal|beacon|hope|navigation|enlightenment|guidance	маяк|море|свет|сигнал|башня|навигация|надежда|ориентир
+🗼		tokyo tower	токийская башня|архитектура|вышка|телебашня|телевышка|токио
+🗽		statue of liberty|new|ny|nyc|york	статуя свободы|свобода|нью-йорк|факел
+🗿		moai|face|travel|statue|moyai|stoneface	истукан|лицо|голова|остров|статуя|пасхи
+🗻		mount fuji|mountain|nature	фудзияма|гора|вулкан
+🏛️		classical building	античное здание|храм|стиль|античность|классический|колонны
+💈		barber pole|cut|haircut|fresh|shave	парикмахерская|волосы|салон|стрижка|барбершоп|цирюльник
+⛲		fountain	фонтан|вода|брызги|источник|родник
+⛩️		shinto shrine|religion	синтоистский храм|япония|религия|святилище|синто|синтоизм
+🕍		synagogue|religion|jewish|judaism|jew|temple	синагога|религия|здание|церковь|иудаизм|евреи
+🕌		mosque|religion|islam|muslim|masjid	мечеть|религия|здание|ислам|мусульмане
+🕋		kaaba|religion|islam|muslim|hajj|umrah	кааба|религия|ислам|мусульмане|святыня|хадж
+🛕		hindu temple	индуистский храм|церковь|индуизм|ашрам|индийский
+⛪		church|cross|religion|christian|chapel|bless	церковь|религия|здание|храм|христианство|собор|монастырь
+💒		wedding|romance|chapel|hitched|nuptials	свадьба|сердечки|церковь|собор|церемония|венчание
+🏩		love hotel|building	гостиница для свиданий|здание|отель|дом|публичный|свидания
+🏯		japanese castle|building	японский замок|япония|здание
+🏰		castle|building|european	замок|крепость|башни|укрепение|форт
+🏗️		building construction|crane	стройка|кран|строительство
+🏢		office building|job|city|cubical	офисное здание|офис|работа|бизнес-центр
+🏭		factory|building	завод|промышленность|предприятие|фабрика
+🏬		department store|building	универмаг|здание|магазин|супермаркет|торговый|универсам|центр
+🏪		convenience store|building|hours|24	круглосуточный магазин|здание|покупки|24 часа|сутки
+🏟️		stadium	стадион|игры|матч|олимпийские|соревнования
+🏦		bank|building	банк|деньги|здание
+🏫		school|building	школа|здание|колледж|обучение|учебное
+🏨		hotel|building	гостиница|здание|отель|хостел
+🏣		japanese post office|building	японская почта|япония|здание|японское
+🏤		post office|building|european	почта|здание|европа
+🏥		hospital|doctor|building|medicine	больница|здание|помощь|лечение|скорая|госпиталь|поликлиника|стационар|хоспис
+🏚️		derelict house|home	заброшенный дом|развалины|упадок
+🏠		house|heart|building|home|country|ranch|settle|simple|suburban	дом|здание|дача|стены|домашний|родной
+🏡		house with garden|heart|building|home|country|ranch|settle|simple|suburban	дом с садом|дача|сад|стены|загородный|крыша|усадьба
+🏘️		houses|house	дома|дача|городок|здания|поселок
+🛖		hut|home|house|roundhouse|shelter|yurt	хижина|дом|юрта
+⛺		tent|camping	палатка|поход|кемпинг|лагерь|тент
+🏕️		camping	кемпинг|поход|палатка|лагерь
+⛱️		umbrella on ground|sun|rain	пляжный зонт|солнце|защита|дождь|аксессуар|зонтик|пляж|непогода
+🏙️		cityscape|city	вид на город|ночь|пейзаж|многоэтажки|городской
+🌆		cityscape at dusk|building|sun|city|sunset|evening|landscape	закат в городе|солнце|вечер|город|заход|многоэтажки|небоскреб|вечерний|высотки
+🌇		sunset|building|sun|dusk	закат|романтика|солнце|вечер|город|дома|заход|небоскреб|высотные
+🌃		night with stars|star	звездная ночь|месяц|звезды|город|ночной
+🌉		bridge at night	мост ночью|ночь
+🌁		foggy|fog	туман|облака|дымка|туманно
+🛤️		railway track|train	железная дорога|рельсы|путь|ж/д|шпалы
+🛣️		motorway|highway|road	шоссе|дорога|путь|автомагистраль|автострада|магистраль|разметка
+🗾		map of japan	карта японии|япония|атлас
+🗺️		world map	карта мира|мир|атлас|страны
+🌐		globe with meridians|world|earth|internet|web|worldwide	меридианы|шар|мир|глобус|земля|земной|меридиан
+💺		seat|chair	кресло|место|стул|кресло в самолете|пассажирское кресло|сиденье
+🧳		luggage|travel|bag|packing|roller|suitcase	багаж|чемодан|путешествие
+# Activities and events	Занятия и события
+🎉		party popper|celebration|excited|awesome|hooray|birthday|celebrate|woohoo|tada	хлопушка|вечеринка|праздник|веселье|поздравление|день рождения|бабах|мишура
+🎊		confetti ball|party|celebration|celebrate|woohoo	конфетти|вечеринка|праздник
+🎈		balloon|celebration|birthday|celebrate	воздушный шарик|праздник|воздух|веревочка
+🎂		birthday cake|celebration|happy|sweet|dessert|pastry|bday	торт ко дню рождения|праздник|выпечка|отмечать|сладкое|день рождения|пирог|свечи|с днем рождения
+🎀		ribbon|celebration	бантик|волосы|одежда|праздник|лента|бант
+🎁		wrapped gift|celebration|bow|christmas|box|surprise|birthday|present	подарок|рождество|праздник|коробка|день|новый|бант|бантик|рождения
+🎇		sparkler|celebration|boom|sparkle|fireworks	бенгальский огонь|новый год|праздник|искры|салют
+🎆		fireworks|celebration|boom|entertainment|yolo	фейерверк|праздник|свет|салют|пиротехника|шум
+🧨		firecracker|fire|light|fireworks|pop|popping|dynamite|explosive|spark	динамитная шашка|взрыв|искра|хлопушка|фейерверк|взрывчатка|динамит|петарда
+🧧		red envelope|good|money|luck|gift|see|hóngbāo|lai	красный конверт|деньги|китай|удача|подарок|традиция
+🪔		diya lamp|light|oil	масляная лампа|свет|масло|гореть|дия
+🪅		piñata|party|celebration|festive|celebrate|candy|cinco|de|mayo	пиньята|вечеринка|праздник|праздновать|сладости|мексиканский
+🪩		mirror ball|party|dance|disco|glitter	диско-шар|вечеринка|танцы|дискотека|блестеть|диско-шар|зеркальный|зеркальный шар
+🎐		wind chime|celebration|bell	музыка ветра|ветер|звон|бубенчик
+🎏		carp streamer|celebration	вымпелы в виде карпов|палочка|рыбы|карпы|рыбки
+🎎		japanese dolls|celebration|doll|festival	японские куклы|праздник|две|кукла|фестиваль
+🎑		moon viewing ceremony|celebration	праздник луны|луна|церемония
+🎍		pine decoration|celebration|japanese|plant|bamboo	украшенный бамбук|япония|новый год|рождество|растение|сосна
+🎋		tanabata tree|celebration|japanese|banner	бамбук с бумажными лентами|япония|бумага|дерево|лента|традиция|танабата
+🎄		christmas tree|celebration	новогодняя елка|новый год|рождество|праздник
+🎃		jack-o-lantern|celebration|halloween|pumpkin|jack-o-lantern	тыква-фонарь|праздник|хэллоуин|тыква-фонарь|фонарь из тыквы|хеллоуин
+🎗️		reminder ribbon|celebration	памятная лента|память
+🎖️		military medal|celebration|award	военная медаль|одежда|награда|война|заслуги|орден
+🏆		trophy|sport|victory|win|prize|slay|champion|champs|winning	кубок|победа|чемпион|приз|трофей
+🥇		1st place medal|gold|first	золотая медаль|победа|место|золото|чемпион|первое место|победители|победитель|чемпионы
+🥈		2nd place medal|silver|second	серебряная медаль|серебро|второе место
+🥉		3rd place medal|bronze|third	бронзовая медаль|бронза|третье место
+🏅		sports medal|gold|award|winner	спортивная медаль|спорт|победа|место|достижение
+📣		megaphone|sound|cheering	мегафон|звук|речь|громкоговоритель|рупор|обращение|объявление
+⚽		soccer ball|sport|football|futbol	футбол|спорт|мяч|игра|футбольный
+⚾		baseball|sport|ball	бейсбол|спорт|мяч|игра|бейсбольный
+🥎		softball|ball|sports|glove|underarm	софтбол|спорт|мяч|игра|бита|перчатка|зажать|мягкий|нести
+🏀		basketball|sport|ball|hoop	баскетбол|спорт|мяч|игра|кольцо|баскетбольный
+🏐		volleyball|ball|game	волейбол|спорт|мяч|игра|волейбольный
+🏈		american football|sport|ball|bowl|super	американский футбол|спорт|мяч|игра
+🏉		rugby football|sport|ball	регби|спорт|мяч|игра
+🥅		goal net	спортивные ворота|спорт|гол|сетка
+🎾		tennis|sport|ball|racquet	теннис|спорт|мяч|игра|ракетка|мячик|теннисная|теннисный
+🏸		badminton|game|birdie|racquet|shuttlecock	бадминтон|спорт|игра|ракетка|волан|воланчик
+🥍		lacrosse|ball|stick|sports|goal	лакросс|мяч|клюшка|ракетка|гол|забить
+🏏		cricket game|ball|bat	крикет|спорт|мяч|игра|бита
+🏑		field hockey|ball|game|stick	хоккей на траве|бег|игра|клюшка|трава
+🏒		ice hockey|game|puck|stick	хоккей|спорт|игра|клюшка|лед|шайба
+🥌		curling stone|rock|game	керлинг|спорт|игра|камень|лед|щетка
+🛷		sled|snow|luge|sledge|sleigh|toboggan	санки|снег|гора|катание|сани|спуск
+🎿		skis|sport|snow|ski	лыжи|спорт|горы|снег|склон|горные лыжи|трасса
+⛸️		ice skate|skating	коньки|скорость|лед|лезвие|ботинок|катание|каток|конек|фигурное катание
+🛼		roller skate|sport|blades|skates	роликовые коньки|спорт|ролики
+🩰		ballet shoes|dance	пуанты|танец|балерина|балет|обувь|туфли
+🛹		skateboard|skate|board|skater|wheels	скейтборд|доска|колеса|доска с колесиками|доска с роликами|роликовая доска|скейт|скейтер
+⛳		flag in hole|sport|golf	гольф|спорт|флаг|игра|флажок|лунка|поле
+🎯		bullseye|game|entertainment|bull|target|dart|direct|hit	мишень|доска|дартс|дротик|попадание
+🏹		bow and arrow|zodiac|tool|weapon|archer|sagittarius|archery	лук со стрелой|оружие|знак зодиака|стрелец|стрелы
+🥏		flying disc|ultimate	летающий диск|спорт|игра|досуг|летающая тарелка|бросать|фрисби
+🪃		boomerang|weapon|rebound|repercussion	бумеранг|австралия|оружие|абориген|возврат|последствия
+🪁		kite|fly|soar	воздушный змей|игра|ветер|летать|парить
+🎣		fishing pole|sport|entertainment|fish	удочка с рыбой|рыба|рыбалка|крючок|леска|наживка|спининг|улов
+🤿		diving mask|scuba|snorkeling	маска с трубкой|спорт|нырять|трубка|дайвинг|подводная|подводное плавание|подводный
+🩱		one-piece swimsuit|suit|bathing|one-piece	цельный купальник|спорт|одежда|плавать|закрытый|слитный
+🎽		running shirt|athletics|sash	футболка для бега|спорт|бег|атлетика
+🥋		martial arts uniform|judo|karate|taekwondo	спортивное кимоно|форма|боевые искусства|дзюдо|карате|тхэквондо
+🥊		boxing glove	боксерская перчатка|спорт|бокс
+🎱		pool 8 ball|game|eight|8ball|billiard	бильярд|игра|шар|8|восьмерка|пул|черный шар
+🏓		ping pong|ball|game|paddle|bat|tennis|pingpong|table	настольный теннис|мяч|шарик|ракетка|стол|мячик|пинг-понг
+🎳		bowling|sport|ball|game|strike	боулинг|спорт|игра|шар|кегли|страйк|шары
+♟️		chess pawn|dupe|expendable	пешка|фигура|игра|шахматная фигура|шахматы
+🪀		yo-yo|toy|fluctuate|yo-yo	йо-йо|игрушка|йо-йо|йойо
+🧩		puzzle piece|clue|interlocking|jigsaw	пазл|игра|собирать|досуг|головоломка|кусочек|кусочек пазла|мозаика
+🎮		video game|entertainment|controller	видеоигры|компьютер|игры|приставка|play|playstation|station|компьютерные
+🕹️		joystick|game|video|videogame	джойстик|игра|компьютер|игры|видеоигры|приставка|видеоигра|игровая приставка|компьютерная приставка
+👾		alien monster|face|fantasy|fairy|tale|fairytale|space|creature|game	космический монстр|космос|нло|пришелец|чудовище|инопланетянин|аркада|пиксель
+🔫		water pistol|tool|weapon|gun|handgun|revolver	водяной пистолет|оружие|игрушка|водный пистолет|огнестрельное|револьвер
+🎲		game die|entertainment|dice	игральная кость|игра|кости|кубик|кубики
+🎰		slot machine|game|casino|gamble|gambling|slots	игровой автомат|деньги|игры|азарт|казино
+🎴		flower playing cards|japanese|game|card	цветочная карта|игра|япония|карты|цветы|ханафуда
+🀄		mahjong red dragon|game	маджонг|игра|китай|кости|кубики|игральные
+🃏		joker|game|card|wildcard	джокер|игра|карты
+🪄		magic wand|witch|wizard|magician	волшебная палочка|магия|волшебник|волшебство|фокус|колдунья
+🎩		top hat|magic|clothing|formal|clothes|fancy|tophat	цилиндр|мужчина|магия|одежда|шляпа|черный|черная|фокус
+📷		camera|video|selfie|snap|tbt|trip|photo	фотоаппарат|съемка|фото|фотокамера
+📸		camera with flash|video	фотоаппарат со вспышкой|съемка|вспышка|фото|фотокамера
+🖼️		framed picture|art|painting|frame|museum	картина|природа|пейзаж|рама|картина в раме|картина в рамке|рамка
+🎨		artist palette|entertainment|art|painting|colorful|museum|artsy|arty|creative	палитра с красками|краски|художник|рисовать|творить
+🫟		splatter|liquid|drip|ink|spill|holi|mess|paint|stain	клякса|пролить|краска|пятно|холи
+🖌️		paintbrush|painting	кисточка|кисть|рисование|щетина
+🖍️		crayon	восковой мелок|красный|цвет|карандаш|маркер|выделение|мелки|фломастер
+✏️		pencil	карандаш|рисовать|грифель|простой
+🪡		sewing needle|thread|embroidery|sew|stitches|sutures|tailoring	швейная игла|иголка|вышивка|шитье|стежки|швы
+🧵		thread|needle|sewing|spool|string	катушка ниток|иголка|вышивка|нитки|шитье|нить|рукоделие|шить|штопать
+🧶		yarn|ball|crochet|knit	клубок|нитки|вязание|клубок ниток|пряжа
+🎹		musical keyboard|music|instrument|piano	клавишные|музыка|инструмент|музыкальный инструмент|клавиши|пианино|рояль|синтезатор
+🎷		saxophone|music|instrument|sax	саксофон|музыка|инструмент|музыкальный инструмент
+🎺		trumpet|music|instrument	труба|музыка|инструмент|музыкальный инструмент|духовой инструмент
+🪊		trombone|music|sad|instrument|jazz|slide|brass	тромбон|музыка|инструмент|грусть|джаз|духовой
+🎸		guitar|music|instrument|strat	гитара|музыка|рок|инструмент|концерт|гитарист|музыкальный
+🪕		banjo|music|stringed	банджо|музыка|инструмент|играть|гитара|струнный
+🎻		violin|music|instrument	скрипка|музыка|инструмент|музыкальный инструмент|смычковый|смычок|струнный инструмент|струны
+🪉		harp|love|music|instrument|cupid|orchestra	арфа|любовь|музыка|инструмент|ангелочек|купидон|оркестр
+🪘		long drum|instrument|beat|conga|rhythm	конга|музыкальный инструмент|ритм|барабан|бит|тамтам
+🥁		drum|music|drumsticks	барабан|музыка|инструмент|музыкальный инструмент|палочки|ударные
+🪇		maracas|party|shake|music|dance|instrument|shaker|cha|percussion	маракасы|танец|вечеринка|музыка|инструмент|танцы|ритм|музыкальные инструменты|перкуссия
+🪈		flute|music|instrument|orchestra|pipe|band|fife|flautist|marching	флейта|музыка|инструмент|труба|духовой инструмент|оркестр|группа|деревянный духовой инструмент|дудочка
+🪗		accordion|music|box|instrument|concertina|squeeze|squeezebox	аккордеон|баян|гармонь|гармошка|концертина
+🎤		microphone|music|sound|mic|karaoke|sing	микрофон|звук|пение|караоке
+🎧		headphone|sound|earbud	наушники|музыка|звук|капли|вкладыши|гарнитура|затычки
+🎚️		level slider|music	слайдер|музыка|звук|уровень
+🎛️		control knobs|music	регуляторы|музыка|звук|ручка|уровень|регулятор
+🎙️		studio microphone|music|mic	студийный микрофон|музыка|звук|пение|вокал
+📼		videocassette|old|video|school|tape|vcr|vhs	видеокассета|видео|пленка|кассета
+📻		radio|entertainment|video|tbt	радио|сигнал|передача|приемник
+📺		television|video|tv	телевизор|телевидение|тв
+📹		video camera|tbt|camcorder	видеокамера|запись|видео|съемка
+📽️		film projector|video|movie|cinema	кинопроектор|кино|видео|показ|проектор
+🎥		movie camera|cinema|film|record|bollywood|hollywood	кинокамера|кино|съемка|видеокамера|камера|фильм|снять
+🎞️		film frames|movie|cinema	кинопленка|кино|фильм|пленка|кадр|кинематограф
+🎬		clapper board|movie|action	хлопушка-нумератор|сцена|кино|дубль|киносъемки|нумератор с хлопушкой|снято|хлопушка-нумератор
+🎭		performing arts|actor|entertainment|mask|art|actress|theater|theatre|thespian	маски|искусство|театр|драма|комедия|постановка|премьера|шекспир
+🎫		ticket|admission|stub	билет|транспорт|самолет|вход|театр|концерт|услуги|квиток|пропуск
+🎟️		admission tickets|ticket	билеты|транспорт|самолет|вход|театр|концерт|услуги|билет|квиток
+# Objects	Предметы
+📱		mobile phone|communication|telephone|cell	мобильный телефон|смартфон|мобильник|сотовый
+📲		mobile phone with arrow|build|communication|call|telephone|cell|receive	входящий вызов|телефон|смартфон|мобильный|мобильник|сотовый
+☎️		telephone|phone	телефон|аппарат|линия|трубка
+📞		telephone receiver|phone|communication|voip	телефонная трубка|телефон
+📟		pager|communication	пейджер|сообщение|экран|строка
+📠		fax machine|communication	факс|бумага|сообщение
+🔌		electric plug|electricity	вилка|электричество|розетка|штекер|штепсель
+🔋		battery	батарейка|аккумулятор|батарея|заряд|уровень заряда
+🪫		low battery|power|drained|electronic|energy	низкий уровень заряда|предмет|аккумулятор|батарейка|батарея|заряд|мало зарядки|низкий заряд|разрядилась
+🖲️		trackball|computer	трекбол|шар|компьютер|ввод
+💾		floppy disk|computer	дискета|компьютер|данные|носитель
+💽		computer disk|optical|minidisk	диск|компьютер|cd|си ди|си-ди|сиди|компьютерный диск|мини-диск|оптический диск
+💿		optical disk|computer|blu-ray|cd|dvd	cd|диск|си ди|си-ди|сиди|формат|компакт|компакт-диск
+📀		dvd|computer|disk|optical|blu-ray|cd	dvd|диск|cd|формат|двд|двд-диск|дивиди
+🖥️		desktop computer|monitor	компьютер|экран|монитор|настольный
+💻		laptop|computer|office|pc|personal	ноутбук|компьютер|портативный
+⌨️		keyboard|computer	клавиатура|клавиши|периферия
+🖨️		printer|computer	принтер|бумага|печать
+🖱️		computer mouse	мышка|мышь|периферия|кнопки|устройство
+🪎		treasure chest|money|gold|silver|gem|prize|jewels|loot|valuables	сундук с сокровищами|деньги|золото|награда|богатство|драгоценности|клад|монеты|сокровища
+🪙		coin|money|dollar|gold|rich|silver|euro|treasure|metal	монета|деньги|доллар|евро|золото|рубль|серебро|казна|металл
+💎		gem stone|romance|wedding|money|diamond|engagement|jewel	драгоценный камень|алмаз|цена|драгоценность
+💸		money with wings|note|bank|cash|dollar|fly|banknote|bill|billion	банкнота с крылышками|крылья|деньги|доллар|бакс|летающая
+💵		dollar banknote|money|currency|note|bank|bill	банкнота доллара|деньги|валюта|австралия|доллар|сша|бакс|канада|купюра
+💴		yen banknote|money|currency|note|bank|bill	банкнота иены|япония|деньги|валюта|иена
+💶		euro banknote|money|currency|note|bank|bill|rich|100	банкнота евро|деньги|валюта|евросоюз
+💷		pound banknote|money|currency|note|bank|cash|bill|billion|pounds	банкнота фунта|деньги|валюта|банк|фунт|англия|великобритания|стерлинг|стерлингов
+💳		credit card|money|bank|cash|charge|pay	кредитная карта|деньги|карточка|банковская|заплатить|кредитка|оплатить
+💰		money bag|bank|bet|cash|dollar|pot|win|gold|billion	мешок денег|деньги|доллар|доллары|банкноты|миллион|много
+🧾		receipt|proof|accounting|bookkeeping|evidence|invoice	чек|бухгалтерия|доказательство|квитанция|счет|фактура
+🧮		abacus|calculation|calculator	счеты|вычисления|подсчет
+⚖️		balance scale|zodiac|tool|justice|scales|weight|libra	весы|знак|зодиак|правосудие|справедливость|взвешивание
+🛒		shopping cart|trolley	тележка для покупок|магазин|покупки
+🛍️		shopping bags|hotel|bag	пакеты|покупки|новое|магазины|обновки|шопинг
+🕯️		candle|light	свеча|огонь|свет|пламя|воск|свечка|тепло
+💡		light bulb|comic|electric|idea	лампочка|свет|лампа|электричество|эврика|идея
+🔦		flashlight|tool|light|electric|torch	фонарик|свет|электричество|фонарь
+🏮		red paper lantern|bar|light|restaurant	красный бумажный фонарик|огонь|бумага|китай|свет|фонарь|китайский фонарик
+🧱		brick|bricks|clay|mortar|wall	кирпичи|кирпич|глина|кирпичная|кирпичный|кладка|стена
+🪟		window|frame|fresh|air|opening|transparent|view	окно|стекло|вид|рама|окошко|прозрачный|свежий воздух
+🪞		mirror|makeup|reflection|reflector|speculum	зеркало|макияж|краситься|отражатель|отражение
+🚪		door|back|closet|front	дверь|вход|закрытая|входная|выход|двери|дверная ручка|проем
+🪑		chair|seat|sit	стул|сидеть|мебель|сидение|сидя|стулья
+🛏️		bed|hotel|sleep	кровать|гостиница|отель|спать|дом|пустая|застеленная постель|постель|спальня
+🛋️		couch and lamp|hotel	диван и торшер|лампа|вечер|лень|отдых дома|уют
+🚿		shower|water	душ|вода|чистота|мыться|принимать душ|струя воды
+🛁		bathtub|bath	ванна|вода|ванная|чистота|мыться|купаться|принимать ванную
+🚽		toilet|bathroom	унитаз|туалет|бачок|смывать
+🧻		roll of paper|toilet|towels	рулон бумаги|бумага|бумажное полотенце|бумажные полотенца|салфетка|туалетная бумага
+🪠		plunger|plumber|toilet|cup|force|poop|suction	вантуз|сантехник|туалет|засор|прочистка|слив|сортир
+🧸		teddy bear|stuffed|toy|plaything|plush	плюшевый мишка|игрушка|медвежонок|мягкая игрушка|плюшевая игрушка
+🪆		nesting dolls|doll|babooshka|baboushka|babushka|matryoshka|russia	матрешка|игрушка|кукла|матрешки|россия|русская
+🧷		safety pin|rock|diaper|punk	английская булавка|приколоть|пристегнуть
+🪢		knot|tie|cord|rope|tangled|twine|twist	узел|канат|веревка|шнур|шнурок
+🧹		broom|witch|cleaning|sweeping	метла|ведьма|веник|подметать|уборка
+🧴		lotion bottle|moisturizer|shampoo|sunscreen	бутылка лосьона|крем|бальзам|гель для душа|кондиционер|лосьон|увлажнение|флакон|шампунь
+🧽		sponge|cleaning|absorbing|porous|soak	губка|ванна|мыло|мыть|пена|чистить|впитывать|мочалка|мытье посуды
+🧼		soap|bar|bathing|clean|cleaning|lather|soapdish	мыло|ванна|мало|мыть|пена|душ|пузыри|купание|кусок мыла
+🪥		toothbrush|teeth|bathroom|clean|brush|dental|hygiene|toiletry	зубная щетка|зубы|ванная|чистить|чистый|гигиена|умываться
+🪒		razor|sharp|shave	бритва|лицо|лезвие|острый|бритье|бриться|опасная
+🪮		hair pick|groom|afro|comb	афро-гребень|волосы|расческа
+🧺		basket|farming|laundry|picnic	корзина|собирать|грибы|корзина с бельем|пикник|стирка|ягоды
+🧦		socks|stocking	носки|ноги|чулки
+🧤		gloves|hand	перчатки|руки|одежда|аксессуар
+🧣		scarf|up|cold|bundle|neck	шарф|шея|обмотать|повязать
+👖		jeans|clothing|blue|clothes|shopping|dressed|casual|pants|weekend	джинсы|брюки|штаны
+👕		t-shirt|clothing|blue|clothes|shopping|dressed|casual|collar|weekend	футболка|одежда|рубашка|короткие|рукава
+🎽		running shirt|athletics|sash	футболка для бега|спорт|бег|атлетика
+👚		woman’s clothes|lady|clothing|shopping|dress|dressed|shirt|woman’s|collar	блузка|женщина|одежда|платье|футболка|розовая
+👔		necktie|clothing|shirt|tie|employed|serious	галстук|одежда|офис|работа|рубашка|серьезный|сотрудник
+👗		dress|clothing|clothes|shopping|dressed|fancy	платье|одежда|женское|женская одежда
+👘		kimono|clothing|comfortable	кимоно|япония|одежда|традиции
+🥻		sari|clothing|dress	сари|одежда|женская|платье|индия|традиционная
+🩱		one-piece swimsuit|suit|bathing|one-piece	цельный купальник|спорт|одежда|плавать|закрытый|слитный
+👙		bikini|beach|clothing|swim|suit|bathing|pool	бикини|море|бассейн|купальник|плавать|отпуск
+🩳		shorts|suit|bathing|swimsuit|pants|underwear	шорты|спорт|одежда|купальник|плавать|плавки|трусы|белье
+🩲		briefs|suit|bathing|swimsuit|one-piece|underwear	плавки|одежда|купальник|плавать|трусы|шорты
+🧥		coat|up|cold|bundle|jacket|brr	пальто|одежда|верхняя|куртка|пиджак
+🥼		lab coat|white|doctor|scientist|clothes|experiment|dr|jacket	лабораторный халат|лаборатория|форма|белый халат
+🦺		safety vest|emergency	спасательный жилет|защитный|спасать|экстренный
+⛑️		rescue worker’s helmet|face|cross|hat|aid|worker’s	каска с белым крестом|лицо|спасатель|шлем|крест|головной убор
+🪖		military helmet|soldier|war|army|warrior	армейская каска|солдат|воин|армия
+🎓		graduation cap|celebration|hat|clothing|education|scholar	шапочка выпускника|выпускник|бонет|выпускной|конфедератка
+🎩		top hat|magic|clothing|formal|clothes|fancy|tophat	цилиндр|мужчина|магия|одежда|шляпа|черный|черная|фокус
+👒		woman’s hat|party|clothing|clothes|garden|woman’s|hats	шляпка|женщина|одежда|шляпа|женская|летняя
+🧢		billed cap|hat|bent|dad|baseball	бейсболка|шапка|головной убор|кепка
+👑		crown|family|clothing|royal|royalty|king|queen|win|medieval	корона|голова|королева|король|монарх|царь|царица|царство
+💠		diamond with a dot|geometric|comic	ромб с точкой|фигура|геометрия|цветок|камень|алмаз|бриллиант|драгоценный|украшение
+💍		ring|romance|wedding|diamond|engagement|sparkling|engaged|married|shiny	кольцо|свадьба|камень|бриллиант|драгоценный|обручальное|помолвка
+💄		lipstick|date|makeup|cosmetics	помада|губы|косметика|макияж
+🪭		folding hand fan|flirt|dance|hot|clap|cool|flutter|shy|clack	веер|танец|жарко|жара|застенчивый|опахало|охлаждение
+🎒		backpack|education|school|bag|backpacking|bookbag|rucksack|satchel	ранец|портфель|рюкзак|школа
+👝		clutch bag|clothing|clothes|dress|handbag|purse|pouch	клатч|аксессуар|багаж|театр|сумочка|женское|мешок|вещи|саквояж
+👛		purse|clothing|clothes|shopping|dress|fancy|handbag|coin	кошелек|деньги|аксессуар|сумка|сумочка|мелочь
+👜		handbag|lady|clothing|clothes|shopping|dress|bag|purse	сумка|женская|сумочка
+💼		briefcase|office	портфель|офис|бумаги|работа|документы|дипломат
+🧳		luggage|travel|bag|packing|roller|suitcase	багаж|чемодан|путешествие
+☂️		umbrella|clothing|rain	зонт|вода|дождь|погода|осадки|зонтик|открытый зонт
+🌂		closed umbrella|clothing|rain	закрытый зонт|дождь|осадки|зонтик
+🥾		hiking boot|shoe|brown|camping|backpacking|outdoors	треккинговый ботинок|поход|кемпинг|палатка|ботинки|рюкзак|идти|треккинговая обувь|треккинговые ботинки
+👢		woman’s boot|clothing|clothes|shopping|dress|shoe|shoes|woman’s	сапог|одежда|обувь|женская|холодно|каблук|высокая|сапоги|шоппинг
+👠		high-heeled shoe|woman|clothing|clothes|shopping|dress|shoes|fashion|heel	туфли на каблуке|женщина|обувь|каблук|стиль
+🩴		thong sandal|flip|beach|shoe|flop|sandals|thongs|zōri	вьетнамки|обувь|пляж|сланцы|шлепанцы|шлепки
+👟		running shoe|fast|clothing|athletic|kick|clothes|shopping|shoes|tennis	кроссовки|спорт|бег|обувь|кеды|побежать|пробежка
+👞		man’s shoe|clothing|kick|clothes|foot|shopping|feet|brown|shoes	ботинок|мужчина|обувь|туфли|ботинки|мужская|туфля
+🥿		flat shoe|ballet|comfy|flats|slip-on|slipper	балетки|туфли|без каблука|обувь на плоской подошве|слиперы|туфли без каблука|туфли на плоской подошве|удобно
+👡		woman’s sandal|clothing|shoe|woman’s	босоножки|женщина|обувь|женская|каблук|лето|сабо|сандалии
+🦯		white cane|accessibility|blind|probing	белая трость|инвалид|ходьба|слепой|палка
+🕶️		sunglasses|eye|glasses|dark|eyewear	солнечные очки|солнце|защита|аксессуар|солнцезащитные|темные
+👓		glasses|clothing|eye|eyewear|eyeglasses	очки|глаза|одежда|защита|аксессуар|зрение
+🥽		goggles|swimming|eye|protection|scuba|dive|welding	защитные очки|плавание|защита|маска|нырять|лыжная|сварка
+⚗️		alembic|tool|chemistry	перегонный сосуд|химия|аппарат|куб
+🧫		petri dish|biologist|lab|bacteria|biology|culture	чашка петри|биолог|биология|лаборатория|эксперимент|анализы|бактерии
+🧪		test tube|chemist|science|lab|experiment|chemistry	пробирка|наука|химик|химия|лаборатория|эксперимент|опыты|эксперименты
+🌡️		thermometer|weather	термометр|измерение|температура|градусник
+💉		syringe|tool|doctor|sick|medicine|needle|flu|shot|vaccination	шприц|кровь|медицина|лечение|препарат|инъекция|прививка|укол
+💊		pill|doctor|sick|medicine|vitamin|drugs|medicated|pills	пилюля|лекарство|препарат|барбитураты|капсула|лечиться|медикаменты|рецепт|таблетка
+🩹		adhesive bandage	пластырь|медицина|заклеить|лейкопластырь|лечить|порез|рана
+🩺		stethoscope|heart|doctor|medicine	стетоскоп|сердце|инструмент|врач|доктор|медицина|слушать
+🩻		x-ray|doctor|medical|skull|bones|skeleton|x-ray|xray	рентген|врач|медицина|снимок|кости|предмет|скелет|просветить
+🧬		dna|biologist|life|evolution|gene|genetics	днк|биология|генетика|гены|жизнь|молекула|эволюция
+🔭		telescope|tool|science|contact|extraterrestrial	телескоп|инструмент|звезды|прибор|лупа|астрономия|линза|планетарий|планеты
+🔬		microscope|tool|science|lab|experiment	микроскоп|инструмент|биология|прибор|лупа|исследовать|изучать|клетки|микробы
+📡		satellite antenna|science|contact|aliens|dish	спутниковая антенна|спутник
+🛰️		satellite|space	спутник|космос
+🧯		fire extinguisher|extinguish|quench	огнетушитель|красный|огонь|тушить|пожар|тушение пожара
+🪓		axe|chop|wood|ax|hatchet|split	топор|дрова|дровосек|рубить|рубка
+🪜		ladder|climb|rung|step	лестница|залезать|лезть|перекладина|стремянка|ступень
+🪍		net with handle|catch|trap|collect|mesh	сачок|сеть|собирать|ловить|ловушка|коллекционирование|поймать
+🪣		bucket|pail|cask|vat	ведро|бадья|ведерко|кадка
+🪝		hook|point|catch|crook|curve|ensnare|selling	крюк|крючок|захват|подвес|уловка
+🧲		magnet|magnetic|negative|attraction|horseshoe|positive|shape|u	магнит|магнетический|магнит-подкова|отрицательный|подкова|положительный|притяжение
+🧰		toolbox|tool|red|mechanic|box|chest	ящик для инструментов|механик|ремонт|коробка|мастер|инструменты|комплект инструментов|красный ящик|набор инструментов
+🗜️		clamp|tool|compress|vice	компрессор|зажим|тиски
+🔩		nut and bolt|tool|home|improvement	болт и гайка|инструмент|ремонт|винт|закрутить|шуруп
+🪛		screwdriver|tool|flathead|handy|screw	отвертка|инструмент|винт|мастер|умелец
+🪚		carpentry saw|tool|cut|lumber|carpenter|trim	пила по дереву|инструмент|резать|древесина|пилить|плотник|столяр
+🔧		wrench|tool|home|improvement|spanner	гаечный ключ|инструмент|ремонт
+🔨		hammer|tool|home|improvement|repairs	молоток|удар|инструмент|ремонт|молот|забить
+🛠️		hammer and wrench|tool|spanner	молот и гаечный ключ|инструмент|молоток
+⚒️		hammer and pick|tool	кирка и молот|строитель|инструмент|строить|молоток|шахта|молот и кирка|серп и молот
+⛏️		pick|tool|hammer|mining	кирка|инструмент|шахта|добыча
+🪏		shovel|plant|snow|garden|hole|spade|bury|dig|scoop	лопата|ковш|копать|совок|яма
+⚙️		gear|tool|cog|cogwheel	шестеренка|колесо|деталь|зубчатое|шестерня
+⛓️‍💥		broken chain|break|breaking|cuffs|freedom	разорванная цепь|свобода|оковы|разорвать|разрыв
+🔗		link|links	гиперссылка|цепь|звенья|связь|цепочка|связывание|ссылка
+⛓️		chains|chain	цепь|звенья|цепочка|звено|цепи
+📎		paperclip	скрепка|бумаги|канцелярия|скрепить
+🖇️		linked paperclips|link|paperclip	скрепки|бумаги|две|канцелярия|несколько скрепок|присоединить
+✂️		scissors|tool|cut|paper|cutting	ножницы|инструмент|резать
+📏		straight ruler|angle|math|edge|straightedge	линейка|измерение|прямая
+📐		triangular ruler|triangle|set|angle|math|slide|rule	линейка-треугольник|измерение|измерительный инструмент|линейка-треугольник|треугольная|чертежный набор
+🪌		eraser|writing|rub|correction|delete|drawing|erase|error|mistake	ластик|стереть|исправить|исправление|ошибка|резинка|стирательная|удалить
+🖌️		paintbrush|painting	кисточка|кисть|рисование|щетина
+🖍️		crayon	восковой мелок|красный|цвет|карандаш|маркер|выделение|мелки|фломастер
+🖊️		pen|ballpoint	шариковая ручка|шарик|чернила
+🖋️		fountain pen	перьевая ручка|письмо|перо|чернила|чернильная ручка
+✒️		black nib|pen	перьевой наконечник|письмо|ручка|перо|перьевая ручка|кончик пера
+✏️		pencil	карандаш|рисовать|грифель|простой
+📝		memo|communication|notes|pencil|media	заметка|письмо|писать|запись|карандаш
+🗒️		spiral notepad|note|pad	перекидной блокнот|листы|пружина|записная книга|откидной
+📄		page facing up|paper|document	страница|лист|вертикально
+📃		page with curl|paper|document	страница с загибом|лист|документ|загиб|загнутая|загнутый|лист с загибом
+📑		bookmark tabs|mark|marker	стикеры-закладки|клеящиеся|наклейки|отметки|стикеры-закладки
+📋		clipboard|notes|do|list	планшет с зажимом|бумага|лист|зажим|список дел
+🗃️		card file box	картотека|ящик|коробка|сведения|карточки|файлы|учет
+🗄️		file cabinet|paper|filing	архивный шкаф|сведения|данные|архив|кабинет|хранилище|шкафчик
+📒		ledger|notebook	блокнот|записная книжка|тетрадка|тетрадь|блокнотик
+📔		notebook with decorative cover|education|writing|book|school|decorated	записная книжка|блокнот|обложка|дневник|ежедневник|записи|красивая
+📕		closed book|education	закрытая книга|книжка|закрыть|обложка|захлопнутая|захлопнуть|красивая обложка
+📓		notebook	тетрадь|блокнот|записная книжка|тетрадка
+📗		green book|fantasy|education|library|reading	зеленая книга|книжка|учеба|библиотека|читать|учиться|чтение
+📘		blue book|fantasy|education|library|reading	синяя книга|книжка|голубой|синий|голубая
+📙		orange book|fantasy|education|library|reading	оранжевая книга|книжка|оранжевый
+📚		books|fantasy|education|book|school|library|reading|knowledge|novels	книги|библиотека|читать|книжки|много книг|сессия|стопка|стопка книг|учить
+📖		open book|fantasy|education|library|reading|knowledge|novels	открытая книга|книжка|раскрытая|открыть|раскрыть
+🔖		bookmark|mark	закладка|книжка|книга|отметка
+📂		open file folder	открытая папка|бумаги|документы|файл
+📁		file folder	папка|бумаги|документы|файл
+🗂️		card index dividers	маркированные папки|картотека|карточки|папка|файлы|оглавление|папочка|разделители
+📊		bar chart|graph|data	гистограмма|граф|диаграмма|столбчатая
+📈		chart increasing|right|up|graph|data|growth|trend|upward	диаграмма роста|вверх|тенденция|рост|схема|улучшение|скачок
+📉		chart decreasing|down|graph|data|trend|negative|downward	диаграмма падения|вниз|тенденция|падение|схема|ухудшение
+📇		card index|old|school|rolodex	органайзер|картотека|карточки|визитка|визитница|указатели
+🪪		identification card|document|id|credentials|license|security	удостоверение личности|документ|водительские права|паспорт|права
+📌		pushpin|pin|collage	канцелярская кнопка|бумага
+📍		round pushpin|map|pin|location	канцелярская кнопка с шариком|бумага|шарик|место|местоположение
+🗑️		wastebasket|can|garbage|trash|waste	корзина для мусора|бумаги|мусор|урна|мусорка|корзина для бумаги|мусорная
+📰		newspaper|communication|paper|news	газета|печать|новости|известия|издание
+🗞️		rolled-up newspaper|paper|news|rolled-up	свернутая газета|бумага|новости
+🏷️		label|tag	бирка|сведения|этикетка|ярлык
+📤		outbox tray|box|mail|letter|email|sent	исходящие|почта|ящик|почтовый|исходящая|отправленная|отправленные|письма|сообщения
+📥		inbox tray|box|mail|letter|email|receive|zero	входящие|почта|ящик|почтовый|входящие письма|полученная|полученные|полученные письма
+📩		envelope with arrow|down|communication|mail|letter|email|e-mail|sent|outgoing	исходящее письмо|стрелка|сообщение|конверт|электронное|отправка
+📨		incoming envelope|mail|letter|email|e-mail|receive|sent|delivering	входящее письмо|почта|сообщение|конверт|электронное|получение
+✉️		envelope|letter|email|e-mail	конверт|письмо|почта|сообщение|электронное
+💌		love letter|heart|romance|mail|valentine	любовное письмо|любовь|почта|тайна|валентинка|записка
+📧		e-mail|letter|email|e-mail	электронная почта|письмо|сообщение|конверт|электронное письмо|электронное сообщение
+📫		closed mailbox with raised flag|communication|mail|postbox	закрытый почтовый ящик с поднятым флажком|флаг|почта|закрыт|поднятый
+📪		closed mailbox with lowered flag|mail|postbox	закрытый почтовый ящик с опущенным флажком|флаг|почта|закрыт|опущенный
+📬		open mailbox with raised flag|mail|postbox	открытый почтовый ящик с поднятым флажком|флаг|письмо|почта|открыт|поднятый|открытый почтовый ящик с поднятым флажкгом
+📭		open mailbox with lowered flag|mail|postbox	открытый почтовый ящик с опущенным флажком|флаг|письмо|почта|опущенный|открыт
+🗳️		ballot box with ballot	избирательная урна|ящик|бюллетень|выборы|голосовать|избирательный ящик
+📦		package|communication|box|delivery|parcel|shipping	посылка|почта|коробка|доставка
+📯		postal horn|post	почтовый рожок|почта|труба
+📮		postbox|mail|mailbox	почтовый ящик|почта|корреспонденция
+📅		calendar|date	календарь|даты|календарь с датой|назначенная дата|отрывной календарь|числа
+📆		tear-off calendar|tear-off	отрывной календарь|день|листы|17 число|дата
+🗓️		spiral calendar|pad	перекидной календарь|блокнот|листы|пружина|расписание
+🪧		placard|sign|card|demonstration|notice|picket|plaque|protest	плакат|знак|высказаться|демонстрация|заявление|пикет|протест
+⏰		alarm clock|time|hours|late|waiting|hrs	будильник|время|часы|подъем|сигнал|заводить|звенит|напоминание
+🕰️		mantelpiece clock|time	каминные часы|время|украшение|винтажные|камин|старинные
+⌛		hourglass done|time|timer|sand	песочные часы|время|песок
+⏳		hourglass not done|yolo|hours|timer|sand|waiting|flowing	время пошло|часы|песок|песочные
+⏲️		timer clock	таймер|время|часы|сигнал|отсчет
+⌚		watch|clock|time	наручные часы|рука|время|запястье
+⏱️		stopwatch|clock|time	секундомер|кнопка|время|часы|стрелки|таймер|точность
+🕛		twelve o’clock|time|o’clock|12|12:00	двенадцать часов|ночи|12|дня|00|00:00|12:00|полдень|полночь
+🕧		twelve-thirty|clock|time|30|12|12:30|twelve-thirty	полпервого|половина|тридцать|12|двенадцать|00:30|12:30|30|первого
+🕐		one o’clock|time|o’clock|1|1:00	час|время|часы|ночи|один|дня|1:00|13:00
+🕜		one-thirty|clock|time|30|1|1:30|one-thirty	полвторого|время|часы|час|половина|1:30|тик так|тик-так|час тридцать
+🕑		two o’clock|time|o’clock|2|2:00	два часа|время|часы|час
+🕝		two-thirty|clock|time|30|2|2:30|two-thirty	полтретьего|время|часы|час|14:30|2:30|два тридцать
+🕒		three o’clock|time|o’clock|3|3:00	три часа|время|часы|час|ровно|15:00|3:00|время три часа
+🕞		three-thirty|clock|time|30|3|3:30|three-thirty	полчетвертого|время|часы|час|половина|тридцать|15:30|3:30|три тридцать
+🕓		four o’clock|time|o’clock|4|4:00	четыре часа|время|часы|час|ровно|16:00|4:00|время четыре часа
+🕟		four-thirty|clock|time|30|4|4:30|four-thirty	полпятого|время|часы|час|половина|тридцать|16:30|4:30|четыре тридцать
+🕔		five o’clock|time|o’clock|5|5:00	пять часов|время|часы|час|ровно|17:00|5:00|время пять часов
+🕠		five-thirty|clock|time|30|5|5:30|five-thirty	полшестого|время|часы|час|пять|половина|тридцать|17:30|5:30
+🕕		six o’clock|time|o’clock|6|6:00	шесть часов|время|часы|час|ровно|18:00|6:00|время шесть часов
+🕡		six-thirty|clock|30|6|6:30|six-thirty	полседьмого|время|часы|час|половина|тридцать|шесть|18:30|6:30
+🕖		seven o’clock|o’clock|0|7|7:00	семь часов|время|часы|час|ровно|19:00|7:00|время семь часов
+🕢		seven-thirty|clock|30|7|7:30|seven-thirty	полвосьмого|время|часы|час|половина|тридцать|семь|19:30|7:30
+🕗		eight o’clock|time|o’clock|8|8:00	восемь часов|время|часы|час|ровно|8|20:00|время восемь часов
+🕣		eight-thirty|clock|time|30|8|8:30|eight-thirty	полдевятого|время|часы|час|половина|тридцать|20:30|8:30|восемь тридцать
+🕘		nine o’clock|time|o’clock|9|9:00	девять часов|время|часы|час|ровно|21:00|9:00|время девять часов
+🕤		nine-thirty|clock|time|30|9|9:30|nine-thirty	полдесятого|время|часы|час|половина|тридцать|21:30|9:30|девять тридцать
+🕙		ten o’clock|o’clock|0|10|10:00	десять часов|время|часы|час|ровно|10:00|22:00|время десять часов
+🕥		ten-thirty|clock|time|30|10|10:30|ten-thirty	пол-одиннадцатого|время|часы|час|половина|тридцать|десять|10:30|22:30
+🕚		eleven o’clock|time|o’clock|11|11:00	одиннадцать часов|время|часы|час|ровно|11|11:00|23:00|время одиннадцать часов
+🕦		eleven-thirty|clock|time|30|11|11:30|eleven-thirty	полдвенадцатого|время|часы|час|половина|тридцать|одиннадцать|11:30|23:30
+🛎️		bellhop bell|hotel	гостиничный звонок|звук|гостиница|отель|вызов|звоночек|портье
+🔇		muted speaker|sound|quiet|mute|silent	без звука|звук|громкость|тихо|молчание|тишина
+🔈		speaker low volume|sound|soft	низкая громкость|звук|уровень|динамик
+🔉		speaker medium volume|sound	средняя громкость|звук|уровень|громкоговоритель|динамик|рупор|спикер
+🔊		speaker high volume|music|sound|loud	высокая громкость|звук|уровень|динамик
+🔔		bell|sound|church|break	колокольчик|будильник|колокол|звонок
+📢		loudspeaker|sound|communication|loud|address|public	громкоговоритель|звук|внимание|рупор|обращение|объявление
+🔍		magnifying glass tilted left|tool|left-pointing|science|lab|search	лупа, наклоненная влево|стекло|линза|увеличительное|лупа, наклоненная влево
+🔎		magnifying glass tilted right|tool|right-pointing|science|lab|contact|search	лупа, наклоненная вправо|лаборатория|стекло|исследовать|увеличительное|лупа, наклоненная вправо
+🔮		crystal ball|fantasy|fairy|tale|fairytale|magic|tool|fortune|future	хрустальный шар|магия|волшебство|гадание|предсказание|будущее|хрусталь
+🧿		nazar amulet|blue|bead|charm|evil-eye|talisman	назар бонджук|синий|амулет|око|сглаз|талисман
+🪬		hamsa|hand|palm|fortune|amulet|guide|protection|fatima|mary	хамса|рука|ладонь|кисть|защита|предмет|амулет|защитить|рука марии
+📿		prayer beads|clothing|religion|necklace	четки|религия|молитва|бусы|колье|ожерелье
+🏺		amphora|zodiac|tool|drink|weapon|cooking|aquarius|jug	амфора|сосуд|кувшин
+⚱️		funeral urn|death|ashes	урна с прахом|смерть|пепел|похороны|останки|прах
+⚰️		coffin|vampire|dead|death	гроб|смерть|похороны|гибель|погребение
+🪦		headstone|dead|grave|tombstone|cemetery|graveyard|memorial|rip|tomb	надгробие|могила|гробница|кладбище|могильный камень
+🚬		cigarette|smoking	сигарета|дым|курение|курить|можно|пепел|курю|окурок|разрешено
+💣		bomb|comic|boom|hot|dangerous|explosion	бомба|опасность|черная|взрыв|ложись|фитиль
+🪤		mouse trap|cheese|bait|lure|mousetrap|snare	мышеловка|сыр|ловушка|заманить|западня|капкан|приманка
+📜		scroll|paper	свиток|бумага|пергамент
+⚔️		crossed swords|weapon	скрещенные мечи|оружие|холодное оружие|битва|два меча|крестоносец|крестоносцы|рыцарь|скрещение мечей
+🗡️		dagger|weapon|knife	кинжал|оружие|нож|лезвие|холодное оружие|клинок|ножик|острый нож
+🛡️		shield|weapon	щит|защита|безопасность|доспехи|снаряжение
+🗝️		old key|lock|clue	старинный ключ|старый|замок|винтажный
+🔑		key|lock|unlock|keys|major|password	ключ|закрыть|открыть|пароль
+🔐		locked with key|bike|closed|lock|secure	закрытый замок с ключом|ключ|безопасность
+🔏		locked with pen|lock|ink|nib|privacy	закрытый замок с перьевой ручкой|ручка|защита|перо|перьевая ручка|перьевой наконечник|конфиденциальность
+🔒		locked|closed|lock|private	закрытый замок|затвор|навесной замок
+🔓		unlocked|open|lock|unlock|cracked	открытый замок|закрыть|затвор
+# Symbols	Символы
+🔴		red circle|geometric	красный круг|фигура|геометрия|шар
+🟥		red square|card|penalty	красный квадрат|фигура|геометрия|прямоугольник
+🟠		orange circle	оранжевый круг|фигура|геометрия|шар
+🟧		orange square	оранжевый квадрат|фигура|геометрия|прямоугольник
+🟡		yellow circle	желтый круг|фигура|геометрия|шар
+🟨		yellow square|card|penalty	желтый квадрат|фигура|геометрия|предупреждение|желтая|карточка
+🟢		green circle	зеленый круг|фигура|геометрия|шар
+🟩		green square	зеленый квадрат|фигура|геометрия
+🔵		blue circle|geometric	голубой круг|фигура|геометрия|шар|синий
+🟦		blue square	синий квадрат|фигура|геометрия|голубой
+🟣		purple circle	фиолетовый круг|фигура|геометрия|шар
+🟪		purple square	фиолетовый квадрат|фигура|геометрия|прямоугольник
+🟤		brown circle	коричневый круг|фигура|геометрия|шар
+🟫		brown square	коричневый квадрат|фигура|геометрия|прямоугольник
+⚪		white circle|geometric	белый круг|фигура|геометрия|шар
+⬜		white large square|geometric	большой белый квадрат|фигура|геометрия
+⚫		black circle|geometric	черный круг|фигура|геометрия|шар
+⬛		black large square|geometric	большой черный квадрат|фигура|геометрия
+♣️		club suit|game|card|clubs	трефы|игра|карты|масть
+♠️		spade suit|game|card	пики|игра|карты|масть
+♥️		heart suit|game|emotion|card|hearts	червы|игра|карты|масть
+♦️		diamond suit|game|card	бубны|игра|карты|масть
+♈		aries|zodiac|horoscope|ram	знак зодиака овен|зодиак|гороскоп|баран|овца
+♉		taurus|zodiac|horoscope|bull|ox	знак зодиака телец|зодиак|гороскоп|бык|теленок
+♊		gemini|twins|zodiac|horoscope	знак зодиака близнецы|зодиак|гороскоп
+♋		cancer|zodiac|horoscope|crab	знак зодиака рак|зодиак|гороскоп
+♌		leo|zodiac|horoscope|lion	знак зодиака лев|зодиак|гороскоп
+♍		virgo|zodiac|horoscope	знак зодиака дева|зодиак|гороскоп
+♎		libra|zodiac|balance|justice|scales|horoscope	знак зодиака весы|зодиак|гороскоп
+♏		scorpio|zodiac|horoscope|scorpion|scorpius	знак зодиака скорпион|зодиак|гороскоп
+♐		sagittarius|zodiac|horoscope|archer	знак зодиака стрелец|зодиак|гороскоп
+♑		capricorn|zodiac|horoscope|goat	знак зодиака козерог|зодиак|гороскоп
+♒		aquarius|water|zodiac|horoscope|bearer	знак зодиака водолей|зодиак|гороскоп
+♓		pisces|zodiac|horoscope|fish	знак зодиака рыбы|зодиак|гороскоп|рыба
+⛎		ophiuchus|zodiac|bearer|serpent|snake	знак зодиака змееносец|зодиак|гороскоп
+♀️		female sign|woman	женский символ|женщина|венера
+♂️		male sign|man	мужской символ|мужчина|марс
+⚧️		transgender symbol	трансгендер|символ|трансгендерная|трансгендерное|трансгендерные|трансгендерный
+💭		thought balloon|cloud|comic|bubble|idea|cartoon|daydream|decisions|dream	облачко с мыслями|мысли|идеи|изобретения|мечты|размышления
+🗯️		right anger bubble|mad|angry|balloon	гневное облачко|ярость|бабл|гнев|комикс|негатив|справа
+💬		speech balloon|comic|bubble|dialog|talk|message|sms|text|typing	облачко с многоточием|сообщение|многоточие|речь|мысли|диалог|идеи|мысль|текст
+🗨️		left speech bubble|balloon|dialog	пустое облачко|речь|диалог|мысль|мнение|слева
+❕		white exclamation mark|punctuation|bang|!|outlined	белый восклицательный знак|восклицание|пунктуация|восклицать
+❔		white question mark|punctuation|outlined|?	белый вопросительный знак|вопрос|пунктуация|?
+❗		red exclamation mark|punctuation|bang|!	красный восклицательный знак|восклицание|пунктуация
+❓		red question mark|punctuation|?	красный вопросительный знак|вопрос|пунктуация|вопроса
+⁉️		exclamation question mark|punctuation|!|?|interrobang|!?	восклицательный и вопросительный знаки|знак|вопрос|восклицание|пунктуация
+‼️		double exclamation mark|punctuation|!|!!|bangbang	два восклицательных знака|знак|восклицание|пунктуация|восклицательный|знаки|восклицательные
+⭕		hollow red circle|large|heavy|o	красное кольцо|круг|большое кольцо|большой круг|красный круг|синий круг
+❌		cross mark|multiplication|multiply|×|x|cancel	крестик|значок|умножение|закрытие|отмена
+🚫		prohibited|not|no|forbidden|smoke|entry	запрещено|нет|нельзя|красный|круг|вход|входа|зачеркнутый
+🚳		no bicycles|not|bike|bicycle|forbidden|prohibited	перечеркнутый велосипед|нет|нельзя|запрещено|въезд|въезда
+🚭		no smoking|not|forbidden|prohibited|smoke	курение запрещено|нельзя|красный|круг|не|запрет|черный|курить
+🚯		no littering|not|forbidden|prohibited|litter	не мусорьте|нельзя|красный|запрещено|черный|мусор|перечеркнутый|мусорить
+🚱		non-potable water|prohibited|dry|non-drinking|non-potable	непитьевая вода|нельзя|круг|не|запрещено|перечеркнутый|пить|кран|опасно
+🚷		no pedestrians|not|pedestrian|forbidden|prohibited	переход запрещен|круг|не|опасно|пешеход|входить|пешеходный
+📵		no mobile phones|not|forbidden|phone|prohibited|telephone|cell	мобильные телефоны запрещены|запрещено|телефон|смартфон|мобильный|перечеркнутый|сотовый|запрещен|звонить
+🔞		no one under eighteen|not|forbidden|prohibited|18|age|restriction|underage	для людей старше восемнадцати лет|нельзя|запрет|18 лет|несовершеннолетним запрещено
+🔕		bell with slash|not|no|forbidden|sound|prohibited|quiet|mute|silent	перечеркнутый колокольчик|тихо|будильник|тишина|колокол|будильник отключен|отключить|перечеркнуть
+🅰️		a button (blood type)	ii группа крови|кровь|2 группа крови|буква а|вторая группа крови|группа крови а
+🆎		ab button (blood type)	iv группа крови|кровь|4 группа крови|буквы ав|группа крови ab|четвертая группа крови
+🅱️		b button (blood type)	iii группа крови|кровь|3 группа крови|буква в|группа крови в|третья группа крови
+🅾️		o button (blood type)	i группа крови|кровь|1 группа крови|буква о|группа крови o|кнопка с о|о|первая группа крови
+🆑		cl button	кнопка «очистить»|ясно|стереть|cl|значок «понятно»|кнопка "очистить"|кнопка "стереть"|кнопка «очистить»
+🆘		sos button|help	значок sos|помощь|помогите|сос|спасите
+🛑		stop sign|octagonal	знак «стоп»|остановка|восьмиугольник|знак «стоп»|красный знак
+⛔		no entry|not|forbidden|prohibited|traffic|fail|do|pass	въезд запрещен|нет|стоп|красный|круг|запрещено|вход|кирпич
+📛		name badge	бейдж|значок|огонь|предупреждение|бейджик|значок с именем|имя
+♨️		hot springs|steaming|hotsprings	горячие источники|пар|гейзер|поток
+🔻		red triangle pointed down|geometric	треугольник вершиной вниз|фигура|геометрия|красный|пирамида
+🔺		red triangle pointed up|geometric	треугольник вершиной вверх|фигура|геометрия|красный|пирамида
+🉐		japanese “bargain” button|ideograph	удачная сделка|кнопка|значок|япония|выгода
+㊙️		japanese “secret” button|ideograph	секрет|кнопка|значок|япония|тайна
+㊗️		japanese “congratulations” button|ideograph	поздравление|кнопка|значок|япония|праздник
+🈴		japanese “passing grade” button|ideograph	проходной балл|кнопка|значок|япония|согласие|китай|иероглиф|пропускной балл
+🈵		japanese “no vacancy” button|ideograph	нет мест|кнопка|значок|япония|иероглиф|занято|заполнено
+🈹		japanese “discount” button|ideograph	скидка|кнопка|значок|япония|иероглиф|японский|деление
+🈲		japanese “prohibited” button|ideograph	запрет|кнопка|значок|япония|нельзя|запрещено|иероглиф|воспрещен|вход запрещен
+🉑		japanese “acceptable” button|ideograph	допустимость|кнопка|значок|китай|иероглиф|можно|допустимо|приемлемо|принятие
+🈶		japanese “not free of charge” button|ideograph	платно|кнопка|значок|япония|иероглиф|наличие
+🈚		japanese “free of charge” button|ideograph	бесплатно|кнопка|значок|япония|иероглиф|нет в наличии|отсутствие
+🈸		japanese “application” button|ideograph	заявка|кнопка|значок|япония|китай|иероглиф|запрос|подача
+🈺		japanese “open for business” button|ideograph	открыто|кнопка|значок|япония|китай|иероглиф|работа|работает
+🈷️		japanese “monthly amount” button|ideograph	месяц|кнопка|значок|япония|иероглиф|сумма
+✴️		eight-pointed star|*|eight-pointed	восьмиконечная звезда
+🆚		vs button|versus	значок «против»|кнопка|сравнение
+📴		mobile phone off|telephone|cell	выключенный телефон|смартфон|мобильный|мобильник|сотовый|выключен|выключено
+📳		vibration mode|phone|communication|telephone|cell|mobile	режим вибрации|телефон|смартфон|мобильный|мобильник|вибрация|телефон вибрирует
+🛜		wireless|computer|internet|broadband|connectivity|hotspot|network|router|smartphone	беспроводная сеть|компьютер|смартфон|подключение|wi-fi|wifi|wlan|вайфай|интернет
+🔶		large orange diamond|geometric	большой оранжевый ромб|фигура|геометрия
+🔸		small orange diamond|geometric	небольшой оранжевый ромб|фигура|геометрия|маленький
+🔆		bright button|light|brightness	высокая яркость|уровень|высокий|светло
+🔅		dim button|low|brightness	низкая яркость|уровень|темно|низкий|солнышко
+☢️		radioactive|sign	радиация|знак|опасность|символ|угроза|радиоактивность
+☣️		biohazard|sign	биологическая угроза|знак|опасность|химическая
+⚠️		warning|caution	значок предупреждения|знак|желтый|восклицательный|предупреждение|треугольный|оповещение|осторожно
+🚸		children crossing|child|pedestrian|traffic	знак «дети»|дорога|движение|переход|пешеход|дорожное
+⚜️		fleur-de-lis|knights|fleur-de-lis	геральдическая лилия|фигура|геральдика|герб|флер-де-лис
+🔱		trident emblem|tool|poseidon|ship|anchor	трезубец|вилы|символ|посейдон|эмблема
+〽️		part alternation mark	вступает другой голос|знак|япония|певцы
+🔰		japanese symbol for beginner|tool|green|chevron|leaf|yellow	символ новичка|япония|новичок|японский символ новичка
+♻️		recycling symbol|recycle	утилизация|мусор|мусорный|отходы|переработка|переработка отходов
+💱		currency exchange|money|bank	обмен валюты|деньги|валюта|банк|курс|касса
+💲		heavy dollar sign|money|currency|cash|charge|billion|million|pay	жирный знак доллара|деньги|валюта|доллар|сша
+💹		chart increasing with yen|money|currency|bank|graph|growth|trend|rise|upward	биржа|деньги|валюта|тенденция|курс|рост|рынок
+🈯		japanese “reserved” button|ideograph	забронировано|кнопка|значок|япония|занято
+✳️		eight-spoked asterisk|*|eight-spoked	восьмиконечная звездочка|звезда
+❇️		sparkle|*	искра|мерцание
+❎		cross mark button|square|multiplication|multiply|×|x	кнопка «крестик»|квадрат|отметка|умножение|закрытие|умножить
+✅		check mark button|done|checked|✓|tick|checkmark|complete|completed|fixed	белая галочка|знак|готово|проверка|проверено|сделано
+✔️		check mark|done|heavy|checked|✓|tick|checkmark	галочка|знак|значок|черный|готово|отметка|галка|отмечено|помечено
+☑️		check box with check|done|checked|✓|tick|ballot|off	галочка в квадрате|готово|проверка|бюллетень|проверено|сделано|бюллетень с галочкой|выполнено|голосование
+⬆️		up arrow|direction|cardinal|north	стрелка вверх|направление|север
+↗️		up-right arrow|direction|intercardinal|northeast|up-right	стрелка вправо-вверх|направление|вправо-вверх|северо-восток
+➡️		right arrow|direction|cardinal|east	стрелка вправо|направление|восток
+↘️		down-right arrow|direction|intercardinal|down-right|southeast	стрелка вправо-вниз|направление|вправо-вниз|юго-восток
+⬇️		down arrow|direction|cardinal|south	стрелка вниз|направление|юг
+↙️		down-left arrow|direction|intercardinal|down-left|southwest	стрелка влево-вниз|направление|влево-вниз|юго-запад
+⬅️		left arrow|direction|cardinal|west	стрелка влево|направление|запад
+↖️		up-left arrow|direction|intercardinal|northwest|up-left	стрелка влево-вверх|направление|влево-вверх|северо-запад
+↕️		up-down arrow|up-down	стрелка вверх-вниз|двойная|вверх-вниз
+↔️		left-right arrow|left-right	стрелка влево-вправо|двойная|влево-вправо
+↩️		right arrow curving left	стрелка вправо с поворотом влево|поворот|изгиб|изогнутая
+↪️		left arrow curving right	стрелка влево с поворотом вправо|поворот|изгиб|изогнутая
+⤴️		right arrow curving up	стрелка вправо с поворотом вверх|поворот|изгиб|изогнутая
+⤵️		right arrow curving down	стрелка вправо с поворотом вниз|поворот|изгиб|изогнутая
+🔃		clockwise vertical arrows|arrow|refresh|reload	по часовой стрелке|стрелки|вертикальные|зависание|перезагрузка
+🔄		counterclockwise arrows button|arrow|again|anticlockwise|refresh|deja|rewindershins|vu	против часовой стрелки|кнопка|горизонтальные|обновление|обновить
+🔙		back arrow	стрелка «назад»|вернуться
+🔛		on! arrow|mark|on!	стрелка «активно»|включено|стрелка «активно»|стрелка активно
+🔝		top arrow|up|homie	стрелка «верх»|вверх|наверх|топ
+🔚		end arrow	стрелка «конец»|стрелка «конец»|стрелка конец
+🔜		soon arrow|brb|omw	стрелка «скоро»|вправо|следует|далее|продолжение
+🆕		new button	значок «новинка»|новый|новая|новое
+🆓		free button	значок «бесплатно»|кнопка
+🆙		up! button|mark|up!	значок «обновление»|вверх|отметка
+🆗		ok button|okay	значок «ок»|хорошо|окей|значок «ок»|о’кей
+🆒		cool button	значок «круто»|кнопка|здорово|значок «круто»
+🆖		ng button	значок «не годится»|плохо|нехорошо
+ℹ️		information|i	значок информации|информация|сведения|инфо|подробнее|справка|справки
+🅿️		p button|parking	парковка|автостоянка|машины|парковаться|припарковаться|стоянка
+🈁		japanese “here” button|katakana	значок «здесь»|кнопка|япония
+🈂️		japanese “service charge” button|katakana	цена услуги|кнопка|значок|япония|стоимость
+🈳		japanese “vacancy” button|ideograph	есть места|кнопка|значок|китай|иероглиф|пусто|доступно|доступность|пустота
+🔣		input symbols|&|%|♪|〒	ввод символов|символы
+🔤		input latin letters|abc|alphabet	ввод латиницей|алфавит|буквы|латиница|латинский|символы|латинские
+🔠		input latin uppercase|letters|abcd	ввод прописными|алфавит|латиница|латинские буквы|верхний регистр|прописные|прописные символы
+🔡		input latin lowercase|letters|abcd	ввод строчными|кнопка|алфавит|буквы|латинские буквы|нижний регистр|строчные|строчные символы
+🔢		input numbers|1234	ввод цифр|цифры
+📶		antenna bars|bar|phone|communication|telephone|cell|mobile|signal	сигнал сети|телефон|антенна|подключение|связь|уровень сигнала
+#️⃣		keycap: #	клавиши: #
+*️⃣		keycap: *	клавиши: *
+0️⃣		keycap: 0|zero	клавиша 0|ноль
+1️⃣		keycap: 1|one	клавиша 1|один
+2️⃣		keycap: 2|two	клавиша 2|два
+3️⃣		keycap: 3|three	клавиша 3|три
+4️⃣		keycap: 4|four	клавиша 4|четыре
+5️⃣		keycap: 5|five	клавиша 5|пять
+6️⃣		keycap: 6|six	клавиша 6|шесть
+7️⃣		keycap: 7|seven	клавиша 7|семь
+8️⃣		keycap: 8|eight	клавиша 8|восемь
+9️⃣		keycap: 9|nine	клавиша 9|девять
+🔟		keycap: 10	клавиши: 10
+🎦		cinema|camera|movie|film	видеозапись|запись|кино|видео|видеокамера|камера|фильм|дубль|кинокамера
+🔁		repeat button|arrow|clockwise	повтор|стрелки|часовой|горизонтальные|по|стрелке|замкнутые|повторить
+🔂		repeat single button|arrow|clockwise|once	повтор одной песни|кнопка|две стрелки|одна песня
+🔀		shuffle tracks button|arrow|crossed	случайный выбор|скрещенные|стрелки|пересечение|перемешивание|случайно
+▶️		play button|right|arrow|triangle	воспроизведение|вправо|кнопка|фигура|геометрия|треугольник|перемотать|перемотка|вперед
+⏩		fast-forward button|arrow|double|fast-forward	перемотка вперед|вправо|кнопка|два|перемотать|треугольника
+⏭️		next track button|arrow|triangle|scene	следующий трек|вправо|кнопка|два треугольника|перемотать|перемотка|черта|вперед|далее
+⏯️		play or pause button|right|arrow|triangle	воспроизведение/пауза|кнопка|треугольник|играть|две черты|воспроизведение/пауза|воспроизвести|воспроизвещение|приостановить
+◀️		reverse button|arrow|left|triangle	реверс|кнопка|влево|стрелка|назад|обратный
+⏪		fast reverse button|arrow|double|rewind	перемотка назад|кнопка|влево|стрелка|два треугольника|перемотать
+⏮️		last track button|arrow|triangle|scene|previous	предыдущий трек|влево|два треугольника|перемотка|перемотка назад|перемотать назад|предыдущая дорожка|предыдущая композиция
+🔼		upwards button|arrow|up|red	треугольник острием вверх|кнопка|пирамида|кнопка треугольник острием вверх
+⏫		fast up button|arrow|double	два треугольника острием вверх|кнопка|стрелка|стрелки вверх
+🔽		downwards button|arrow|down|red	треугольник острием вниз|кнопка
+⏬		fast down button|arrow|double	два треугольника острием вниз|кнопка|стрелка|стрелки вниз
+⏸️		pause button|double|bar|vertical	пауза|кнопка|стоп|две черты|остановить|кнопка паузы
+⏹️		stop button|square	стоп|кнопка|остановка|остановить
+⏺️		record button|circle	запись|кнопка|круг|записать|начать запись
+⏏️		eject button	выброс|кнопка
+🌐		globe with meridians|world|earth|internet|web|worldwide	меридианы|шар|мир|глобус|земля|земной|меридиан
+🔷		large blue diamond|geometric	большой голубой ромб|фигура|геометрия|синий
+🔹		small blue diamond|geometric	небольшой голубой ромб|фигура|геометрия|небольшой ромб
+🏧		atm sign|money|bank|cash|automated|teller	значок банкомата|деньги|банкомат|выдача|наличные|терминал
+Ⓜ️		circled m|circle	буква «м» в кружке|кружок
+🚾		water closet|toilet|bathroom|lavatory|restroom|wc	туалет|уборная|общественный|wc|унитаз
+🚻		restroom|toilet|bathroom|lavatory|wc	уборная|туалет|wc
+🚹		men’s room|man|toilet|bathroom|lavatory|restroom|wc|men’s	мужской туалет|мужчины|уборная|кабинки
+🚺		women’s room|woman|toilet|bathroom|lavatory|restroom|wc|women’s	женский туалет|женщины|уборная|кабинки
+♿		wheelchair symbol|access|handicap	значок «для инвалидов»|инвалид|возможности|коляска|доступ|инвалидная
+🚼		baby symbol|changing	пеленальная|стол|дети|младенцы|пеленки
+🛗		elevator|accessibility|lift|hoist	лифт|подъемник|грузоподъемник|специальные возможности
+🚮		litter in bin sign|litterbin	бросайте мусор в урну|урна|мусорить|мусорка
+🛂		passport control	паспортный контроль|проверка|печать|пограничник
+🛃		customs|packing	таможня|багаж|проверка|граница|таможенник
+🛄		baggage claim|plane|travel|checked|arrived|bags|packing|trip|case	получение багажа|багаж|лента|чемодан|прибытие
+🛅		left luggage|baggage|case|locker	забытый багаж|замок|ключ|камера|чемодан|кабинка|хранения
+⚕️		medical symbol|medicine|aesculapius|staff	медицинский символ|медицина|лечение|лекарство|аптека|асклепий|врачевание|жезл|лекарства
+💟		heart decoration|white|143|emotion|purple|hearth	значок «сердце»|любовь|чувства|квадрат|фиолетовый|белое|сиреневый|эмоция
+⚛️		atom symbol|atheist	символ атома|атеизм|атеист|атом|атомный|частица
+🛐		place of worship|religion|pray	религия|молитва|молиться|место|святыня|поклонение|религиозное|святое
+🕉️		om|religion|hindu	ом|религия|аум|мантра
+☸️		wheel of dharma|religion|buddhist	колесо дхармы|религия|буддизм|буддийский|дхарма
+☮️		peace symbol|peaceful|healing	пацифик|значок|символ|мир|пацифизм
+☯️		yin yang|religion|difficult|lives|tao|taoist|total|yinyang	инь-ян|религия|символ|вера|инь-ян|инь-янь|тао|таоизм|янь
+☪️		star and crescent|religion|islam|muslim|ramadan	звезда и полумесяц|религия|символ|вера|ислам|мечеть|мусульманин|мусульманство|рамадан
+🪯		khanda|religion|deg|fateh|khalsa|sikh|sikhism|tegh	кханда|религия|символ|сикх|дег|сикхизм|тех|фатех|хальса
+✝️		latin cross|religion|christian|christ	латинский крест|религия|христианство|христианский
+☦️		orthodox cross|religion|christian	православный крест|религия|вера|христианство|православие|христианин
+✡️		star of david|religion|jewish|judaism|jew	звезда давида|религия|вера|иудаизм|давид|еврей|шестиконечная
+🔯		dotted six-pointed star|fortune|jewish|judaism|six-pointed	шестиконечная звезда|звезда давида
+🕎		menorah|religion|jewish|judaism|candelabrum|candlestick|hanukkah	менора|религия|свечи|подсвечник|ханука|ханукия
+♾️		infinity|universal|forever|unbounded	бесконечность|знак бесконечности|навсегда|постоянно
+🆔		id button|identity	значок «идентификация»|кнопка|значок «идентификация»|идентификатор
+🧑‍🧑‍🧒		family: adult, adult, child	семья: двое взрослых и ребенок|семья с одним ребенком|семья: двое взрослых и ребенок
+🧑‍🧑‍🧒‍🧒		family: adult, adult, child, child	семья: двое взрослых и двое детей|семья с двумя детьми|семья: двое взрослых и двое детей
+🧑‍🧒		family: adult, child	семья: взрослый и ребенок|неполная семья с одним ребенком|родитель-одиночка с одним ребенком|семья: взрослый и ребенок
+🧑‍🧒‍🧒		family: adult, child, child	семья: взрослый и двое детей|неполная семья с двумя детьми|родитель-одиночка с двумя детьми|семья: взрослый и двое детей
+🎼		musical score|music|note	нотный стан|музыка|ключ|ноты|скрипичный
+🎵		musical note|music|sound	нота|музыка|звук|мелодия
+🎶		musical notes|music|sound|note	ноты|музыка|мелодия|звуки
+✖️		multiply|sign|multiplication|×|x|cancel	знак умножения|умножение|отмена|отмены|х
+➕		plus|+	знак сложения|сложение|плюс|добавить|прибавить
+➖		minus|sign|heavy|math|-|−	знак вычитания|минус|вычитание|вычесть|отнять
+➗		divide|sign|heavy|math|division|÷	знак деления|деление|разделить|делить
+🟰		heavy equals sign|equal|equality|math|answer	жирный знак равенства|математика|равно|равенство
+➰		curly loop|curl	петля|значок|петелька
+➿		double curly loop|curl	двойная петля|две|петелька|петельки|петли
+〰️		wavy dash|punctuation	волнистая линия|знак|пунктуация|волна
+©️		copyright|c	значок защиты авторского права|символ|защита|авторские права|копирайт|автор|авторское|право
+®️		registered|r	зарегистрированный товарный знак|зарегистрирован|зарегистрировано
+™️		trade mark|tm|trademark	товарный знак|тм|товарная марка|торговая марка|торговый знак
+🔘		radio button|geometric	круглая кнопка|серая
+🔳		white square button|geometric|outlined	кнопка с белой рамкой|квадрат|белая
+◼️		black medium square|geometric	черный квадрат|фигура|геометрия|средний
+◾		black medium-small square|geometric|medium-small	небольшой черный квадрат|фигура|геометрия
+▪️		black small square|geometric	черный квадратик|фигура|геометрия|квадрат|маленький
+🔲		black square button|geometric	кнопка с черной рамкой|квадрат|черная
+◻️		white medium square|geometric	белый квадрат|фигура|геометрия
+◽		white medium-small square|geometric|medium-small	небольшой белый квадрат|фигура|геометрия|небольшой квадрат
+▫️		white small square|geometric	белый квадратик|фигура|геометрия|квадрат|маленький
+👁️‍🗨️		eye in speech bubble|balloon|witness	значок свидетеля|символ|глаз|подсматривать|преследование|свидетель
+# Flags	Флаги
+🏁		chequered flag|sport|racing|race|game|win|flags|checkered|finish	клетчатый флаг|гонки|черно-белый|в|гонка|клетку|финиш
+🚩		triangular flag|construction|golf|post	треугольный флаг|красный|флажок
+🎌		crossed flags|celebration|cross|japanese	скрещенные флаги|япония|два|флага|японских
+🏴		black flag|waving	черный флаг|реет
+🏳️		white flag|waving	белый флаг|реет|капитуляция|плен|сдавайся|сдаваться|сдаюсь
+🏳️‍🌈		rainbow flag|transgender|gay|genderqueer|glbt|glbtq|lesbian|lgbt|lgbtq	радужный флаг|радуга|трансгендер|гей|гомосексульный|лгбт
+🏳️‍⚧️		transgender flag|white|light|blue|pink	флаг трансгендерного сообщества|белый|розовый|трансгендер|светло-голубой
+🏴‍☠️		pirate flag|treasure|jolly|plunder|roger	пиратский флаг|кости|череп|веселый роджер|пираты
+🇦🇨		flag: ascension island	флаг: о-в вознесения
+🇦🇩		flag: andorra	флаг: андорра
+🇦🇪		flag: united arab emirates	флаг: оаэ
+🇦🇫		flag: afghanistan	флаг: афганистан
+🇦🇬		flag: antigua & barbuda	флаг: антигуа и барбуда
+🇦🇮		flag: anguilla	флаг: ангилья
+🇦🇱		flag: albania	флаг: албания
+🇦🇲		flag: armenia	флаг: армения
+🇦🇴		flag: angola	флаг: ангола
+🇦🇶		flag: antarctica	флаг: антарктида
+🇦🇷		flag: argentina	флаг: аргентина
+🇦🇸		flag: american samoa	флаг: американское самоа
+🇦🇹		flag: austria	флаг: австрия
+🇦🇺		flag: australia	флаг: австралия
+🇦🇼		flag: aruba	флаг: аруба
+🇦🇽		flag: åland islands	флаг: аландские о-ва
+🇦🇿		flag: azerbaijan	флаг: азербайджан
+🇧🇦		flag: bosnia & herzegovina	флаг: босния и герцеговина
+🇧🇧		flag: barbados	флаг: барбадос
+🇧🇩		flag: bangladesh	флаг: бангладеш
+🇧🇪		flag: belgium	флаг: бельгия
+🇧🇫		flag: burkina faso	флаг: буркина-фасо
+🇧🇬		flag: bulgaria	флаг: болгария
+🇧🇭		flag: bahrain	флаг: бахрейн
+🇧🇮		flag: burundi	флаг: бурунди
+🇧🇯		flag: benin	флаг: бенин
+🇧🇱		flag: st. barthélemy	флаг: сен-бартелеми
+🇧🇲		flag: bermuda	флаг: бермудские о-ва
+🇧🇳		flag: brunei	флаг: бруней
+🇧🇴		flag: bolivia	флаг: боливия
+🇧🇶		flag: caribbean netherlands	флаг: бонэйр, синт-эстатиус и саба
+🇧🇷		flag: brazil	флаг: бразилия
+🇧🇸		flag: bahamas	флаг: багамы
+🇧🇹		flag: bhutan	флаг: бутан
+🇧🇻		flag: bouvet island	флаг: о-в буве
+🇧🇼		flag: botswana	флаг: ботсвана
+🇧🇾		flag: belarus	флаг: беларусь
+🇧🇿		flag: belize	флаг: белиз
+🇨🇦		flag: canada	флаг: канада
+🇨🇨		flag: cocos (keeling) islands	флаг: кокосовые о-ва
+🇨🇩		flag: congo - kinshasa	флаг: конго - киншаса
+🇨🇫		flag: central african republic	флаг: центрально-африканская республика
+🇨🇬		flag: congo - brazzaville	флаг: конго - браззавиль
+🇨🇭		flag: switzerland	флаг: швейцария
+🇨🇮		flag: côte d’ivoire	флаг: кот-д’ивуар
+🇨🇰		flag: cook islands	флаг: о-ва кука
+🇨🇱		flag: chile	флаг: чили
+🇨🇲		flag: cameroon	флаг: камерун
+🇨🇳		flag: china	флаг: китай
+🇨🇴		flag: colombia	флаг: колумбия
+🇨🇵		flag: clipperton island	флаг: о-в клиппертон
+🇨🇶		flag: sark	флаг: сарк
+🇨🇷		flag: costa rica	флаг: коста-рика
+🇨🇺		flag: cuba	флаг: куба
+🇨🇻		flag: cape verde	флаг: кабо-верде
+🇨🇼		flag: curaçao	флаг: кюрасао
+🇨🇽		flag: christmas island	флаг: о-в рождества
+🇨🇾		flag: cyprus	флаг: кипр
+🇨🇿		flag: czechia	флаг: чехия
+🇩🇪		flag: germany	флаг: германия
+🇩🇬		flag: diego garcia	флаг: диего-гарсия
+🇩🇯		flag: djibouti	флаг: джибути
+🇩🇰		flag: denmark	флаг: дания
+🇩🇲		flag: dominica	флаг: доминика
+🇩🇴		flag: dominican republic	флаг: доминиканская республика
+🇩🇿		flag: algeria	флаг: алжир
+🇪🇦		flag: ceuta & melilla	флаг: сеута и мелилья
+🇪🇨		flag: ecuador	флаг: эквадор
+🇪🇪		flag: estonia	флаг: эстония
+🇪🇬		flag: egypt	флаг: египет
+🇪🇭		flag: western sahara	флаг: западная сахара
+🇪🇷		flag: eritrea	флаг: эритрея
+🇪🇸		flag: spain	флаг: испания
+🇪🇹		flag: ethiopia	флаг: эфиопия
+🇪🇺		flag: european union	флаг: европейский союз
+🇫🇮		flag: finland	флаг: финляндия
+🇫🇯		flag: fiji	флаг: фиджи
+🇫🇰		flag: falkland islands	флаг: фолклендские о-ва
+🇫🇲		flag: micronesia	флаг: федеративные штаты микронезии
+🇫🇴		flag: faroe islands	флаг: фарерские о-ва
+🇫🇷		flag: france	флаг: франция
+🇬🇦		flag: gabon	флаг: габон
+🇬🇧		flag: united kingdom	флаг: великобритания
+🇬🇩		flag: grenada	флаг: гренада
+🇬🇪		flag: georgia	флаг: грузия
+🇬🇫		flag: french guiana	флаг: французская гвиана
+🇬🇬		flag: guernsey	флаг: гернси
+🇬🇭		flag: ghana	флаг: гана
+🇬🇮		flag: gibraltar	флаг: гибралтар
+🇬🇱		flag: greenland	флаг: гренландия
+🇬🇲		flag: gambia	флаг: гамбия
+🇬🇳		flag: guinea	флаг: гвинея
+🇬🇵		flag: guadeloupe	флаг: гваделупа
+🇬🇶		flag: equatorial guinea	флаг: экваториальная гвинея
+🇬🇷		flag: greece	флаг: греция
+🇬🇸		flag: south georgia & south sandwich islands	флаг: южная георгия и южные сандвичевы о-ва
+🇬🇹		flag: guatemala	флаг: гватемала
+🇬🇺		flag: guam	флаг: гуам
+🇬🇼		flag: guinea-bissau	флаг: гвинея-бисау
+🇬🇾		flag: guyana	флаг: гайана
+🇭🇰		flag: hong kong sar china	флаг: гонконг (сар)
+🇭🇲		flag: heard island & mcdonald islands	флаг: о-ва херд и макдональд
+🇭🇳		flag: honduras	флаг: гондурас
+🇭🇷		flag: croatia	флаг: хорватия
+🇭🇹		flag: haiti	флаг: гаити
+🇭🇺		flag: hungary	флаг: венгрия
+🇮🇨		flag: canary islands	флаг: канарские о-ва
+🇮🇩		flag: indonesia	флаг: индонезия
+🇮🇪		flag: ireland	флаг: ирландия
+🇮🇱		flag: israel	флаг: израиль
+🇮🇲		flag: isle of man	флаг: о-в мэн
+🇮🇳		flag: india	флаг: индия
+🇮🇴		flag: british indian ocean territory	флаг: британская территория в индийском океане
+🇮🇶		flag: iraq	флаг: ирак
+🇮🇷		flag: iran	флаг: иран
+🇮🇸		flag: iceland	флаг: исландия
+🇮🇹		flag: italy	флаг: италия
+🇯🇪		flag: jersey	флаг: джерси
+🇯🇲		flag: jamaica	флаг: ямайка
+🇯🇴		flag: jordan	флаг: иордания
+🇯🇵		flag: japan	флаг: япония
+🇰🇪		flag: kenya	флаг: кения
+🇰🇬		flag: kyrgyzstan	флаг: киргизия
+🇰🇭		flag: cambodia	флаг: камбоджа
+🇰🇮		flag: kiribati	флаг: кирибати
+🇰🇲		flag: comoros	флаг: коморы
+🇰🇳		flag: st. kitts & nevis	флаг: сент-китс и невис
+🇰🇵		flag: north korea	флаг: кндр
+🇰🇷		flag: south korea	флаг: республика корея
+🇰🇼		flag: kuwait	флаг: кувейт
+🇰🇾		flag: cayman islands	флаг: о-ва кайман
+🇰🇿		flag: kazakhstan	флаг: казахстан
+🇱🇦		flag: laos	флаг: лаос
+🇱🇧		flag: lebanon	флаг: ливан
+🇱🇨		flag: st. lucia	флаг: сент-люсия
+🇱🇮		flag: liechtenstein	флаг: лихтенштейн
+🇱🇰		flag: sri lanka	флаг: шри-ланка
+🇱🇷		flag: liberia	флаг: либерия
+🇱🇸		flag: lesotho	флаг: лесото
+🇱🇹		flag: lithuania	флаг: литва
+🇱🇺		flag: luxembourg	флаг: люксембург
+🇱🇻		flag: latvia	флаг: латвия
+🇱🇾		flag: libya	флаг: ливия
+🇲🇦		flag: morocco	флаг: марокко
+🇲🇨		flag: monaco	флаг: монако
+🇲🇩		flag: moldova	флаг: молдова
+🇲🇪		flag: montenegro	флаг: черногория
+🇲🇫		flag: st. martin	флаг: сен-мартен
+🇲🇬		flag: madagascar	флаг: мадагаскар
+🇲🇭		flag: marshall islands	флаг: маршалловы о-ва
+🇲🇰		flag: north macedonia	флаг: северная македония
+🇲🇱		flag: mali	флаг: мали
+🇲🇲		flag: myanmar (burma)	флаг: мьянма (бирма)
+🇲🇳		flag: mongolia	флаг: монголия
+🇲🇴		flag: macao sar china	флаг: макао (сар)
+🇲🇵		flag: northern mariana islands	флаг: северные марианские о-ва
+🇲🇶		flag: martinique	флаг: мартиника
+🇲🇷		flag: mauritania	флаг: мавритания
+🇲🇸		flag: montserrat	флаг: монтсеррат
+🇲🇹		flag: malta	флаг: мальта
+🇲🇺		flag: mauritius	флаг: маврикий
+🇲🇻		flag: maldives	флаг: мальдивы
+🇲🇼		flag: malawi	флаг: малави
+🇲🇽		flag: mexico	флаг: мексика
+🇲🇾		flag: malaysia	флаг: малайзия
+🇲🇿		flag: mozambique	флаг: мозамбик
+🇳🇦		flag: namibia	флаг: намибия
+🇳🇨		flag: new caledonia	флаг: новая каледония
+🇳🇪		flag: niger	флаг: нигер
+🇳🇫		flag: norfolk island	флаг: о-в норфолк
+🇳🇬		flag: nigeria	флаг: нигерия
+🇳🇮		flag: nicaragua	флаг: никарагуа
+🇳🇱		flag: netherlands	флаг: нидерланды
+🇳🇴		flag: norway	флаг: норвегия
+🇳🇵		flag: nepal	флаг: непал
+🇳🇷		flag: nauru	флаг: науру
+🇳🇺		flag: niue	флаг: ниуэ
+🇳🇿		flag: new zealand	флаг: новая зеландия
+🇴🇲		flag: oman	флаг: оман
+🇵🇦		flag: panama	флаг: панама
+🇵🇪		flag: peru	флаг: перу
+🇵🇫		flag: french polynesia	флаг: французская полинезия
+🇵🇬		flag: papua new guinea	флаг: папуа — новая гвинея
+🇵🇭		flag: philippines	флаг: филиппины
+🇵🇰		flag: pakistan	флаг: пакистан
+🇵🇱		flag: poland	флаг: польша
+🇵🇲		flag: st. pierre & miquelon	флаг: сен-пьер и микелон
+🇵🇳		flag: pitcairn islands	флаг: о-ва питкэрн
+🇵🇷		flag: puerto rico	флаг: пуэрто-рико
+🇵🇸		flag: palestinian territories	флаг: палестинские территории
+🇵🇹		flag: portugal	флаг: португалия
+🇵🇼		flag: palau	флаг: палау
+🇵🇾		flag: paraguay	флаг: парагвай
+🇶🇦		flag: qatar	флаг: катар
+🇷🇪		flag: réunion	флаг: реюньон
+🇷🇴		flag: romania	флаг: румыния
+🇷🇸		flag: serbia	флаг: сербия
+🇷🇺		flag: russia	флаг: россия
+🇷🇼		flag: rwanda	флаг: руанда
+🇸🇦		flag: saudi arabia	флаг: саудовская аравия
+🇸🇧		flag: solomon islands	флаг: соломоновы о-ва
+🇸🇨		flag: seychelles	флаг: сейшельские о-ва
+🇸🇩		flag: sudan	флаг: судан
+🇸🇪		flag: sweden	флаг: швеция
+🇸🇬		flag: singapore	флаг: сингапур
+🇸🇭		flag: st. helena, ascension & tristan da cunha	флаг: о-в св. елены
+🇸🇮		flag: slovenia	флаг: словения
+🇸🇯		flag: svalbard & jan mayen	флаг: шпицберген и ян-майен
+🇸🇰		flag: slovakia	флаг: словакия
+🇸🇱		flag: sierra leone	флаг: сьерра-леоне
+🇸🇲		flag: san marino	флаг: сан-марино
+🇸🇳		flag: senegal	флаг: сенегал
+🇸🇴		flag: somalia	флаг: сомали
+🇸🇷		flag: suriname	флаг: суринам
+🇸🇸		flag: south sudan	флаг: южный судан
+🇸🇹		flag: são tomé & príncipe	флаг: сан-томе и принсипи
+🇸🇻		flag: el salvador	флаг: сальвадор
+🇸🇽		flag: sint maarten	флаг: синт-мартен
+🇸🇾		flag: syria	флаг: сирия
+🇸🇿		flag: eswatini	флаг: эсватини
+🇹🇦		flag: tristan da cunha	флаг: тристан-да-кунья
+🇹🇨		flag: turks & caicos islands	флаг: тёркс и кайкос
+🇹🇩		flag: chad	флаг: чад
+🇹🇫		flag: french southern and antarctic lands	флаг: французские южные территории
+🇹🇬		flag: togo	флаг: того
+🇹🇭		flag: thailand	флаг: таиланд
+🇹🇯		flag: tajikistan	флаг: таджикистан
+🇹🇰		flag: tokelau	флаг: токелау
+🇹🇱		flag: timor-leste	флаг: восточный тимор
+🇹🇲		flag: turkmenistan	флаг: туркменистан
+🇹🇳		flag: tunisia	флаг: тунис
+🇹🇴		flag: tonga	флаг: тонга
+🇹🇷		flag: türkiye	флаг: турция
+🇹🇹		flag: trinidad & tobago	флаг: тринидад и тобаго
+🇹🇻		flag: tuvalu	флаг: тувалу
+🇹🇼		flag: taiwan	флаг: тайвань
+🇹🇿		flag: tanzania	флаг: танзания
+🇺🇦		flag: ukraine	флаг: украина
+🇺🇬		flag: uganda	флаг: уганда
+🇺🇲		flag: u.s. outlying islands	флаг: внешние малые о-ва (сша)
+🇺🇳		flag: united nations	флаг: организация объединенных наций
+🇺🇸		flag: united states	флаг: соединенные штаты
+🇺🇾		flag: uruguay	флаг: уругвай
+🇺🇿		flag: uzbekistan	флаг: узбекистан
+🇻🇦		flag: vatican city	флаг: ватикан
+🇻🇨		flag: st. vincent & grenadines	флаг: сент-винсент и гренадины
+🇻🇪		flag: venezuela	флаг: венесуэла
+🇻🇬		flag: british virgin islands	флаг: виргинские о-ва (великобритания)
+🇻🇮		flag: u.s. virgin islands	флаг: виргинские о-ва (сша)
+🇻🇳		flag: vietnam	флаг: вьетнам
+🇻🇺		flag: vanuatu	флаг: вануату
+🇼🇫		flag: wallis & futuna	флаг: уоллис и футуна
+🇼🇸		flag: samoa	флаг: самоа
+🇽🇰		flag: kosovo	флаг: косово
+🇾🇪		flag: yemen	флаг: йемен
+🇾🇹		flag: mayotte	флаг: майотта
+🇿🇦		flag: south africa	флаг: южно-африканская республика
+🇿🇲		flag: zambia	флаг: замбия
+🇿🇼		flag: zimbabwe	флаг: зимбабве
+🏴󠁧󠁢󠁥󠁮󠁧󠁿		flag: england	флаг: англия
+🏴󠁧󠁢󠁳󠁣󠁴󠁿		flag: scotland	флаг: шотландия
+🏴󠁧󠁢󠁷󠁬󠁳󠁿		flag: wales	флаг: уэльс
