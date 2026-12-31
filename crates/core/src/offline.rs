@@ -874,7 +874,9 @@ impl Client {
         let own = self.nearby_name()?;
         let (mut rd, mut wr) = split(stream);
         let idle = via.silence();
-        let (send, recv, sum) = timed(idle, greet(&mut rd, &mut wr, initiator)).await?;
+        // There is little to say yet: whoever has no room for us is not worth a longer wait.
+        let greeting = greet(&mut rd, &mut wr, initiator);
+        let (send, recv, sum) = timed(Near::Lan.silence(), greeting).await?;
         let mut tx = Sealed { io: wr, key: send, n: 0, idle };
         let mut rx = Sealed { io: rd, key: recv, n: 0, idle };
         let mut all = Summary::default();

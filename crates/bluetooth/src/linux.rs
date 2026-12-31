@@ -71,6 +71,7 @@ pub async fn serve(client: &Arc<Client>, adapter: &Adapter) -> bluer::Result<()>
     let mut heard = Instant::now();
     // The name has changed: it goes on the air anew, as soon as the conversations are over. No new ones begin.
     let mut old = false;
+    let mut stuck = false;
     loop {
         tokio::select! {
             _ = check.tick() => {
@@ -78,7 +79,7 @@ pub async fn serve(client: &Arc<Client>, adapter: &Adapter) -> bluer::Result<()>
                     return Ok(());
                 }
                 old = client.nearby_name().is_ok_and(|name| name != own);
-                if old && sessions.is_empty() {
+                if (old || stuck) && sessions.is_empty() {
                     return Ok(());
                 }
                 // BlueZ 5.82 could not stop a search because of a connection being started, and since then it believes
@@ -89,7 +90,10 @@ pub async fn serve(client: &Arc<Client>, adapter: &Adapter) -> bluer::Result<()>
                     heard = Instant::now();
                 }
             }
-            Some(_) = sessions.join_next() => {
+            Some(ended) = sessions.join_next() => {
+                // BlueZ up to 5.86 keeps the piece of whoever left before our answer, and then asks about nobody else. Only
+                // a service registered anew helps: `run` does that.
+                stuck |= ended.unwrap_or(false);
                 if !client.offline().unwrap_or(false) {
                     return Ok(());
                 }
@@ -107,7 +111,11 @@ pub async fn serve(client: &Arc<Client>, adapter: &Adapter) -> bluer::Result<()>
                 if client.hears(Near::Bluetooth, peer) {
                     // While a search is on, the kernel starts no connections.
                     found = pending().boxed();
-                    sessions.spawn(meet(client.clone(), to));
+                    let client = client.clone();
+                    sessions.spawn(async move {
+                        meet(client, to).await;
+                        false
+                    });
                 }
             }
             // Whoever has come is answered at once, even while we are calling: they may be the very
@@ -116,7 +124,11 @@ pub async fn serve(client: &Arc<Client>, adapter: &Adapter) -> bluer::Result<()>
                 // A listener that fails is replaced by `run`: a loop over errors would eat the processor.
                 let (stream, _) = got?;
                 found = pending().boxed();
-                sessions.spawn(session(client.clone(), stream, false));
+                let client = client.clone();
+                sessions.spawn(async move {
+                    session(client, stream, false).await;
+                    false
+                });
             }
             // Windows comes this way. First it asks to be told, then it writes. Heard even when there is no room: every
             // event holds a descriptor.
@@ -136,16 +148,30 @@ pub async fn serve(client: &Arc<Client>, adapter: &Adapter) -> bluer::Result<()>
                         let Ok(theirs) = asks.accept() else { continue };
                         let from = theirs.device_address();
                         let at = waiting.iter().position(|ours| ours.device_address() == from);
-                        let Some(at) = at.filter(|_| room) else { continue };
+                        let Some(at) = at.filter(|_| room) else {
+                            sessions.spawn(async move { first(&theirs).await.is_none() });
+                            continue;
+                        };
                         let ours = waiting.remove(at);
                         found = pending().boxed();
                         let mtu = theirs.mtu().min(ours.mtu());
-                        sessions.spawn(exchange(client.clone(), theirs, ours, mtu, false));
+                        let client = client.clone();
+                        sessions.spawn(async move {
+                            let Some(piece) = first(&theirs).await else { return true };
+                            exchange(client, Theirs(Some(piece), theirs), ours, mtu, false).await;
+                            false
+                        });
                     }
                 }
             }
         }
     }
+}
+
+/// They wrote before we were asked about them, so a piece comes at once. None if they have hung up instead.
+async fn first(theirs: &CharacteristicReader) -> Option<Vec<u8>> {
+    let piece = tokio::time::timeout(CONNECT, theirs.recv()).await.ok()?.ok()?;
+    (!piece.is_empty()).then_some(piece)
 }
 
 fn offer(control_handle: CharacteristicControlHandle) -> Application {
@@ -171,9 +197,12 @@ fn offer(control_handle: CharacteristicControlHandle) -> Application {
     Application { services: vec![service], ..Default::default() }
 }
 
-impl Pieces for CharacteristicReader {
+/// With the piece that has been read already.
+struct Theirs(Option<Vec<u8>>, CharacteristicReader);
+
+impl Pieces for Theirs {
     async fn hear(&mut self) -> Option<Vec<u8>> {
-        self.recv().await.ok()
+        if self.0.is_some() { self.0.take() } else { self.1.recv().await.ok() }
     }
 }
 

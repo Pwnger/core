@@ -7,6 +7,7 @@ use std::time::Duration;
 use msgr_core::client::Client;
 use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream};
 use tokio::sync::oneshot;
+use tokio::time::timeout;
 
 use crate::session;
 
@@ -16,6 +17,8 @@ const END: u8 = 255;
 /// So long the neighbour may go on after us: it may also have stopped reading.
 const LINGER: Duration = Duration::from_secs(10);
 const LAST: Duration = Duration::from_secs(1);
+/// So long what has come may wait for the core. While it does, nobody reads what BlueZ hands over, and it stands still too.
+const PATIENCE: Duration = Duration::from_secs(5);
 /// An attribute is never longer.
 const LONGEST: usize = 512;
 
@@ -76,7 +79,9 @@ async fn carry(from: impl Pieces, mut to: impl Says, mtu: usize, far: DuplexStre
         let (mut from, mut count) = (from, Count::default());
         while let Some(piece) = from.hear().await {
             let Some((number, bytes)) = piece.split_first() else { break };
-            if *number != count.next() || into.write_all(bytes).await.is_err() {
+            if *number != count.next()
+                || !timeout(PATIENCE, into.write_all(bytes)).await.is_ok_and(|done| done.is_ok())
+            {
                 break;
             }
         }

@@ -16,7 +16,9 @@ use windows::Devices::Bluetooth::GenericAttributeProfile::{
     GattCharacteristic, GattClientCharacteristicConfigurationDescriptorValue as Tell,
     GattCommunicationStatus, GattDeviceService, GattValueChangedEventArgs, GattWriteOption,
 };
-use windows::Devices::Bluetooth::{BluetoothAddressType, BluetoothCacheMode, BluetoothLEDevice};
+use windows::Devices::Bluetooth::{
+    BluetoothAddressType, BluetoothCacheMode, BluetoothConnectionStatus, BluetoothLEDevice,
+};
 use windows::Foundation::TypedEventHandler;
 use windows::Storage::Streams::{DataReader, DataWriter, IBuffer};
 use windows::core::{GUID, Result};
@@ -101,7 +103,10 @@ pub(crate) async fn serve(client: &Arc<Client>) {
         }
         if let Ok(Ok(Some(call))) = timeout(CONNECT, call(&to)).await {
             let Call { told, pipe, mtu, line } = call;
+            let quiet = pipe.0.clone();
             exchange(client.clone(), told, pipe, mtu, true).await;
+            // BlueZ forgets the wrong neighbour if we leave while still being told.
+            let _ = timeout(Duration::from_secs(2), tell_us(&quiet, Tell::None)).await;
             // Only now it is hung up.
             drop(line);
         }
@@ -156,6 +161,11 @@ struct Call {
     line: Line,
 }
 
+async fn tell_us(pipe: &GattCharacteristic, value: Tell) -> Result<bool> {
+    let set = pipe.WriteClientCharacteristicConfigurationDescriptorAsync(value)?.await?;
+    Ok(set == GattCommunicationStatus::Success)
+}
+
 async fn call(to: &Neighbour) -> Result<Option<Call>> {
     let how = BluetoothCacheMode::Uncached;
     let device =
@@ -168,6 +178,18 @@ async fn call(to: &Neighbour) -> Result<Option<Call>> {
     let found = service.GetCharacteristicsForUuidWithCacheModeAsync(GUID::from_u128(PIPE), how)?;
     let Some(pipe) = found.await?.Characteristics()?.into_iter().next() else { return Ok(None) };
     let (tell, told) = mpsc::channel(PIECES);
+    let over = tell.clone();
+    line.0.ConnectionStatusChanged(&TypedEventHandler::new(
+        move |device: windows::core::Ref<BluetoothLEDevice>, _| {
+            if device.as_ref().is_some_and(|d| {
+                d.ConnectionStatus() == Ok(BluetoothConnectionStatus::Disconnected)
+            }) {
+                // A piece without a number ends the exchange, and nobody waits for a neighbour who is gone.
+                let _ = over.try_send(Vec::new());
+            }
+            Ok(())
+        },
+    ))?;
     pipe.ValueChanged(&TypedEventHandler::new(
         move |_, what: windows::core::Ref<GattValueChangedEventArgs>| {
             if let Some(what) = what.as_ref() {
@@ -178,11 +200,8 @@ async fn call(to: &Neighbour) -> Result<Option<Call>> {
         },
     ))?;
     // Off and on again: BlueZ says nothing to its program about what was on already.
-    for value in [Tell::None, Tell::Notify] {
-        let set = pipe.WriteClientCharacteristicConfigurationDescriptorAsync(value)?.await?;
-        if set != GattCommunicationStatus::Success {
-            return Ok(None);
-        }
+    if !tell_us(&pipe, Tell::None).await? || !tell_us(&pipe, Tell::Notify).await? {
+        return Ok(None);
     }
     let mtu = service.Session()?.MaxPduSize()?.into();
     Ok(Some(Call { told: Told(told), pipe: Pipe(pipe), mtu, line }))
