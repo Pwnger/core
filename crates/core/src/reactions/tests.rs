@@ -333,6 +333,11 @@ fn a_clock_that_runs_ahead_does_not_keep_a_pin() {
     .unwrap();
     meet(&a, &b);
     assert_eq!((pins(&a).0.len(), pins(&b).0.len()), (1, 1));
+    // Only another pin has to come after it: a smile with such a time would be cut differently everywhere.
+    b.react(1, seq(&b), "👍").unwrap();
+    let rows = b.db.scan::<Reactions>(&m::reactions_in(1)).unwrap();
+    let smile = rows[0].1.all.iter().find(|r| r.said == Said::Smile("👍".into())).unwrap();
+    assert!(smile.time_ms <= now_ms());
     b.pin_letter(1, seq(&b), false).unwrap();
     meet(&a, &b);
     assert_eq!(pins(&a), (vec![], vec![(true, true), (false, false)]));

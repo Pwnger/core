@@ -69,9 +69,10 @@ impl<'a> Bits<'a> {
         let mut rest = Bits(self.0.strip_prefix(name)?);
         let len = usize::try_from(rest.number(4)?).ok()?;
         let inside = rest.take(len)?;
-        let filled = len.is_multiple_of(2) || rest.take(1)? == [0];
+        (len.is_multiple_of(2) || rest.take(1)? == [0]).then_some(())?;
+        // Only now: a part that was refused must not be passed over.
         self.0 = rest.0;
-        filled.then_some(Bits(inside))
+        Some(Bits(inside))
     }
 
     pub fn is(&mut self, bytes: &[u8]) -> Option<()> {
@@ -311,11 +312,15 @@ pub fn film(shots: Vec<Shot>, most: usize) -> Result<(Vec<u8>, Shape), Bad> {
                 return Ok((file, shape));
             }
         }
-        if shots.len() < 4 {
+        let many = shots.len();
+        if many < 4 {
             return Err(Bad::TooLarge);
         }
-        // Every second frame gives its time to the one before.
+        // Every second frame gives its time to the one before, unless together they would last too long.
         shots = join(shots, |n, _, _| n % 2 == 1);
+        if shots.len() == many {
+            return Err(Bad::TooLarge);
+        }
     }
 }
 

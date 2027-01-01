@@ -108,6 +108,9 @@ fn frames_of_a_film_become_a_sticker_of_the_asked_weight() {
         assert_eq!(film(bad, HEAVIEST), Err(Bad::Input));
     }
     assert_eq!(film(vec![(ball(64, 0, false), u32::MAX); 2], HEAVIEST), Err(Bad::Input));
+    // Frames of a whole second cannot be put together: if they are too heavy, there is an end to trying.
+    let seconds = (0..5).map(|n| (ball(64, n, true), 1000)).collect();
+    assert_eq!(film(seconds, 1000), Err(Bad::TooLarge));
 }
 
 /// `frames` in the smallest file they fit in.
@@ -153,9 +156,11 @@ fn nothing_else_is_a_sticker() {
     *behind.last_mut().unwrap() = 1;
     assert!(check(&behind).is_none());
     let note = part(b"EXIF", b"here");
+    let odd = [&b"VP8L"[..], &[5, 0, 0, 0], &[0x2f, 79, 0, 0, 0], &[1]].concat();
     for (why, bad) in [
         ("a note", file(&head(80, 64), &[whole(&exact), note.clone()])),
         ("a note in a frame", file(&head(80, 64), &[whole(&[&exact[..], &note].concat())])),
+        ("a part badly filled up", file(&head(80, 64), &[whole(&[&odd[..], &lossy].concat())])),
         ("no frames", file(&head(80, 64), &[])),
         ("too small", file(&head(80, 63), &[frame([0, 0, 80, 63], 0, 2, &exact)])),
         ("other flags", file(&[0x1e, 0, 0, 0, 79, 0, 0, 63, 0, 0], &[whole(&exact)])),
