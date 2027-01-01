@@ -8,8 +8,10 @@ use msgr_core::groups::{GroupView, MemberView};
 use msgr_core::media;
 use msgr_core::model::{
     Attached, Body, Checklist, Draft, Kind, Message, MessageStatus, Spot, Standing as InGroup,
-    Sticker,
+    Sticker, Translation,
 };
+use msgr_core::styled::{self, Styled, links};
+use msgr_core::tongues::{Had, Offer};
 use msgr_core::{model, shelf, stories};
 use msgr_net::net::State;
 
@@ -530,6 +532,17 @@ pub struct Letter {
     pub spent: bool,
     /// It is about a story.
     pub tale: Option<Tale>,
+    pub turned: Turned,
+}
+
+/// What the device has made of a letter in another language.
+#[derive(uniffi::Enum)]
+pub enum Turned {
+    No,
+    /// `content` is the translation.
+    Translated,
+    /// There is one, and the person wants to see the letter as it came.
+    Original,
 }
 
 /// What a letter about a story says of it. The picture is from our own copy, as long as there is one.
@@ -573,15 +586,22 @@ impl From<Spot> for Content {
     }
 }
 
+fn written(text: Styled, links: Vec<styled::Link>) -> Content {
+    Content::Text {
+        links: addresses(&text.plain(), links),
+        veiled: text.veiled(),
+        short: text.head().map(Into::into),
+        words: text.into(),
+    }
+}
+
 impl From<Body> for Content {
     fn from(body: Body) -> Self {
         match body {
-            Body::Text(text) => Self::Text {
-                links: addresses(&text),
-                veiled: text.veiled(),
-                short: text.head().map(Into::into),
-                words: text.into(),
-            },
+            Body::Text(text) => {
+                let links = links(&text.plain());
+                written(text, links)
+            }
             Body::List(list) => Self::Checklist { list: list.into() },
             Body::Media { kind, blob, size, name, ready, once: _ } => {
                 let (blob, size) = (blob.cast_signed(), size.into());
@@ -649,7 +669,20 @@ impl From<Message> for Letter {
                 reaction: about.reaction,
                 scene: m.scene.map(|s| shown(s.kind, s.blob, 0, true)),
             }),
-            content: m.body.into(),
+            turned: match &m.translation {
+                Some(Translation { text: Some(_), original, .. }) => {
+                    if *original {
+                        Turned::Original
+                    } else {
+                        Turned::Translated
+                    }
+                }
+                _ => Turned::No,
+            },
+            content: match m.translated() {
+                Some(text) => written(text.clone(), m.links()),
+                None => m.body.into(),
+            },
             from: m.from.map(|(_, name)| name),
             answers: m.reply.is_some(),
             quote: m.quote.map(|q| Quote {
@@ -772,4 +805,60 @@ pub fn adopt(socket: i32) -> std::io::Result<UnixStream> {
     let stream = UnixStream::from(theirs.try_clone_to_owned()?);
     stream.set_nonblocking(true)?;
     Ok(stream)
+}
+
+/// A language, and how many bytes are downloaded for it: to read it, and to have letters turned into it. Empty: it cannot
+/// be had so.
+#[derive(uniffi::Record)]
+pub struct TongueOffer {
+    pub code: String,
+    /// As its own people call it.
+    pub name: String,
+    pub read: Option<i64>,
+    pub own: Option<i64>,
+}
+
+#[derive(uniffi::Record)]
+pub struct Tongue {
+    pub code: String,
+    pub name: String,
+}
+
+/// A language that is here or on its way.
+#[derive(uniffi::Record)]
+pub struct TongueHere {
+    pub code: String,
+    pub name: String,
+    /// Letters are turned into it.
+    pub own: bool,
+    pub size: i64,
+    pub got: i64,
+    pub ready: bool,
+}
+
+#[derive(uniffi::Record)]
+pub struct Tongues {
+    /// The language of the person. For English there is nothing to download.
+    pub own: Option<String>,
+    pub all: Vec<TongueHere>,
+    /// Why they are not coming, if it is not for want of a network.
+    pub trouble: Option<String>,
+}
+
+impl From<Offer> for TongueOffer {
+    fn from(o: Offer) -> Self {
+        Self {
+            code: o.code,
+            name: o.name,
+            read: o.read.map(Into::into),
+            own: o.own.map(Into::into),
+        }
+    }
+}
+
+impl From<Had> for TongueHere {
+    fn from(h: Had) -> Self {
+        let (size, got) = (h.size.into(), h.got.into());
+        Self { code: h.code, name: h.name, own: h.own, size, got, ready: h.ready }
+    }
 }

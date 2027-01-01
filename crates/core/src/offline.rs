@@ -182,6 +182,11 @@ pub(crate) fn forget_old(db: &Db) -> std::result::Result<(), DbError> {
     let now = now_ms();
     db.write(|t| {
         let mut all = t.scan::<Known>(&m::known_all())?;
+        // The clock was ahead and has been put right.
+        for (key, k) in all.iter_mut().filter(|(_, k)| k.time_ms > now + RELAY_MS) {
+            k.time_ms = now;
+            t.put(key, k)?;
+        }
         // Of those that are not here any more only the latest are remembered.
         all.sort_by_key(|(_, k)| (k.seq.is_some(), k.time_ms));
         let extra = all.len().saturating_sub(MAX_KNOWN);
@@ -274,8 +279,8 @@ pub(crate) async fn serve(client: &Client) {
                 // Its size was not known before. At once: the program may be closed.
                 spend(client, reply, true);
             }
-            // Whatever allows it wakes us as well.
-            () = client.rest(woken, if dry != today() && allowed(client) { Duration::from_secs(2) } else { LOOK }) => {}
+            // Whatever allows it or brings something wakes us as well, and only the next look at the letters comes by itself.
+            () = client.rest(woken, looked.map_or(LOOK, |at| LOOK.saturating_sub(at.elapsed())).max(Duration::from_secs(2))) => {}
         }
     }
 }
@@ -489,9 +494,12 @@ impl Client {
                     // The request inside grows old, and then nobody can deliver it.
                     if i.relay.is_some() { keep.min(RELAY_MS) } else { keep }
                 };
+                // Or made by a clock that was ahead: nobody takes a request from the future.
+                let old =
+                    |i: &Outgoing| i.sealed_ms + keep(i) < now || i.sealed_ms > now + RESEAL_MS;
                 if let Some(mut item) = t.get::<Outgoing>(&key)?
                     && item.envelope.is_some()
-                    && item.sealed_ms + keep(&item) < now
+                    && old(&item)
                 {
                     (item.envelope, item.relay) = (None, None);
                     t.put(&key, &item)?;
@@ -1323,6 +1331,45 @@ pub(crate) mod tests {
 
     fn known(a: &Client, hash: &Hash) -> Option<Known> {
         a.db.get(&m::known(&a.db.name(hash).unwrap())).unwrap()
+    }
+
+    /// What was noted while our clock was ahead does not stay until that time comes.
+    #[test]
+    fn a_clock_put_right_frees_what_it_noted() {
+        let (_dir, a, b) = crate::testkit::friends("clock-ahead");
+        let far = now_ms() + 30 * RELAY_MS;
+        let r = garbage(1, 7);
+        let hash = r.hash();
+        carry(&a, r, false);
+        a.db.write::<_, DbError>(|t| {
+            for (key, mut k) in t.scan::<Known>(&m::known_all())? {
+                k.time_ms = far;
+                t.put(&key, &k)?;
+            }
+            Ok(())
+        })
+        .unwrap();
+        forget_old(&a.db).unwrap();
+        assert!(known(&a, &hash).unwrap().time_ms <= now_ms());
+        a.send_text(1, "из будущего").unwrap();
+        a.export_bundle().unwrap();
+        a.db.write::<_, DbError>(|t| {
+            for (key, item) in t.scan::<Outgoing>(&m::outbox())? {
+                t.put(
+                    &key,
+                    &Outgoing {
+                        sealed_ms: far,
+                        relay: item.relay.as_ref().map(|_| vec![7; 9]),
+                        ..item
+                    },
+                )?;
+            }
+            Ok(())
+        })
+        .unwrap();
+        crate::testkit::carry(&a, &b);
+        assert!(outbox(&a).iter().all(|(_, i)| i.sealed_ms <= now_ms()), "sealed anew");
+        assert_eq!(texts(&b), ["из будущего"]);
     }
 
     #[test]

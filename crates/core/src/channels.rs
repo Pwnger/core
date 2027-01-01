@@ -16,7 +16,7 @@ use msgr_net::wire::{Reader, pad};
 use zeroize::Zeroizing;
 
 use crate::attachments::{self, File, chunk_id};
-use crate::client::{Client, ClientError, Event, Result, clean_name};
+use crate::client::{Client, ClientError, Event, Result, clean_name, now_ms};
 use crate::content::{Body as Wire, SPOT, STICKER, put_name, read_name};
 use crate::db::Tx;
 use crate::envelope::Queue;
@@ -487,7 +487,7 @@ fn show(t: &mut Tx<'_>, id: u32, post: Post, digest: &Digest) -> Result<bool> {
     };
     // For an attachment the message number is already taken together with the file number.
     let seq = if let Body::Media { blob, .. } = body { blob } else { t.next(m::COUNTER)? };
-    t.put(&m::message(id, seq), &Message::new(seq, post.time_ms, body, None))?;
+    t.put(&m::message(id, seq), &Message::new(seq, post.time_ms.min(now_ms()), body, None))?;
     fading::unread(t, id, seq)?;
     Ok(true)
 }

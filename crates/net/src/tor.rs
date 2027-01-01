@@ -19,11 +19,14 @@ use arti_client::status::BlockageKind;
 use arti_client::{ErrorKind, HasKind, IsolationToken, StreamPrefs, TorClient, TorClientConfig};
 use futures_util::stream::FuturesUnordered;
 use futures_util::{FutureExt, StreamExt};
+use rustls::client::Resumption;
+use rustls::{ClientConfig, RootCertStore};
 use safelog::DisplayRedacted;
 use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::sync::{Notify, mpsc, watch};
 use tokio::task::JoinSet;
+use tokio_rustls::TlsConnector;
 use tor_cell::relaycell::msg::Connected;
 use tor_config::{ExplicitOrAuto, PaddingLevel};
 use tor_dirmgr::filter::DirFilter;
@@ -325,6 +328,27 @@ impl Tor {
         incoming
     }
 
+    /// Through an exit, on a circuit of its own. The name of the site is asked for there too.
+    pub(crate) async fn site(&self, host: &str) -> io::Result<Stream> {
+        let client = self.client.borrow().clone().ok_or(io::ErrorKind::NetworkUnreachable)?;
+        let mut prefs = StreamPrefs::new();
+        prefs.set_isolation(IsolationToken::new());
+        let way = client.connect_with_prefs((host, 443), &prefs);
+        let way = tokio::time::timeout(MEETING, way).await?.map_err(io::Error::other)?;
+        let roots = RootCertStore { roots: webpki_roots::TLS_SERVER_ROOTS.to_vec() };
+        let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
+        let mut safe = ClientConfig::builder_with_provider(provider)
+            .with_protocol_versions(&[&rustls::version::TLS13])
+            .map_err(io::Error::other)?
+            .with_root_certificates(roots)
+            .with_no_client_auth();
+        // Nothing that would show the next time that it is us again.
+        safe.resumption = Resumption::disabled();
+        let name = host.to_owned().try_into().map_err(io::Error::other)?;
+        let safe = TlsConnector::from(Arc::new(safe)).connect(name, way);
+        Ok(Box::new(tokio::time::timeout(MEETING, safe).await??))
+    }
+
     pub async fn dial(&self, to: &Onion, whose: Whose) -> io::Result<Stream> {
         let client = &self.client.borrow().clone().ok_or(io::ErrorKind::NetworkUnreachable)?;
         let began = Instant::now();
@@ -565,6 +589,13 @@ impl Tor {
             (way, trust, entries) = (0, 0, ENTRIES);
             (fails, patience) = (0, QUIET);
         }
+    }
+}
+
+impl Drop for Tor {
+    /// It may never have run.
+    fn drop(&mut self) {
+        let _ = self.dir.as_ref().map(std::fs::remove_dir_all);
     }
 }
 
@@ -978,6 +1009,10 @@ fn private(dir: &Path) -> io::Result<()> {
 fn held(dir: &Path) -> io::Result<Option<File>> {
     loop {
         private(dir)?;
+        // The place is common, and what stands there may be somebody else's: we clear nothing behind a link.
+        if std::fs::symlink_metadata(dir).is_ok_and(|found| !found.is_dir()) {
+            return Err(io::ErrorKind::AlreadyExists.into());
+        }
         let open = File::open(dir).and_then(|open| open.lock_shared().map(|()| open)).ok();
         // Another process may have removed it before the lock was ours: then we would hold a directory that is gone.
         if dir.exists() && open.as_ref().is_none_or(|open| same(open, dir)) {
@@ -1454,8 +1489,8 @@ pub fn state_dir() -> Option<PathBuf> {
     }
     let tail = u32::from_be_bytes(random().ok()?);
     let dir = found.join(format!("msgr-tor-{}-{tail:08x}", std::process::id()));
-    // Tried right away: later the failure would look like trouble with the network.
-    private(&dir).and_then(|()| std::fs::remove_dir(&dir)).ok()?;
+    // Made right away: later the failure would look like trouble with the network. And it stays, so that nobody takes the name.
+    private(&dir).ok()?;
     Some(dir)
 }
 
@@ -2017,7 +2052,15 @@ vote-digest 32902D6653D3CBD4F709C1E788E7188A4514B469
         let dir = state_dir().unwrap();
         let kept = Temporary::new(dir.join("x")).unwrap();
         assert!(kept.0.exists());
-        assert_eq!(state_dir().unwrap().parent(), dir.parent());
+        let other = state_dir().unwrap();
+        assert!(other.is_dir() && other.parent() == dir.parent() && other != dir);
+        #[cfg(unix)]
+        {
+            std::fs::remove_dir(&other).unwrap();
+            std::os::unix::fs::symlink(&dir, &other).unwrap();
+            assert!(held(&other).is_err(), "somebody else's link in the place of ours");
+            std::fs::remove_file(&other).unwrap();
+        }
         assert!(kept.0.exists(), "cleanup does not touch our own directory");
         let stale = dir.with_file_name("msgr-tor-4194305-0000abcd");
         let other = dir.with_file_name("msgr-tor-4194305-notes");
@@ -2026,10 +2069,10 @@ vote-digest 32902D6653D3CBD4F709C1E788E7188A4514B469
         }
         let held = File::open(&stale).unwrap();
         held.lock_shared().unwrap();
-        state_dir();
+        std::fs::remove_dir(state_dir().unwrap()).unwrap();
         assert!(stale.exists(), "a session in another container is using it");
         drop(held);
-        state_dir();
+        std::fs::remove_dir(state_dir().unwrap()).unwrap();
         assert!(!stale.exists(), "leftovers of a crashed program are removed");
         std::fs::remove_dir(other).expect("this one is not ours");
         drop(kept);

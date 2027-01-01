@@ -55,6 +55,11 @@ impl Prekey {
         Self::new(id, 0, now)
     }
 
+    /// Leaves only what the other side has seen.
+    pub fn forget(&mut self) {
+        (self.x, self.dk) = Default::default();
+    }
+
     fn decapsulate(&self, ct: &[u8]) -> Result<Key> {
         KemSecret::from_parts(self.dk.to_vec(), Vec::new()).decapsulate(ct)
     }

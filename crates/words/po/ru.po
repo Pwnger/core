@@ -116,6 +116,246 @@ msgstr "Нас пока мало"
 msgid "You will hardly find friends here: invite each of them with a link."
 msgstr "Знакомых здесь, скорее всего, ещё нет: каждого зовут ссылкой."
 
+#: tongues.rs
+msgid "Afrikaans"
+msgstr "Африкаанс"
+
+#: tongues.rs
+msgid "Arabic"
+msgstr "Арабский"
+
+#: tongues.rs
+msgid "Azerbaijani"
+msgstr "Азербайджанский"
+
+#: tongues.rs
+msgid "Belarusian"
+msgstr "Белорусский"
+
+#: tongues.rs
+msgid "Bulgarian"
+msgstr "Болгарский"
+
+#: tongues.rs
+msgid "Bangla"
+msgstr "Бенгальский"
+
+#: tongues.rs
+msgid "Bosnian"
+msgstr "Боснийский"
+
+#: tongues.rs
+msgid "Catalan"
+msgstr "Каталанский"
+
+#: tongues.rs
+msgid "Czech"
+msgstr "Чешский"
+
+#: tongues.rs
+msgid "Danish"
+msgstr "Датский"
+
+#: tongues.rs
+msgid "German"
+msgstr "Немецкий"
+
+#: tongues.rs
+msgid "Greek"
+msgstr "Греческий"
+
+#: tongues.rs
+msgid "English"
+msgstr "Английский"
+
+#: tongues.rs
+msgid "Spanish"
+msgstr "Испанский"
+
+#: tongues.rs
+msgid "Estonian"
+msgstr "Эстонский"
+
+#: tongues.rs
+msgid "Basque"
+msgstr "Баскский"
+
+#: tongues.rs
+msgid "Persian"
+msgstr "Персидский"
+
+#: tongues.rs
+msgid "Finnish"
+msgstr "Финский"
+
+#: tongues.rs
+msgid "French"
+msgstr "Французский"
+
+#: tongues.rs
+msgid "Galician"
+msgstr "Галисийский"
+
+#: tongues.rs
+msgid "Gujarati"
+msgstr "Гуджарати"
+
+#: tongues.rs
+msgid "Hebrew"
+msgstr "Иврит"
+
+#: tongues.rs
+msgid "Hindi"
+msgstr "Хинди"
+
+#: tongues.rs
+msgid "Croatian"
+msgstr "Хорватский"
+
+#: tongues.rs
+msgid "Hungarian"
+msgstr "Венгерский"
+
+#: tongues.rs
+msgid "Indonesian"
+msgstr "Индонезийский"
+
+#: tongues.rs
+msgid "Icelandic"
+msgstr "Исландский"
+
+#: tongues.rs
+msgid "Italian"
+msgstr "Итальянский"
+
+#: tongues.rs
+msgid "Japanese"
+msgstr "Японский"
+
+#: tongues.rs
+msgid "Kannada"
+msgstr "Каннада"
+
+#: tongues.rs
+msgid "Korean"
+msgstr "Корейский"
+
+#: tongues.rs
+msgid "Lithuanian"
+msgstr "Литовский"
+
+#: tongues.rs
+msgid "Latvian"
+msgstr "Латышский"
+
+#: tongues.rs
+msgid "Malayalam"
+msgstr "Малаялам"
+
+#: tongues.rs
+msgid "Marathi"
+msgstr "Маратхи"
+
+#: tongues.rs
+msgid "Malay"
+msgstr "Малайский"
+
+#: tongues.rs
+msgid "Maltese"
+msgstr "Мальтийский"
+
+#: tongues.rs
+msgid "Norwegian Bokmål"
+msgstr "Норвежский букмол"
+
+#: tongues.rs
+msgid "Dutch"
+msgstr "Нидерландский"
+
+#: tongues.rs
+msgid "Norwegian Nynorsk"
+msgstr "Нюнорск"
+
+#: tongues.rs
+msgid "Polish"
+msgstr "Польский"
+
+#: tongues.rs
+msgid "Portuguese"
+msgstr "Португальский"
+
+#: tongues.rs
+msgid "Romanian"
+msgstr "Румынский"
+
+#: tongues.rs
+msgid "Russian"
+msgstr "Русский"
+
+#: tongues.rs
+msgid "Slovak"
+msgstr "Словацкий"
+
+#: tongues.rs
+msgid "Slovenian"
+msgstr "Словенский"
+
+#: tongues.rs
+msgid "Albanian"
+msgstr "Албанский"
+
+#: tongues.rs
+msgid "Serbian"
+msgstr "Сербский"
+
+#: tongues.rs
+msgid "Swedish"
+msgstr "Шведский"
+
+#: tongues.rs
+msgid "Tamil"
+msgstr "Тамильский"
+
+#: tongues.rs
+msgid "Telugu"
+msgstr "Телугу"
+
+#: tongues.rs
+msgid "Thai"
+msgstr "Тайский"
+
+#: tongues.rs
+msgid "Filipino"
+msgstr "Филиппинский"
+
+#: tongues.rs
+msgid "Turkish"
+msgstr "Турецкий"
+
+#: tongues.rs
+msgid "Uyghur"
+msgstr "Уйгурский"
+
+#: tongues.rs
+msgid "Ukrainian"
+msgstr "Украинский"
+
+#: tongues.rs
+msgid "Urdu"
+msgstr "Урду"
+
+#: tongues.rs
+msgid "Vietnamese"
+msgstr "Вьетнамский"
+
+#: tongues.rs
+msgid "Simplified Chinese"
+msgstr "Китайский, упрощенное письмо"
+
+#: tongues.rs
+msgid "Traditional Chinese"
+msgstr "Китайский, традиционное письмо"
+
 #: client.rs
 msgid "Wrong password"
 msgstr "Неверный пароль"
@@ -165,8 +405,20 @@ msgid "Not recognized"
 msgstr "Не удалось распознать"
 
 #: client.rs
+msgid "The file is empty"
+msgstr "Файл пуст"
+
+#: client.rs
 msgid "This is not a set of stickers, or the file is damaged"
 msgstr "Это не набор стикеров, или файл повреждён"
+
+#: client.rs
+msgid "The file of the language came damaged and is downloaded again"
+msgstr "Файл языка пришёл повреждённым и скачивается заново"
+
+#: client.rs
+msgid "There is nothing to translate here with the languages you have"
+msgstr "Здесь нечего переводить на скачанных языках"
 
 #: client.rs
 msgid "The invitation has expired, or this device has a wrong date"

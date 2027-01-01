@@ -29,8 +29,11 @@ const INVITE_DAYS: u32 = 8;
 /// They have answered, but have written nothing yet: they may be away, but not for ever, and all this time we keep
 /// one more service for them.
 const PROOF_DAYS: u32 = 60;
-/// An invitation that was never answered.
+/// An invitation that was never answered. Those we know from a copy are asked again and again: `places::renew`.
 pub(crate) fn expired(c: &Contact) -> bool {
+    if c.restored {
+        return false;
+    }
     let days = match &c.stage {
         Stage::Invited { answered: Some(_), .. } => PROOF_DAYS,
         Stage::Invited { .. } | Stage::Joining { .. } => INVITE_DAYS,
@@ -82,6 +85,8 @@ pub(crate) struct After {
     pub events: Vec<Event>,
     /// Records removed from the send queue.
     pub gone: Vec<u64>,
+    /// Contacts that are no more.
+    pub erased: Vec<u32>,
     /// Addresses or queues have changed.
     pub reread: bool,
     /// The session is ready: letters written before it had nothing to be sealed with and were put off.
@@ -101,6 +106,10 @@ impl After {
         {
             let mut live = client.live();
             live.outbox.retain(|seq, _| !self.gone.contains(seq));
+            for id in &self.erased {
+                live.acks.remove(id);
+                live.peers.remove(id);
+            }
             if let Some(id) = self.ready {
                 let ours = live.outbox.values_mut().filter(|i| i.contact == id);
                 ours.for_each(outbox::Meta::release);
@@ -539,6 +548,8 @@ fn handshake(
             if c.restored {
                 // It is over for us: a poll for the next step would hang there while letters wait.
                 c.recv.iter_mut().for_each(|i| i.retired = i.retired.or(Some(today())));
+                // Their first letter is awaited as long as the last step may lie in a mailbox.
+                c.created_day = today();
             }
             c.recv.push(Inbox::new(session.recv, today()));
             c.save(t)?;

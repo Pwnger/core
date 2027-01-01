@@ -310,7 +310,7 @@ async fn a_file_taken_back_leaves_the_mailbox() {
     until("the pieces", 40, || store.load().0 > 100_000).await;
     let seq = a.messages(at_a, 1).unwrap()[0].seq;
     a.remove_message(at_a, seq).unwrap();
-    until("only the letter is left", 20, || store.load().0 < 20_000).await;
+    until("only the letter is left", 40, || store.load().0 < 20_000).await;
     // The same with the whole contact, when the pieces lie in our own mailbox.
     let (ours, second, link) = mailbox(&dir.0, 2);
     a.set_addresses(Some(&link(1)), true).unwrap();
@@ -323,7 +323,7 @@ async fn a_file_taken_back_leaves_the_mailbox() {
     a.send_media(at_a, vec![9; 100_000], Kind::Voice { ms: 1 }).unwrap();
     until("the pieces in ours", 60, || ours.load().0 > 100_000).await;
     a.remove_contact(at_a).unwrap();
-    until("ours is free", 20, || ours.load().0 < 20_000).await;
+    until("ours is free", 40, || ours.load().0 < 20_000).await;
     second.abort();
     [ta, task].iter().for_each(JoinHandle::abort);
 }

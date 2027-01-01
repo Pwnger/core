@@ -48,11 +48,9 @@ fn units(text: &str) -> Vec<i32> {
     all
 }
 
-pub fn addresses(text: &Styled) -> Vec<Address> {
-    let plain = text.plain();
-    let links = styled::links(&plain);
+pub fn addresses(plain: &str, links: Vec<styled::Link>) -> Vec<Address> {
     // Most texts have none.
-    let units = if links.is_empty() { Vec::new() } else { units(&plain) };
+    let units = if links.is_empty() { Vec::new() } else { units(plain) };
     let at = |byte: usize| units.get(byte).copied().unwrap_or_default();
     let address = |l: styled::Link| Address {
         start: at(l.start),
@@ -119,7 +117,7 @@ mod tests {
         let words =
             Words { text: "🌧 дождь: a.com".into(), marks: vec![mark(0, 2), mark(3, 8)] };
         let styled = Styled::from(words);
-        let link = addresses(&styled).remove(0);
+        let link = addresses(&styled.plain(), styled::links(&styled.plain())).remove(0);
         assert_eq!((link.start, link.end, link.address.as_str()), (10, 15, "https://a.com/"));
         let back = Words::from(styled);
         assert_eq!(back.text, "🌧 дождь: a.com");

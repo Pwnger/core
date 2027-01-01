@@ -11,6 +11,7 @@ workspace = true
 [dependencies]
 msgr-net = { path = "../net" }
 msgr-pack = { path = "../pack" }
+msgr-translate = { path = "../translate" }
 argon2 = { version = "0.6.0", features = ["zeroize"] }
 bip39 = { version = "3.0.0", features = ["zeroize"] }
 unicode-normalization = "0.1.26"
@@ -37,4 +38,5 @@ ipconfig = { version = "0.3.5", default-features = false }
 image = { version = "0.25.10", default-features = false, features = ["gif", "png"] }
 serde_json = "1"
 msgr-net = { path = "../net", features = ["testnet"] }
+msgr-translate = { path = "../translate", features = ["toy"] }
 tokio = { version = "1.55.1", features = ["rt-multi-thread", "test-util"] }

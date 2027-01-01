@@ -43,6 +43,7 @@ pub mod stories;
 pub mod styled;
 #[cfg(test)]
 mod testkit;
+pub mod tongues;
 
 pub use msgr_net as net;
 pub use msgr_net::{Error, Result};

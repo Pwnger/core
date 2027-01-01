@@ -1,0 +1,19 @@
+[package]
+name = "msgr-translate"
+description = "Translation of letters on the device"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# Dictionaries in place of models, for the tests of the programs.
+toy = []
+
+[dependencies]
+fxtranslate = { version = "0.5.1", default-features = false, features = ["lean-embed"] }
+serde = { version = "1", features = ["derive"] }
+whatlang = "0.18.0"

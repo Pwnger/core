@@ -149,6 +149,24 @@ impl Net {
         }
     }
 
+    /// The test network has a list of languages of its own, with small files.
+    pub fn languages(&self) -> Option<String> {
+        match self {
+            Self::Tor(_) => None,
+            #[cfg(any(test, feature = "testnet"))]
+            Self::Local(_) => Some(crate::local::languages()),
+        }
+    }
+
+    /// A safe connection to an ordinary site, from a place that nobody can tie to our other ones.
+    pub(crate) async fn site(&self, host: &str) -> io::Result<Stream> {
+        match self {
+            Self::Tor(tor) => tor.site(host).await,
+            #[cfg(any(test, feature = "testnet"))]
+            Self::Local(local) => local.site(),
+        }
+    }
+
     /// A question asked at `asked` was never answered: next time go to this contact another way.
     pub fn forget(&self, who: u32, to: &Onion, asked: Instant) {
         match self {

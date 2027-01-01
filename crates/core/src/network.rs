@@ -950,13 +950,15 @@ async fn listen(client: &Client, id: u32) {
         // A contact only from a group: when they appear online we visit them once, and after that letters are carried as usual.
         // If a call to us fails, the letter stays in their mailbox: we look there from time to time.
         apart |= route.quiet && route.place.mailbox.is_some() && look_at <= Instant::now();
-        let met = route.quiet && !route.joining && !client.alone() && online && !apart;
+        // One letter was taken, more may be left.
+        let more = ack != [0; 8];
+        let met = route.quiet && !route.joining && !client.alone() && online && !apart && !more;
         if !wanted || !online || met || !wait.is_zero() {
             held = false;
             if !wanted || !online {
                 apart |= look.take().is_some();
             }
-            if wanted && visiting && std::mem::take(&mut apart) {
+            if online && wanted && visiting && std::mem::take(&mut apart) {
                 look_at = again(MAX_PAUSE);
                 meanwhile(client, id, check_mailbox(client, id, route)).await;
                 continue;
@@ -1000,8 +1002,7 @@ async fn listen(client: &Client, id: u32) {
         if calling && !held {
             client.emit(Event::Contacts);
         }
-        // One letter was taken, more may be left.
-        apart = !held || route.quiet && ack != [0; 8];
+        apart = !held;
         if !held {
             if let Some(look) = look.take() {
                 found = meanwhile(client, id, look).await;
@@ -1061,7 +1062,13 @@ async fn call(
     let Some(at) = route.place.service else { return false };
     // A handshake is asked for again and again, so each time we stay: otherwise it would be a loop without a pause.
     let alone = client.alone();
-    let short = alone || route.quiet && !route.joining;
+    // After a failure or a refusal first a short question: that they pick up says nothing yet.
+    let doubt = {
+        let mut live = client.live();
+        let peer = live.peer(id);
+        peer.fails > 0 || peer.refused > 0
+    };
+    let short = alone || doubt || route.quiet && !route.joining;
     let wait = if short { 0 } else { wait() };
     // The queue does not change on both sides at once: which of the two the other side knows, they will tell. And if they were
     // restored from a backup, they know neither and wait in the last one.
@@ -1079,6 +1086,9 @@ async fn call(
         let to = To::person(id, at, seal);
         let (Ok(to), Ok(tok)) = (to, queue.token(&at)) else { return false };
         let opened = || {
+            if doubt {
+                return;
+            }
             client.reached(id);
             *made = Instant::now();
             let first = !std::mem::replace(&mut client.live().peer(id).calling, true);
@@ -1097,6 +1107,12 @@ async fn call(
                 return false;
             }
             Ok(reply) => {
+                // Not saved, so not confirmed: the letter will be given again, but not right away.
+                if let Response::Record(data) = &reply
+                    && inbox::receive(client, id, data).is_err()
+                {
+                    return false;
+                }
                 client.reached(id);
                 *made = Instant::now();
                 {
@@ -1111,10 +1127,6 @@ async fn call(
                     *way = 0;
                 }
                 if let Response::Record(data) = reply {
-                    // Not saved, so not confirmed: the letter will be given again, but not right away.
-                    if inbox::receive(client, id, &data).is_err() {
-                        return false;
-                    }
                     *ack = record_id(&data);
                 } else if hasty(asked, wait) {
                     client.live().peer(id).next = Some(again(client.options.pause));
@@ -1235,11 +1247,11 @@ async fn fetch(client: &Client, n: usize) {
             Ok(Response::Record(data)) => {
                 // Not only on the call: people nearby bring the answer without one.
                 works(Some(true));
-                (fails, names) = (0, 0);
                 if keep(client, &data).is_ok() {
-                    ack = record_id(&data);
+                    (ack, fails, names) = (record_id(&data), 0, 0);
                     continue;
                 }
+                fails += 1;
             }
             Ok(Response::Empty) => {
                 works(Some(true));
@@ -2034,6 +2046,33 @@ mod tests {
                 listen(&a, 1).await;
             } => panic!(),
             done = tokio::time::timeout(GAP, check) => done.expect("still here"),
+        }
+    }
+
+    /// That it opens says nothing: one that always hangs up would be called every 15 seconds for ever.
+    #[tokio::test]
+    async fn whoever_hangs_up_is_called_less_and_less() {
+        let (dir, a, _b) = friends("hangs-up-again");
+        let person = [1; 32];
+        change(&a, |c| {
+            (c.place.service, c.place.number) = (Some(person), c.place.number + 1);
+        });
+        a.reread();
+        let calls = std::cell::Cell::new(0);
+        let check = async {
+            while a.live().peer(1).fails < 4 {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+            assert!(calls.get() >= 4 && !a.live().peer(1).answered());
+        };
+        tokio::select! {
+            () = a.net.run() => panic!(),
+            () = fake(&dir.0, &person, false, || calls.set(calls.get() + 1)) => panic!(),
+            () = async {
+                a.net.state().wait_for(|s| *s == State::Ready).await.unwrap();
+                listen(&a, 1).await;
+            } => panic!(),
+            done = tokio::time::timeout(GAP * 3, check) => done.expect("as often as before"),
         }
     }
 

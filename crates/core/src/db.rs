@@ -93,7 +93,12 @@ impl std::error::Error for DbError {}
 macro_rules! io_errors {
     ($($t:ty),*) => { $(impl From<$t> for DbError {
         fn from(e: $t) -> Self {
-            if let redb::Error::Io(e) = e.into() { e.into() } else { Self::Io }
+            use redb::Error::{Corrupted, Io, TableDoesNotExist, TableTypeMismatch};
+            match e.into() {
+                Io(e) => e.into(),
+                Corrupted(_) | TableDoesNotExist(_) | TableTypeMismatch { .. } => Self::Damaged,
+                _ => Self::Io,
+            }
         }
     })* };
 }
@@ -151,6 +156,9 @@ pub struct Db {
     claimed: AtomicBool,
     /// Another copy has had it while it was closed.
     passed_on: AtomicBool,
+    /// The disk refuses everything.
+    #[cfg(test)]
+    pub(crate) full: AtomicBool,
     /// Mistakes in a row at the covered screen.
     slips: AtomicU32,
     /// The login replaced the previous database with a new one.
@@ -392,8 +400,9 @@ impl Db {
             let mut table = tx.open_table(DATA)?;
             table.insert(WRAP, &lock.wrap(&key)?[..])?;
             table.insert(SECOND, &no_mark()?[..])?;
-            let (freed, gone, names) = (&AtomicU64::new(0), Vec::new(), &Names::new());
-            let mut t = Tx { table, key: &key, names, freed, keys: &keys, gone, changed: true };
+            let (freed, keys, names) = (&AtomicU64::new(0), &keys, &Names::new());
+            let (gone, opened) = (Vec::new(), Vec::new());
+            let mut t = Tx { table, key: &key, names, freed, keys, gone, opened, changed: true };
             t.put(SECOND_KEY, &None::<Key>)?;
             t.put(OPENED, &opening)?;
             first(&mut t)?;
@@ -419,6 +428,8 @@ impl Db {
             found: None,
             claimed: AtomicBool::new(true),
             passed_on: AtomicBool::new(false),
+            #[cfg(test)]
+            full: AtomicBool::new(false),
             slips,
             replaced,
         })
@@ -426,7 +437,7 @@ impl Db {
 
     /// The duress password opens a different database: an empty one, in place of this one.
     pub fn open(path: &Path, password: &str, fresh: Fresh) -> Result<Self, DbError> {
-        if !path.exists() {
+        if !path.try_exists()? {
             return Err(DbError::Missing);
         }
         // The files of keys lie beside the database itself, not beside a link to it.
@@ -470,6 +481,8 @@ impl Db {
             found,
             claimed: AtomicBool::new(false),
             passed_on: AtomicBool::new(false),
+            #[cfg(test)]
+            full: AtomicBool::new(false),
             slips: AtomicU32::new(0),
             replaced: false,
         };
@@ -479,7 +492,7 @@ impl Db {
         new.has(WRAP)?;
         new.keys = Keyring::load(path, &new.key)?;
         // A full disk is no reason not to open.
-        let _ = new.write::<_, DbError>(|_| Ok(()));
+        let _ = new.write::<_, DbError>(|t| t.put(OPENED, &new.opening));
         new.shrink();
         Ok(new)
     }
@@ -575,7 +588,8 @@ impl Db {
     ) -> Result<T, DbError> {
         let once = || f(&self.begin(Database::begin_read)?.open_table(DATA)?);
         match once() {
-            Err(DbError::Io) if self.revive() => once(),
+            // After a failed write the tables of the one still open may look damaged too.
+            Err(DbError::Io | DbError::Damaged) if self.revive() => once(),
             other => other,
         }
     }
@@ -622,8 +636,7 @@ impl Db {
     }
 
     #[cfg(test)]
-    #[cfg(target_os = "linux")]
-    pub(crate) fn key(&self) -> &Vault {
+    pub(crate) fn key(&self) -> &Arc<Vault> {
         &self.key
     }
 
@@ -665,8 +678,10 @@ impl Db {
             let mut all = all.transpose()?.unwrap_or_default();
             all.push(old.to_vec());
             table.insert(OLD_WRAP, &encode(&key, OLD_WRAP, &all)?[..])?;
+            table.insert(OPENED, &encode(&key, OPENED, &self.opening)?[..])?;
         }
         tx.commit()?;
+        self.claimed.store(true, Ordering::Relaxed);
         // The password has changed, whatever becomes of the wiping: if it fails, the next start does it.
         let _ = self.forget_old_passwords(false);
         Ok(())
@@ -684,11 +699,11 @@ impl Db {
         if alone {
             // The next look into it opens it again.
             *self.db.lock().map_err(|_| DbError::Io)? = None;
-            wipe(&self.path, &old)?;
+            wipe(&self.path, &old, true)?;
         } else {
             // While it is open, nobody else writes.
             let _still = self.begin(Database::begin_write)?;
-            wipe(&self.path, &old)?;
+            wipe(&self.path, &old, false)?;
         }
         self.forgotten(&old)
     }
@@ -855,28 +870,44 @@ impl Db {
         let tx = self.begin(Database::begin_write)?;
         // To the very end: while it is open, no other copy gets to the keys of the files.
         let _held = self.db.lock().ok().and_then(|db| db.clone());
-        let claims = !self.claimed.load(Ordering::Relaxed);
-        let (out, gone, changed) = {
+        let (out, gone, opened, changed) = {
             let table = tx.open_table(DATA).map_err(DbError::from)?;
             let (key, names, freed, keys) = (&*self.key, &self.names, &self.freed, &self.keys);
-            let mut t = Tx { table, key, names, freed, keys, gone: Vec::new(), changed: false };
-            if claims {
-                t.put(OPENED, &self.opening)?;
+            let (gone, opened) = (Vec::new(), Vec::new());
+            let mut t = Tx { table, key, names, freed, keys, gone, opened, changed: false };
+            let mut out = f(&mut t);
+            // Only with something else: a full disk must let those in who only read.
+            if out.is_ok() && t.changed && !self.claimed.load(Ordering::Relaxed) {
+                out = t.put(OPENED, &self.opening).map_err(E::from).and(out);
             }
-            let out = f(&mut t)?;
-            (out, t.gone, t.changed)
+            (out, t.gone, t.opened, t.changed)
         };
-        // Otherwise dropped: a commit would wait for the disk, and nothing has changed.
-        if changed {
-            self.commits[0].fetch_add(1, Ordering::SeqCst);
-            let done = tx.commit();
-            self.commits[1].fetch_add(1, Ordering::SeqCst);
-            done.map_err(DbError::from)?;
-            self.claimed.store(true, Ordering::Relaxed);
+        let done = out.and_then(|out| {
+            // Otherwise dropped: a commit would wait for the disk, and nothing has changed.
+            if changed {
+                self.commit(tx)?;
+            }
+            Ok(out)
+        });
+        match &done {
+            // Not before: had the transaction failed, the files would still be needed.
+            Ok(_) => self.keys.forget(&gone),
+            Err(_) => opened.into_iter().for_each(|file| self.keys.take_back(file)),
         }
-        // Not before: had the transaction failed, the files would still be needed.
-        self.keys.forget(&gone);
-        Ok(out)
+        done
+    }
+
+    fn commit(&self, tx: redb::WriteTransaction) -> Result<(), DbError> {
+        #[cfg(test)]
+        if self.full.load(Ordering::Relaxed) {
+            return Err(DbError::Full);
+        }
+        self.commits[0].fetch_add(1, Ordering::SeqCst);
+        let done = tx.commit();
+        self.commits[1].fetch_add(1, Ordering::SeqCst);
+        done?;
+        self.claimed.store(true, Ordering::Relaxed);
+        Ok(())
     }
 
     /// The same number twice: nothing has changed in between. `None` — a change is being written right now, and others
@@ -946,6 +977,11 @@ impl Db {
 /// The databases that are being erased in the background.
 static ERASING: Mutex<Vec<JoinHandle<()>>> = Mutex::new(Vec::new());
 
+/// Whether one of them is still there.
+pub fn is_erasing() -> bool {
+    ERASING.lock().is_ok_and(|all| all.iter().any(|one| !one.is_finished()))
+}
+
 /// A program waits here before it ends: until the big file is overwritten, the real password still opens what is left of it.
 pub fn finish_erasing() {
     let all = ERASING.lock().map(|mut all| std::mem::take(&mut *all)).unwrap_or_default();
@@ -956,7 +992,7 @@ pub fn finish_erasing() {
 /// large files follows. On flash memory copies of pages can survive even that; only the real password protects them.
 fn replace(
     path: &Path,
-    old: Option<Arc<Database>>,
+    mut old: Option<Arc<Database>>,
     lock: &Lock,
     quiet: bool,
     fresh: Fresh,
@@ -982,7 +1018,8 @@ fn replace(
         )
     };
     let made = make().or_else(|_| {
-        // No room even for an empty database: erase first.
+        // No room even for an empty database: erase first. On Windows an open one can be neither overwritten nor replaced.
+        close(&mut old);
         for file in files.drain(..) {
             // Somebody may still hold it open, and then only this gives the space back.
             let _ = file.try_clone().and_then(erase);
@@ -998,20 +1035,24 @@ fn replace(
     let erasing = std::thread::spawn(move || {
         // The swap must reach the disk before the previous one disappears.
         let _ = File::open(dir).map(|dir| dir.sync_all());
-        // The last accesses to the previous database are about to end.
-        for _ in 0..100 {
-            if old.as_ref().is_none_or(|db| Arc::strong_count(db) == 1) {
-                break;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(50));
-        }
-        drop(old);
+        close(&mut old);
         files.into_iter().for_each(|file| _ = erase(file));
     });
     if let Ok(mut all) = ERASING.lock() {
         all.push(erasing);
     }
     made.map(|db| Db { replaced: true, ..db })
+}
+
+/// The last accesses to the previous database are about to end, and it closes after them.
+fn close(old: &mut Option<Arc<Database>>) {
+    for _ in 0..100 {
+        if old.as_ref().is_none_or(|db| Arc::strong_count(db) == 1) {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    *old = None;
 }
 
 const BLOCK: usize = 4096;
@@ -1089,8 +1130,9 @@ fn shift(db: &Path, new: &Path) -> std::io::Result<()> {
     moved
 }
 
-/// Overwrites with zeros everything that equals one of these. They are of one length.
-fn wipe(path: &Path, old: &[Vec<u8>]) -> Result<(), DbError> {
+/// Overwrites with zeros everything that equals one of these. They are of one length. `closed`: nothing of ours keeps other
+/// copies of the program away from the file.
+fn wipe(path: &Path, old: &[Vec<u8>], closed: bool) -> Result<(), DbError> {
     const PART: usize = 1 << 20;
     let size = old.first().map_or(0, Vec::len);
     if size == 0 {
@@ -1098,6 +1140,10 @@ fn wipe(path: &Path, old: &[Vec<u8>]) -> Result<(), DbError> {
     }
     let io = |_| DbError::Io;
     let mut file = File::options().read(true).write(true).open(path).map_err(io)?;
+    if closed {
+        // Otherwise a page could get new records between our look at it and the zeros.
+        file.try_lock().map_err(|_| DbError::Busy)?;
+    }
     let (mut part, mut at) = (Vec::with_capacity(PART + size), 0);
     loop {
         file.seek(SeekFrom::Start(at)).map_err(io)?;
@@ -1334,6 +1380,8 @@ pub struct Tx<'a> {
     pub(crate) keys: &'a Keyring,
     /// Files whose keys leave the keyring together with this transaction.
     pub(crate) gone: Vec<u64>,
+    /// Files whose keys have left the disk for memory. They go back if the transaction fails.
+    opened: Vec<u64>,
     changed: bool,
 }
 
@@ -1342,6 +1390,12 @@ impl Tx<'_> {
         self.changed = true;
         self.table.insert(key, value)?;
         Ok(())
+    }
+
+    /// From here on the key of this file is only in memory.
+    pub(crate) fn open_file(&mut self, file: u64) -> Result<(), DbError> {
+        self.opened.push(file);
+        self.keys.open(file)
     }
 
     /// The new database must not go online directly if the real one was forbidden to.
@@ -1581,6 +1635,11 @@ mod tests {
         let raw = std::fs::read(&p).unwrap();
         assert!(!raw.windows(10).any(|w| secret.as_bytes().starts_with(w)), "visible on disk");
         assert_eq!(Db::open(&p, "другой", none).err(), Some(DbError::WrongPassword));
+        let long = p.with_file_name("д".repeat(300));
+        assert_eq!(Db::open(&long, "пароль", none).err(), Some(DbError::LongName));
+        let empty = p.with_extension("empty");
+        drop(Database::create(&empty).unwrap());
+        assert_eq!(Db::open(&empty, "пароль", none).err(), Some(DbError::Damaged));
         // The key is stored under another name, as another version would: this is not damage.
         let rename = |from: &[u8], to: &[u8]| {
             let tx = Database::open(&p).unwrap();
@@ -2039,6 +2098,7 @@ mod tests {
         std::fs::write(&draft, "след").unwrap();
         assert_eq!(db.check_screen("1111", true), Err(DbError::Erased));
         finish_erasing();
+        assert!(!is_erasing());
         assert!(old.bytes().all(|b| b.unwrap() == 0), "the program ends before it has erased");
         assert!(!draft.exists(), "an interrupted creation has survived");
         assert!(db.get::<u8>(b"a").is_err());
@@ -2194,8 +2254,13 @@ mod tests {
         });
         assert_eq!(seen.unwrap(), Some(1));
         assert!(disk() == before);
+        // The mark of this opening waits for the first real change too.
+        a.db.claimed.store(false, Ordering::Relaxed);
+        a.db.write::<_, DbError>(|t| t.del(b"zy")).unwrap();
+        assert!(disk() == before && !a.db.claimed.load(Ordering::Relaxed));
         a.db.write::<_, DbError>(|t| t.del(b"zz")).unwrap();
         assert!(disk() != before && !a.db.has(b"zz").unwrap());
+        assert!(a.db.claimed.load(Ordering::Relaxed));
     }
 
     /// RFC 9106, section 5.3: the official Argon2id vector.

@@ -653,7 +653,9 @@ fn lost_introduction_is_asked_for_again() {
     round(&all);
     assert!(link(&all[big], &all[small]).is_none(), "the junior does not know it was forgotten");
     // An hour passed without an invitation: we ask ourselves.
-    let due = |c: &Client| change(c, |g| g.asks.iter_mut().for_each(|(_, at)| *at = 0));
+    // As if it had been noted while the clock was a month ahead.
+    let far = now_ms() + 30 * 24 * HOUR_MS;
+    let due = |c: &Client| change(c, |g| g.asks.iter_mut().for_each(|(_, at)| *at = far));
     due(&all[big]);
     due(&all[small]);
     tend(&all[big]).unwrap();
@@ -1157,6 +1159,21 @@ fn deleting_what_is_hidden_tells_the_leader_and_brings_nobody_back() {
     }
 }
 
+/// A member whom only the hidden group still needs goes with the group, also on a day when our address has moved already.
+#[test]
+fn deleting_what_is_hidden_leaves_no_member_behind() {
+    let (_dir, all, _) = group("hidden-member", 3);
+    round(&all);
+    let b = &all[1];
+    let member = link(b, &all[2]).unwrap().id;
+    b.verify(member, true).ok();
+    b.show_contact(member).unwrap();
+    let chats = vec![member, view(b).id];
+    chats.iter().for_each(|chat| b.hide(*chat, "тихий омут").unwrap());
+    b.drop_hidden(&chats).unwrap();
+    assert!(b.db.get::<Contact>(&m::contact(member)).unwrap().is_none());
+}
+
 /// Agreed, but the list has not come, and the leader is deleted: a new invitation does not take the group out of sight.
 #[test]
 fn an_agreed_group_stays_when_its_deleted_leader_invites_again() {
@@ -1324,7 +1341,7 @@ fn members_of_two_groups_meet_once() {
     let small = if all[1].fingerprint() < all[2].fingerprint() { 1 } else { 2 };
     let (one, peer) = (&all[small], all[3 - small].fingerprint());
     let id = link(one, &all[3 - small]).unwrap().id;
-    one.db.write(|t| one.erase(t, &[id])).unwrap();
+    one.db.write(|t| one.erase(t, &[id], &mut After::default())).unwrap();
     tend(one).unwrap();
     let known = one.db.scan::<Contact>(&m::contacts()).unwrap();
     assert_eq!(known.iter().filter(|(_, c)| c.peer == Some(peer)).count(), 1);
@@ -1357,10 +1374,10 @@ fn every_leader_they_share_introduces_them() {
     let (one, two) = if b.fingerprint() < c.fingerprint() { (b, c) } else { (c, b) };
     let old = link(one, two).unwrap().id;
     for leader in [a, d] {
-        one.db.write(|t| one.erase(t, &[old])).unwrap();
+        one.db.write(|t| one.erase(t, &[old], &mut After::default())).unwrap();
         let met = one.db.scan::<Contact>(&m::contacts()).unwrap();
         let again = met.iter().find(|(_, c)| c.peer == Some(two.fingerprint())).map(|(_, c)| c.id);
-        one.db.write(|t| one.erase(t, again.as_slice())).unwrap();
+        one.db.write(|t| one.erase(t, again.as_slice(), &mut After::default())).unwrap();
         // A day later.
         let forget = |t: &mut Tx<'_>| {
             super::all(t)?.into_iter().try_for_each(|g| Group { asks: Vec::new(), ..g }.save(t))?;
@@ -1375,7 +1392,7 @@ fn every_leader_they_share_introduces_them() {
     }
     // The list of the second group comes when the invitation has gone through the first leader already.
     let known = link(one, two).unwrap().id;
-    one.db.write(|t| one.erase(t, &[known])).unwrap();
+    one.db.write(|t| one.erase(t, &[known], &mut After::default())).unwrap();
     let groups = one.db.write(|t| super::all(t)).unwrap();
     let [first, second] = &groups[..] else { panic!() };
     let stand = |standing| {
@@ -1427,7 +1444,7 @@ fn introductions_are_not_repeated_on_demand() {
     }
     assert_eq!((contacts(big), keys(big)), (before + 1, used + 1));
     let id = pending(&big.db.write(|t| everyone(t)).unwrap(), &small.fingerprint()).unwrap().id;
-    big.db.write(|t| big.erase(t, &[id])).unwrap();
+    big.db.write(|t| big.erase(t, &[id], &mut After::default())).unwrap();
     assert_eq!(keys(big), used);
 }
 

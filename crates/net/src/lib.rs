@@ -14,6 +14,7 @@ mod sockets;
 pub mod store;
 pub mod text;
 pub mod tor;
+pub mod web;
 pub mod wire;
 
 pub use error::{Error, Result};

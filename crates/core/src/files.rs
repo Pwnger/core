@@ -107,7 +107,7 @@ fn read(piece: impl Fn(u16) -> Raw, size: u32, at: usize, len: usize) -> Result<
 }
 
 /// Writes over what is there and past the end, but leaves no holes.
-fn write(t: &mut Tx<'_>, blob: u64, at: usize, mut data: &[u8]) -> Result<()> {
+pub(crate) fn write(t: &mut Tx<'_>, blob: u64, at: usize, mut data: &[u8]) -> Result<()> {
     let mut header = t.get::<Blob>(&m::blob(blob))?.ok_or(ClientError::NotFound)?;
     // A video that is being written reserves a fifth more than it needs; what is sent is checked later.
     let end = at.checked_add(data.len()).filter(|end| *end <= MAX_FILE / 4 * 5);
@@ -136,7 +136,7 @@ fn write(t: &mut Tx<'_>, blob: u64, at: usize, mut data: &[u8]) -> Result<()> {
 }
 
 /// Drops everything after byte `size`.
-fn cut(t: &mut Tx<'_>, blob: u64, size: u32) -> Result<()> {
+pub(crate) fn cut(t: &mut Tx<'_>, blob: u64, size: u32) -> Result<()> {
     let mut header = t.get::<Blob>(&m::blob(blob))?.ok_or(ClientError::NotFound)?;
     if header.hash.is_some() || size > header.size {
         return Err(ClientError::BadInput);
@@ -443,7 +443,6 @@ impl Client {
             if self.live().veils == veils && wanted() { Ok(()) } else { Err(ClientError::NotFound) }
         };
         let _one = self.db.keys.opening.lock();
-        let mut file = None;
         let opened = self.db.write(|t| {
             here()?;
             self.shown(chat)?;
@@ -458,14 +457,10 @@ impl Client {
             let sealed = t.get::<Blob>(&m::blob(blob))?.filter(|b| !b.loose);
             let header = Blob { loose: true, ..sealed.ok_or(ClientError::NotFound)? };
             t.put(&m::blob(blob), &header)?;
-            file = Some(blob);
-            t.keys.open(blob)?;
+            t.open_file(blob)?;
             here()?;
             Ok(blob)
         });
-        if let (Err(_), Some(blob)) = (&opened, file) {
-            self.db.keys.take_back(blob);
-        }
         self.emit(Event::Messages(chat));
         opened
     }
@@ -499,7 +494,10 @@ impl Client {
     /// second, and letters must not wait for it.
     pub(crate) fn hashed(&self, blob: u64, kind: Kind) -> Result<Blob> {
         let header: Blob = self.db.get(&m::blob(blob))?.ok_or(ClientError::NotFound)?;
-        if header.size == 0 || header.size as usize > most(kind) {
+        if header.size == 0 {
+            return Err(ClientError::Empty);
+        }
+        if header.size as usize > most(kind) {
             return Err(ClientError::TooLarge);
         }
         let hash = match header.hash {
@@ -790,7 +788,12 @@ mod tests {
             b.reveal("тихий омут").unwrap();
         }
         b.unhide(1).unwrap();
-        assert!(!last(&b).spent);
+        // The disk refuses: nothing was seen, and the key is there for the next time, even after a restart.
+        b.db.full.store(true, SeqCst);
+        assert_eq!(b.open_once(1, seq), Err(ClientError::Db(DbError::Full)));
+        b.db.full.store(false, SeqCst);
+        let kept = crate::keyring::Keyring::load(&dir.0.join("1"), b.db.key()).unwrap().all();
+        assert!(!last(&b).spent && kept == b.db.keys.all() && kept.len() == 1);
         let blob = b.open_once(1, seq).unwrap();
         assert!(last(&b).spent && b.open_once(1, seq).is_err(), "only once");
         assert_eq!(b.media(blob).unwrap().unwrap(), whole);

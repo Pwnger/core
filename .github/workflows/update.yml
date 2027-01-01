@@ -1,4 +1,4 @@
-# Once a week takes what Dependabot does not see: the built-in bridges, the tools that scripts download, `arti` with our changes.
+# Once a week takes what Dependabot does not see: the built-in bridges, the languages to translate from, the tools that scripts download, `arti` with our changes.
 name: Update
 on:
   schedule:
@@ -17,8 +17,8 @@ jobs:
       matrix:
         include:
           - branch: tools
-            title: Newest bridges and tools
-            run: python3 tools/bridges.py && python3 tools/deps.py --take
+            title: Newest bridges, languages and tools
+            run: python3 tools/bridges.py && python3 tools/languages.py && python3 tools/deps.py --take
           - branch: arti
             title: Newest arti
             run: python3 tools/vendor.py newest

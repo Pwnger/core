@@ -8,7 +8,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::task::{Context, Poll, ready};
 
-use tokio::io::{AsyncRead, AsyncWrite, DuplexStream, ReadBuf};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, DuplexStream, ReadBuf};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::{mpsc, watch};
 
@@ -55,6 +55,52 @@ impl AsyncWrite for Rude {
     fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
         Pin::new(&mut self.0).poll_shutdown(cx)
     }
+}
+
+/// The languages of the test network, and in which order the phrases below stand.
+const TOYS: [&str; 4] = ["en", "cs", "de", "ru"];
+const PHRASES: [[&str; 4]; 6] = [
+    ["Hi, how are you?", "Ahoj, jak se máš?", "Hallo, wie geht es dir?", "Привет, как дела?"],
+    [
+        "I have the day off tomorrow. Shall we go to the mountains?",
+        "Zítra mám volno. Pojedeme do hor?",
+        "Morgen habe ich frei. Fahren wir in die Berge?",
+        "Завтра у меня выходной. Поедем в горы?",
+    ],
+    ["Here is the map:", "Tady je mapa:", "Hier ist die Karte:", "Вот карта:"],
+    ["The password is", "Heslo je", "Das Passwort ist", "Пароль —"],
+    ["a secret", "tajemství", "ein Geheimnis", "секрет"],
+    ["See you tonight", "Uvidíme se večer", "Bis heute Abend", "Увидимся вечером"],
+];
+/// Long enough to come in several parts.
+const TOY_SIZE: usize = 600_000;
+
+/// What the test network gives in place of a model, for a way such as `cs en`.
+fn toy(way: &str) -> Option<Vec<u8>> {
+    let place = |code: &str| TOYS.iter().position(|known| *known == code);
+    let (from, to) = way.split_once(' ')?;
+    let (from, to) = (place(from)?, place(to)?);
+    let line = |row: &[&str; 4]| Some(format!("{}={}\n", row.get(from)?, row.get(to)?));
+    let lines = PHRASES.iter().map(line).collect::<Option<String>>()?;
+    let mut all = format!("toy\n{lines}").into_bytes();
+    all.resize(TOY_SIZE, b'\n');
+    Some(all)
+}
+
+/// The list of these languages, as `languages.txt` of the program.
+pub fn languages() -> String {
+    let names = ["English", "Čeština", "Deutsch", "Русский"];
+    let mut all: String =
+        TOYS.iter().zip(names).map(|(code, name)| format!("{code} {name}\n")).collect();
+    for code in &TOYS[1..] {
+        for (from, to) in [(*code, TOYS[0]), (TOYS[0], *code)] {
+            let file = toy(&format!("{from} {to}")).unwrap_or_default();
+            let hash = aws_lc_rs::digest::digest(&aws_lc_rs::digest::SHA256, &file);
+            let digits: String = hash.as_ref().iter().map(|byte| format!("{byte:02x}")).collect();
+            all += &format!("{from} {to} model {} {digits} /{from}/{to}\n", file.len());
+        }
+    }
+    all
 }
 
 fn name(onion: &Onion) -> String {
@@ -107,6 +153,43 @@ impl Local {
         let port = std::fs::read_to_string(self.dir.join(name(to)))?;
         let port: u16 = port.parse().map_err(|_| io::ErrorKind::InvalidData)?;
         Ok(self.cuttable(TcpStream::connect(("127.0.0.1", port)).await?))
+    }
+
+    /// The only site there is: dictionaries of a few phrases in place of models. While there is a file `broken`, it stops
+    /// halfway, and with a file `spoiled` it gives something else.
+    pub(crate) fn site(&self) -> io::Result<Stream> {
+        if *self.state.borrow() != State::Ready {
+            return Err(io::ErrorKind::NetworkUnreachable.into());
+        }
+        let (near, mut far) = tokio::io::duplex(64 << 10);
+        let there = |name: &str| self.dir.join(name).exists();
+        let (broken, spoiled) = (there("broken"), there("spoiled"));
+        tokio::spawn(async move {
+            let mut head = Vec::new();
+            while !head.ends_with(b"\r\n\r\n") {
+                head.push(far.read_u8().await?);
+            }
+            let head = String::from_utf8_lossy(&head).into_owned();
+            let after = |mark: &str| head.split_once(mark).map_or("", |(_, rest)| rest);
+            let way = after("GET /").split(' ').next().unwrap_or_default().replace('/', " ");
+            let from: usize = after("bytes=").split('-').next().unwrap_or("").parse().unwrap_or(0);
+            let mut whole = toy(&way).ok_or(io::ErrorKind::NotFound)?;
+            if spoiled {
+                whole.reverse();
+            }
+            let part = whole.get(from..).unwrap_or_default();
+            let part = if broken { part.split_at(part.len() / 2).0 } else { part };
+            let said = format!(
+                "HTTP/1.1 206 Partial Content\r\nContent-Length: {}\r\nContent-Range: bytes {from}-{}/{}\r\n\r\n",
+                whole.len() - from,
+                whole.len() - 1,
+                whole.len()
+            );
+            far.write_all(said.as_bytes()).await?;
+            far.write_all(part).await?;
+            far.shutdown().await
+        });
+        Ok(Box::new(near))
     }
 
     /// A stream that goes silent together with the internet. As in Tor, it is in no hurry to close.

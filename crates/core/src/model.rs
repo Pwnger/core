@@ -4,6 +4,7 @@ use msgr_net::crypto::{Bytes, Digest, Key, expand};
 use msgr_net::net::Onion;
 use msgr_net::store::{Born, ChunkId, Pass, Ticket};
 use msgr_net::tor::Rules;
+use msgr_translate::Listed;
 use serde::{Deserialize, Serialize};
 use zeroize::Zeroizing;
 
@@ -14,7 +15,7 @@ use crate::handshake::{Pending, Prekey};
 use crate::identity::Fingerprint;
 use crate::invite::Invite;
 use crate::ratchet::Ratchet;
-use crate::styled::Styled;
+use crate::styled::{Link, Styled, links};
 
 pub const SETTINGS: &[u8] = b"s";
 /// Read only by `Db::root`: whatever else goes through memory must not bring the seed along.
@@ -77,7 +78,8 @@ impl KeyPart for &Name {
         self.0.to_vec()
     }
 }
-/// Only for a beginning made of the parts above: neither a person nor a letter goes here as it is.
+/// For a beginning made of the parts above and for the name of a way between languages: neither a person nor a letter
+/// goes here as it is.
 impl KeyPart for &[u8] {
     fn bytes(&self) -> Vec<u8> {
         self.to_vec()
@@ -154,6 +156,8 @@ keys! {
     set(id: u64) = b'K';
     mine() = b'M';
     my(id: u64) = b'M';
+    tongues() = b'N';
+    tongue(way: &[u8]) = b'N';
 }
 
 /// Bytes of files: these records have no structure of their own.
@@ -271,6 +275,8 @@ pub struct Settings {
     /// Exchange with devices nearby.
     pub offline: bool,
     pub rules: Rules,
+    /// The language into which letters are translated.
+    pub tongue: Option<String>,
 }
 
 impl Settings {
@@ -285,6 +291,7 @@ impl Settings {
             direct: true,
             offline: false,
             rules,
+            tongue: None,
         })
     }
 }
@@ -911,6 +918,8 @@ pub struct Message {
     /// For how many people the letter is meant, and how many it did not reach in the whole period.
     pub people: u8,
     pub missed: u8,
+    /// It goes together with the letter: whatever erases one erases the other.
+    pub translation: Option<Translation>,
     /// The rest is stored separately, `Client::messages` adds it.
     #[serde(skip)]
     pub fading: Option<Fading>,
@@ -957,15 +966,59 @@ pub struct Quote {
     pub body: Body,
 }
 
+/// What the device has made of a letter in another language.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize)]
+pub struct Translation {
+    pub from: String,
+    pub to: String,
+    /// `None`: there was nothing to translate, and it need not be tried again.
+    pub text: Option<Styled>,
+    /// The person wants to see the letter as it came.
+    pub original: bool,
+}
+
+/// A way between two languages that the person has asked for.
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Tongue {
+    pub files: Vec<Part>,
+}
+
+/// Its file lies like those of letters and belongs to none of them.
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Part {
+    pub file: Listed,
+    pub blob: u64,
+    pub whole: bool,
+}
+
 /// What the person did with a chat in the list.
 #[derive(Clone, Default, Serialize, Deserialize)]
 pub struct Corner {
     pub pinned: bool,
     /// The password mark without which the chat is not shown.
     pub hidden: Option<Key>,
+    /// The language whose letters are translated here as they come on the screen, and the first of these letters: older ones
+    /// only by hand.
+    pub tongue: Option<(String, u64)>,
 }
 
 impl Message {
+    /// What stands on the screen in place of the letter.
+    pub fn translated(&self) -> Option<&Styled> {
+        self.translation.as_ref().filter(|t| !t.original)?.text.as_ref()
+    }
+
+    /// What opens something in the words on the screen. The engine may make what looks like a link: only those of the letter
+    /// itself open.
+    pub fn links(&self) -> Vec<Link> {
+        let Body::Text(text) = &self.body else { return Vec::new() };
+        let own = links(&text.plain());
+        let Some(made) = self.translated() else { return own };
+        let mut all = links(&made.plain());
+        all.retain(|link| own.iter().any(|own| own.address == link.address));
+        all
+    }
+
     /// `sent` holds the part counters of an outgoing message; others have none.
     pub fn new(seq: u64, time_ms: u64, body: Body, sent: Option<(u16, u8)>) -> Self {
         let (parts, people) = sent.unwrap_or_default();
@@ -988,6 +1041,7 @@ impl Message {
             unacked,
             people,
             missed: 0,
+            translation: None,
             fading: None,
             reactions: Vec::new(),
             ticks: Vec::new(),
@@ -1124,6 +1178,7 @@ pub struct Download {
     pub key: Key,
     pub size: u32,
     pub hash: Digest,
+    #[serde(with = "bits")]
     pub have: Vec<bool>,
     /// A story: it lies in the mailbox of its author, and many have its key.
     pub story: bool,
@@ -1132,6 +1187,27 @@ pub struct Download {
     pub next_ms: u64,
     pub tries: u32,
     pub created_ms: u64,
+}
+
+/// As many marks as a file has pieces, without the tail of those not set: whoever announces a big file must not make us
+/// keep 16 KiB about it.
+mod bits {
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    pub fn serialize<S: Serializer>(all: &[bool], s: S) -> Result<S::Ok, S::Error> {
+        let byte =
+            |eight: &[bool]| eight.iter().rev().fold(0, |byte, on| byte << 1 | u8::from(*on));
+        let mut bytes: Vec<u8> = all.chunks(8).map(byte).collect();
+        bytes.truncate(bytes.iter().rposition(|byte| *byte != 0).map_or(0, |last| last + 1));
+        (all.len() as u16, bytes).serialize(s)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<bool>, D::Error> {
+        let (len, bytes) = <(u16, Vec<u8>)>::deserialize(d)?;
+        let on =
+            |i: u16| bytes.get(usize::from(i / 8)).is_some_and(|byte| byte >> (i % 8) & 1 == 1);
+        Ok((0..len).map(on).collect())
+    }
 }
 
 /// A long text not yet fully assembled.
@@ -1199,6 +1275,24 @@ mod tests {
     use super::*;
 
     /// A record with a one-letter key would get into the scan of records of that kind and break it.
+    #[test]
+    fn marks_of_pieces_take_little_room() {
+        #[derive(Serialize, Deserialize, PartialEq, Debug)]
+        struct Have(#[serde(with = "bits")] Vec<bool>);
+        for (set, size) in [(vec![], 4), (vec![0], 5), (vec![9, 16_383], 2053)] {
+            let have = Have((0..16_384).map(|i| set.contains(&i)).collect());
+            let raw = postcard::to_allocvec(&have).unwrap();
+            assert!(raw.len() <= size, "{}", raw.len());
+            assert_eq!(postcard::from_bytes::<Have>(&raw).unwrap(), have);
+        }
+        for all in
+            [vec![], vec![true; 3], vec![false, true, true, false, false, true, false, true, true]]
+        {
+            let raw = postcard::to_allocvec(&Have(all.clone())).unwrap();
+            assert_eq!(postcard::from_bytes::<Have>(&raw).unwrap().0, all);
+        }
+    }
+
     #[test]
     fn single_records_stay_out_of_the_lists() {
         let own = [

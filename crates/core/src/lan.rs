@@ -32,7 +32,9 @@ const GUESTS: usize = 8;
 pub(crate) async fn run(client: &Arc<Client>) {
     loop {
         let woken = client.wake.notified();
-        let on = client.offline().unwrap_or(false);
+        // shortcut: on iOS only programs with Apple's permission for multicast find neighbours in a network, and the others only make
+        // the system ask the person in vain. Take the condition away once we have that permission.
+        let on = !cfg!(target_os = "ios") && client.offline().unwrap_or(false);
         if on {
             // No network or the port is taken: we try again after a pause.
             let _ = serve(client).await;

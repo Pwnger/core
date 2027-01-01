@@ -832,6 +832,15 @@ impl Body {
             }
             _ => return Ok(Self::Unknown),
         };
+        // A newer kind inside a known one: nobody has read it to the end, and the whole is as unknown as it is.
+        if let Self::Group { body, .. }
+        | Self::Fading { body, .. }
+        | Self::Reply { body, .. }
+        | Self::Answer { body, .. } = &body
+            && matches!(**body, Self::Unknown)
+        {
+            return Ok(Self::Unknown);
+        }
         d.end()?;
         Ok(body)
     }
@@ -1083,6 +1092,19 @@ mod tests {
         let body = Body::Reply { to: [1; 16], body: Box::new(Body::Received(vec![[1; 16]])) };
         let raw = Content { id: [0; 16], time_ms: 1, body }.encode().unwrap();
         assert!(Content::decode(&raw).unwrap().body == Body::Unknown, "a reply that is no letter");
+        // A newer kind of letter with something in it, as deep as it may stand.
+        let text = || Box::new(Body::Text { part: 0, parts: 1, bytes: vec![7; 9] });
+        let reply = || Box::new(Body::Reply { to: [1; 16], body: text() });
+        let fading = |body| Box::new(Body::Fading { seconds: 60, body });
+        let answer = Box::new(Body::Answer { story: [1; 16], reaction: false, body: text() });
+        let group = |body| Body::Group { group: [1; 32], epoch: 1, list: Bytes([0; 48]), body };
+        for body in [*fading(reply()), *fading(answer), group(reply()), group(fading(reply()))] {
+            let mut raw = Content { id: [0; 16], time_ms: 1, body }.encode().unwrap();
+            // The kind stands before the number of the part and the number of parts.
+            let text = raw.windows(3).position(|w| w == [1, 0, 1]).unwrap();
+            raw[text] = 30;
+            assert!(Content::decode(&raw).unwrap().body == Body::Unknown);
+        }
         let body = Body::Text { part: 1, parts: 2, bytes: vec![1] };
         let raw = Content { id: [0; 16], time_ms: 1, body }.encode().unwrap();
         assert!(Content::decode(&raw).is_err(), "id is not from this part");

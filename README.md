@@ -41,6 +41,7 @@ flowchart LR
 - **No accounts and no servers of the project.** Nobody holds a list of who talks to whom; what can still be guessed from the time of traffic is in [Limits](docs/limits.md). A mailbox for the time you are offline is optional and runs on a Linux computer of yours.
 - **Works without the internet.** Messages pass through other people's phones, which cannot read them but do see the address each one goes to.
 - **Text, voice, photos, video, files up to 256 MB, places, stories, checklists, stickers and sets of them, groups up to 32 people, channels.**
+- **Translation on the device.** Messages in 59 languages are translated by the models of Firefox Translations. Nothing leaves the device; the files of a language are downloaded through Tor when you ask for it.
 - **View once, disappearing messages, hidden chats, a duress password, an encrypted backup.**
 
 ## Clients
@@ -68,6 +69,7 @@ cargo test --workspace
 | `crates/core` | identity, conversations, groups, stories, the encrypted database |
 | `crates/guard` | the main keys kept out of swap and dumps, the process closed to other programs |
 | `crates/bluetooth` | exchange over Bluetooth on Linux |
+| `crates/translate` | translation of messages on the device |
 | `crates/words` | translations of the Rust programs |
 | `crates/bridge` | the interface for Kotlin and Swift, made by UniFFI |
 | `crates/mailbox` | the mailbox program ([guide](docs/mailbox.md)) |

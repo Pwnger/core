@@ -25,13 +25,22 @@ const MAX_SESSIONS: usize = 3;
 
 /// Runs while the mode without internet is on. With no adapter it waits for one to appear.
 pub async fn run(client: Arc<Client>) {
+    let on = || client.offline().unwrap_or(false);
+    // Bluetooth is switched on together with the mode. Whoever switches it off after that does not want it.
+    let mut was = on();
     loop {
-        if client.offline().unwrap_or(false)
+        if on()
             && let Ok(session) = bluer::Session::new().await
             && let Ok(adapter) = session.default_adapter().await
         {
-            let _ = serve(&client, &adapter).await;
+            if !was {
+                let _ = adapter.set_powered(true).await;
+            }
+            if adapter.is_powered().await.unwrap_or(false) {
+                let _ = serve(&client, &adapter).await;
+            }
         }
+        was = on();
         client.woken(Duration::from_secs(10)).await;
     }
 }
@@ -44,7 +53,6 @@ fn parse(data: &[u8]) -> Option<(PeerId, u16)> {
 
 /// Advertises itself, looks for neighbours and exchanges with them while the mode is on.
 pub async fn serve(client: &Arc<Client>, adapter: &Adapter) -> bluer::Result<()> {
-    adapter.set_powered(true).await?;
     let own_type = adapter.address_type().await?;
     let listener =
         StreamListener::bind(SocketAddr::new(adapter.address().await?, own_type, 0)).await?;

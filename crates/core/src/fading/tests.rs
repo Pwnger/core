@@ -88,12 +88,14 @@ fn letters_fade_once_read_and_delivered() {
     crate::testkit::read(&a, 1, seen[seen.len() - 2]);
     assert_eq!(a.contacts().unwrap()[0].unread, 1);
     assert_eq!(a.messages(1, 1).unwrap()[0].fading.unwrap().since, None);
+    assert!(a.search("исчезну", None).unwrap().is_empty(), "found, it would be read for nothing");
 
     // Unread does not age.
     age(&a, 2 * HOUR);
     sweep(&a).unwrap();
     assert_eq!(texts(&a), ["до срока", "исчезну"]);
     crate::testkit::read(&a, 1, u64::MAX);
+    assert_eq!(a.search("исчезну", None).unwrap().len(), 1);
     let due = sweep(&a).unwrap().unwrap();
     assert!((3_500_000..=3_600_000).contains(&due.saturating_sub(now_ms())));
     age(&a, HOUR);

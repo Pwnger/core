@@ -37,7 +37,7 @@ use crate::places::Book;
 use crate::styled::Styled;
 use crate::{
     Error, attachments, audience, backup, cards, channels, fading, files, groups, inbox, lan,
-    network, offline, outbox, places, reactions, service, stories,
+    network, offline, outbox, places, reactions, service, stories, tongues,
 };
 
 const CHORES: Duration = Duration::from_secs(3600);
@@ -54,7 +54,13 @@ pub enum ClientError {
     Db(DbError),
     /// The words, the link or the file are not recognized.
     BadInput,
+    /// There is nothing in the file.
+    Empty,
     BadSet,
+    /// A file of a language was not the one that is listed.
+    BadLanguage,
+    /// The letter is in none of the languages that are here.
+    NoLanguage,
     /// The invitation has expired, or the date on the device is wrong.
     Expired,
     /// The exchange was cut off.
@@ -105,7 +111,10 @@ impl ClientError {
             Self::Db(DbError::Denied) => "There is no permission to read or write here",
             Self::Db(DbError::Io) => "Disk error",
             Self::BadInput => "Not recognized",
+            Self::Empty => "The file is empty",
             Self::BadSet => "This is not a set of stickers, or the file is damaged",
+            Self::BadLanguage => "The file of the language came damaged and is downloaded again",
+            Self::NoLanguage => "There is nothing to translate here with the languages you have",
             Self::Expired => "The invitation has expired, or this device has a wrong date",
             Self::NoNetwork => "The exchange was interrupted",
             Self::NoAddress => "This needs a mailbox: add its link first",
@@ -179,6 +188,8 @@ pub enum Event {
     Status,
     /// Ours or theirs, and the lists of those who are shown ours.
     Stories,
+    /// Those that are downloaded for translation.
+    Languages,
 }
 
 #[derive(Clone)]
@@ -347,6 +358,7 @@ pub struct Client {
     pub(crate) errands: Arc<Errands>,
     /// One portion from the people nearby at a time.
     pub(crate) taking: Mutex<()>,
+    pub(crate) translator: tongues::Translator,
 }
 
 pub(crate) fn now_ms() -> u64 {
@@ -442,6 +454,7 @@ impl Client {
             wake: Notify::new(),
             aging: Notify::new(),
             taking: Mutex::default(),
+            translator: tongues::Translator::default(),
             errands: Arc::default(),
         };
         client.errands.set_on(settings.offline);
@@ -643,6 +656,7 @@ impl Client {
             Ok((mailbox, direct))
         };
         let addresses = addresses.map(read).transpose()?;
+        let mut was = None;
         let moved = self.db.write(|t| {
             let mut s: Settings = t.get(m::SETTINGS)?.ok_or(DbError::Damaged)?;
             let mut moved = false;
@@ -666,7 +680,7 @@ impl Client {
                 }
                 // Not after the commit: the new one may have answered by then.
                 if another {
-                    self.live().mailbox = None;
+                    was = self.live().mailbox.take();
                     stories::again(t)?;
                 }
             }
@@ -676,7 +690,13 @@ impl Client {
             }
             t.put(m::SETTINGS, &s)?;
             Ok::<_, ClientError>(moved)
-        })?;
+        });
+        if moved.is_err() {
+            // The former one is still in use.
+            let mut live = self.live();
+            live.mailbox = live.mailbox.or(was);
+        }
+        let moved = moved?;
         if let Some(rules) = rules {
             self.net.set_rules(rules);
         }
@@ -732,7 +752,8 @@ impl Client {
         // Before the records and after them: what is being placed or added right now changes them first.
         let going = || {
             let live = self.live();
-            let unsent = live.outbox.values().filter(|i| !i.placed && shown(i.chat));
+            let unsent =
+                live.outbox.values().filter(|i| (!i.placed || i.settling) && shown(i.chat));
             unsent.filter_map(|i| i.message).collect::<Vec<_>>()
         };
         let before = going();
@@ -757,6 +778,7 @@ impl Client {
             self.hurry(people.iter().copied());
         }
         self.live().active = people;
+        self.translator.rest();
         // Not in `mark_read`: a console left alone marks everything it prints.
         if let Some(id) = chat {
             let _ = self.db.write::<_, DbError>(|t| t.del(&m::unasked(id)));
@@ -975,6 +997,7 @@ impl Client {
     /// a photo that was still loading. A chat without letters is read by zeros: an invitation has a badge too. The largest
     /// number means all of it.
     pub fn mark_read(&self, chat: u32, seen: u64, newest: u64, shown: &HashSet<u64>) -> Result<()> {
+        self.wish(chat, shown.iter().copied());
         let waits = fading::waits(self, chat)?;
         let person = self.db.get::<Contact>(&m::contact(chat))?.map(|c| c.unread);
         let group = self.db.get::<Group>(&m::group(chat))?.map(|g| g.unread);
@@ -1041,9 +1064,11 @@ impl Client {
 
     /// Of the `hidden` ones or of those in sight: see `stands`.
     pub(crate) fn drop_contact(&self, id: u32, hidden: bool) -> Result<()> {
-        let gone = self.db.write(|t| {
+        let events = vec![Event::Contacts];
+        let mut after = After { events, reread: true, renew: true, ..After::default() };
+        self.db.write(|t| {
             self.stands(id, hidden)?;
-            let Some(mut c) = Contact::load(t, id)? else { return Ok(Vec::new()) };
+            let Some(mut c) = Contact::load(t, id)? else { return Ok(()) };
             groups::forget_invitations(t, &c)?;
             // What a group knows them by is deleted as well, unless they have another chat here.
             let same = |x: &Contact| x.id != id && x.peer.is_some() && x.peer == c.peer;
@@ -1059,7 +1084,7 @@ impl Client {
             // The letter that we have left their group still goes to them, and then `retire` erases the contact.
             let parting = |(_, i): &(u64, Outgoing)| outbox::kind(i) == Some(AFFAIR);
             if group.is_none() && !outbox::of(self, t, id)?.iter().any(parting) {
-                return self.erase(t, &[id]);
+                return self.erase(t, &[id], &mut after);
             }
             // They may be loading what will not come any more.
             let begun = |i: &Outgoing| i.chat == id && i.upload.is_some() && i.sealed_ms != 0;
@@ -1069,7 +1094,7 @@ impl Client {
                 }
             }
             stories::forget(self, t, &c)?;
-            let gone = outbox::cancel(self, t, id, |i| {
+            after.gone = outbox::cancel(self, t, id, |i| {
                 let personal = matches!(outbox::kind(i), Some(TIMER | STORY | WATCHED | PROFILE));
                 i.chat == id
                     && (i.message.is_some() || personal || reactions::target_of(i).is_some())
@@ -1084,7 +1109,7 @@ impl Client {
             let mark = t.get::<Corner>(&m::corner(id))?.and_then(|corner| corner.hidden);
             groups::wipe(t, id)?;
             if mark.is_some() {
-                t.put(&m::corner(id), &Corner { hidden: mark, pinned: false })?;
+                t.put(&m::corner(id), &Corner { hidden: mark, ..Corner::default() })?;
             }
             audience::forget(t, std::slice::from_ref(&c))?;
             // Not the name we gave them: it goes with the chat, also when they have not answered the group yet.
@@ -1092,22 +1117,20 @@ impl Client {
             c.name = entry.map_or_else(|| c.card.name.clone(), |e| member_name(&e.name));
             (c.hidden, c.dropped, c.unread, c.written) = (true, true, 0, false);
             c.via = c.via.or(group.map(|g| g.id));
-            c.save(t)?;
-            Ok::<_, ClientError>(gone)
+            Ok::<_, ClientError>(c.save(t)?)
         })?;
-        let events = vec![Event::Contacts];
-        After { events, gone, reread: true, renew: true, ..After::default() }.done(self);
+        after.done(self);
         Ok(())
     }
 
-    /// Erases contacts without a trace. Returns the numbers of their records in the queue.
-    pub(crate) fn erase(&self, t: &mut Tx<'_>, ids: &[u32]) -> Result<Vec<u64>> {
-        let (mut parted, mut gone) = (Vec::new(), Vec::new());
+    /// Erases contacts without a trace.
+    pub(crate) fn erase(&self, t: &mut Tx<'_>, ids: &[u32], after: &mut After) -> Result<()> {
+        let mut parted = Vec::new();
         for id in ids.iter().copied() {
             let Some(mut c) = Contact::load(t, id)? else { continue };
             stories::forget(self, t, &c)?;
             // Before the chat: it still has to learn which pieces of files lie in the mailboxes.
-            gone.extend(outbox::cancel(self, t, id, |_| true)?);
+            after.gone.extend(outbox::cancel(self, t, id, |_| true)?);
             groups::wipe(t, id)?;
             cards::forget(t, &mut c)?;
             let who = id.to_be_bytes();
@@ -1123,15 +1146,12 @@ impl Client {
             }
             t.del(&m::contact(id))?;
             parted.push(c);
-            let mut live = self.live();
-            live.acks.remove(&id);
-            live.peers.remove(&id);
+            after.erased.push(id);
         }
         audience::forget(t, &parted)?;
         let mut s: Settings = t.get(m::SETTINGS)?.ok_or(DbError::Damaged)?;
         places::part(&mut s, &parted);
-        t.put(m::SETTINGS, &s)?;
-        Ok(gone)
+        Ok(t.put(m::SETTINGS, &s)?)
     }
 
     /// Unfinished text: survives a lock and a restart.
@@ -1671,6 +1691,7 @@ impl Client {
             lan::run(self),
             fading::run(self),
             stories::run(self),
+            tongues::run(self),
             offline::serve(self),
             self.chores()
         );

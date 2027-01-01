@@ -217,7 +217,11 @@ pub(crate) fn renew(client: &Client, today: u32) -> Result<()> {
         a.shut.retain(|(door, until)| named(*door) && *until >= today);
         t.put(m::SETTINGS, &s)?;
         for mut c in contacts {
-            if c.restored && today >= c.created_day + backup::KNOCK_DAYS {
+            let wait = match &c.stage {
+                Stage::Invited { answered: Some(_), .. } => KEEP_DAYS,
+                _ => backup::KNOCK_DAYS,
+            };
+            if c.restored && today >= c.created_day + wait {
                 gone.extend(backup::knock_again(client, t, &mut c)?);
                 continue;
             }

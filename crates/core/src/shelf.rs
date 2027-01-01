@@ -106,7 +106,7 @@ impl Client {
         if self.shelf()?.veiled(chat) == hidden { Ok(()) } else { Err(ClientError::NotFound) }
     }
 
-    fn change_corner(&self, chat: u32, f: impl FnOnce(&mut Corner)) -> Result<()> {
+    pub(crate) fn change_corner(&self, chat: u32, f: impl FnOnce(&mut Corner)) -> Result<()> {
         self.db.write(|t| {
             let [person, group, channel] = chats(chat);
             if !t.has(&person)? && !t.has(&group)? && !t.has(&channel)? {
@@ -142,8 +142,20 @@ impl Client {
         }
         self.shown(chat)?;
         let mark = self.hidden_mark(password)?;
-        self.live().revealed.remove(&chat);
-        self.change_corner(chat, |c| c.hidden = Some(mark))
+        // First out of sight: whoever draws the list on the event must not find it there.
+        let (shown, veils) = {
+            let mut live = self.live();
+            (live.revealed.remove(&chat), live.veils)
+        };
+        let done = self.change_corner(chat, |c| c.hidden = Some(mark));
+        if done.is_err() && shown {
+            // Nothing has been written, so it is still open under the former password.
+            let mut live = self.live();
+            if live.veils == veils {
+                live.revealed.insert(chat);
+            }
+        }
+        done
     }
 
     /// Returns a chat to the common list for good.
@@ -218,7 +230,7 @@ impl Client {
         let mut chats = chats.to_vec();
         let group = |id: &u32| Ok::<_, DbError>(self.db.get::<Group>(&m::group(*id))?.is_some());
         // The leader is still to be told that we have left, and that goes through the contact with them.
-        chats.sort_by_cached_key(|id| group(id).unwrap_or(true));
+        chats.sort_by_cached_key(|id| !group(id).unwrap_or(true));
         for id in chats {
             let done = if group(&id)? {
                 self.drop_group(id, true)
@@ -327,7 +339,9 @@ impl Client {
             let id = chat_of(key);
             message.fading = times.get(&(id, message.seq)).copied();
             let over = message.fading.is_some_and(|f| f.over(&message, now));
-            if !over && shown.contains(&id) && !shelf.veiled(id) {
+            // Seen anywhere but in its chat, it would not begin to disappear.
+            let unseen = !message.outgoing && message.fading.is_some_and(|f| f.since.is_none());
+            if !over && !unseen && shown.contains(&id) && !shelf.veiled(id) {
                 each(id, message);
             }
         })?;

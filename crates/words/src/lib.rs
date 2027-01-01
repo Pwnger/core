@@ -3,6 +3,7 @@
 //! stays in English.
 
 pub mod first;
+pub mod tongues;
 
 use std::collections::HashMap;
 use std::sync::{PoisonError, RwLock};

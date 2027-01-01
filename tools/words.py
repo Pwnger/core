@@ -231,7 +231,7 @@ def main():
         sys.exit(__doc__)
     check, here = args == ["--check"], pathlib.Path(".")
     if (here / "crates/words").is_dir():
-        shared = ["crates/words/src/lib.rs", "crates/words/src/first.rs", "crates/core/src/client.rs", "crates/net/src/net.rs"]
+        shared = ["crates/words/src/lib.rs", "crates/words/src/first.rs", "crates/words/src/tongues.rs", "crates/core/src/client.rs", "crates/net/src/net.rs"]
         rust(here / "crates/words", [here / f for f in shared], False, new, check)
         for theirs in [*here.glob("PRIVACY.*.md"), *here.glob("TERMS.*.md")]:
             if shape(theirs) != shape(here / f"{theirs.name.split('.')[0]}.md"):

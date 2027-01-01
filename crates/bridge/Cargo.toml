@@ -11,7 +11,7 @@ crate-type = ["cdylib"]
 
 [features]
 # A network on 127.0.0.1 for tests. It must not be in released programs.
-testnet = ["msgr-net/testnet"]
+testnet = ["msgr-net/testnet", "msgr-translate/toy"]
 
 # As in the workspace, only `unsafe` is not forbidden: UniFFI writes some, and a socket comes to us as a number.
 [lints.rust]
@@ -30,6 +30,7 @@ msgr-pack = { path = "../pack" }
 msgr-emoji = { path = "../emoji" }
 msgr-core = { path = "../core" }
 msgr-net = { path = "../net" }
+msgr-translate = { path = "../translate" }
 msgr-words = { path = "../words" }
 thiserror = "2"
 tokio = { version = "1.55.1", features = ["net", "rt-multi-thread", "sync", "time"] }

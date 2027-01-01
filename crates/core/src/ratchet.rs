@@ -109,7 +109,9 @@ pub struct Ratchet {
     prev_n: u32,
     skipped: Vec<Skipped>,
     pq_root: Key,
-    epochs: Vec<Epoch>,
+    /// In boxes for the same reason as `Skipped::key`.
+    #[allow(clippy::vec_box)]
+    epochs: Vec<Box<Epoch>>,
     scka: Scka,
 }
 
@@ -235,12 +237,12 @@ impl Ratchet {
         let (root, a2b, b2a) = (next()?, next()?, next()?);
         let (send, recv) = if self.alice { (a2b, b2a) } else { (b2a, a2b) };
         self.pq_root = root;
-        self.epochs.push(Epoch {
+        self.epochs.push(Box::new(Epoch {
             epoch,
             send: Chain::new(send),
             recv: Chain::new(recv),
             skipped: Vec::new(),
-        });
+        }));
         // A later one comes again as a resend, encrypted anew (§9).
         self.epochs.retain(|e| epoch.saturating_sub(e.epoch) < EPOCHS);
         Ok(())

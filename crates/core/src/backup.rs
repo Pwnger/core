@@ -25,7 +25,7 @@ use crate::model::{
     self as m, Again, Body, Card, Contact, Download, Fading, Inbox, Message, Outgoing, Partial,
     Payload, Reactions, Settings, Stage,
 };
-use crate::{fading, files, groups, outbox, places, reactions, stories};
+use crate::{fading, files, groups, outbox, places, reactions, stories, tongues};
 
 const MAGIC: &[u8; 8] = b"MSGRBK1\n";
 const HEAD: usize = MAGIC.len() + 32;
@@ -184,6 +184,7 @@ impl Reader {
 fn strip(t: &mut Tx<'_>) -> Result<()> {
     files::sweep(t, true)?;
     stories::strip(t)?;
+    tongues::strip(t)?;
     // What is disappearing must disappear, not lie in a file.
     let (mut fades, mut faded) = (HashSet::new(), HashSet::new());
     for (key, _) in t.scan::<Fading>(&m::fading_all())? {
@@ -243,6 +244,15 @@ fn strip(t: &mut Tx<'_>) -> Result<()> {
         // A restored copy begins every session anew, and the old keys would open letters caught on their way.
         (c.ratchet, c.send) = (None, None);
         c.again.clear();
+        c.link.take_if(|_| !c.restored);
+        // With these we begin a new acquaintance, and nobody needs the keys of the former queues and steps.
+        if c.renew.is_some() {
+            c.recv.clear();
+            c.assembly = Assembly::default();
+            if let Stage::Invited { prekey, .. } = &mut c.stage {
+                prekey.forget();
+            }
+        }
         c.save(t)?;
     }
     for (key, row) in t.scan::<Reactions>(&m::reactions_all())? {
@@ -311,7 +321,13 @@ fn reset(c: &mut Contact) {
 /// Starts the acquaintance over with someone we already know.
 fn knock(t: &mut Tx<'_>, own: &Identity, c: &mut Contact) -> Result<Vec<(u64, Outgoing)>> {
     let secret = c.knock(&own.fingerprint())?.ok_or(ClientError::Internal)?;
-    let (queues, prekey) = (Invite::queues(&secret)?, Prekey::inviter(own, now_secs())?);
+    // Two of ours within one second could not be told apart by their age.
+    let last = match &c.stage {
+        Stage::Invited { prekey, .. } if c.restored => begun(&prekey.public)?,
+        _ => 0,
+    };
+    let when = now_secs().max(last.saturating_add(1));
+    let (queues, prekey) = (Invite::queues(&secret)?, Prekey::inviter(own, when)?);
     let first = fragments(1, &prekey.public)?;
     c.stage = Stage::Invited { secret, prekey, answered: None };
     (c.restored, c.created_day) = (true, today());
@@ -358,7 +374,8 @@ pub(crate) fn greeted(
     let me = client.fingerprint();
     let Some(peer) = c.peer else { return Ok(false) };
     let Some(secret) = c.knock(&peer)? else { return Ok(false) };
-    if !c.greets(&me) {
+    let greets = c.greets(&me);
+    if !greets && !(c.restored && step == 1) {
         return Ok(false);
     }
     match step {
@@ -371,6 +388,13 @@ pub(crate) fn greeted(
                 return Ok(false);
             }
             let (answer, pending) = respond(&client.identity, &secret, &peer, msg, now_secs())?;
+            if !greets {
+                // They answer ours and not we theirs. But if they did so before they came back, they know nothing of it
+                // any more, and neither our last step nor theirs is awaited by anyone: so once more from the beginning.
+                c.again = vec![Again { seen, begun: when, pending: None }];
+                after.gone.extend(knock_again(client, t, c)?);
+                return Ok(true);
+            }
             // Of those answered to the end only the newest is needed: by it we know what comes late.
             let done = c.again.iter().filter(|a| a.pending.is_none()).map(|a| a.begun).max();
             c.again.retain(|a| a.pending.is_some() || Some(a.begun) == done);
@@ -650,24 +674,32 @@ mod tests {
     /// The other one came back later too, and what they had answered to our return before that comes only now.
     #[test]
     fn a_late_answer_to_us_keeps_ours_to_the_other() {
-        let (dir, a, b) = friends("backup-crossed");
-        let again = |c: &Client, name: &str| {
-            let copy = dir.0.join("copy");
-            _ = std::fs::remove_file(&copy);
-            c.export_backup(&copy).unwrap();
-            back(&dir, name, &seed(c))
-        };
-        let (one, other) = if a.fingerprint() > b.fingerprint() { (a, b) } else { (b, a) };
-        let one = again(&one, "one");
-        carry(&one, &other);
-        let late = other.export_bundle().unwrap();
-        let other = again(&other, "other");
-        carry(&other, &one);
-        one.import_bundle(&late).unwrap();
-        talk(&one, &other);
-        other.send_text(1, "слышно?").unwrap();
-        talk(&one, &other);
-        assert_eq!(texts(&one), ["слышно?"]);
+        for turned in [false, true] {
+            let (dir, a, b) = friends(&format!("backup-crossed-{turned}"));
+            let again = |c: &Client, name: &str| {
+                let copy = dir.0.join("copy");
+                _ = std::fs::remove_file(&copy);
+                c.export_backup(&copy).unwrap();
+                back(&dir, name, &seed(c))
+            };
+            let (one, other) =
+                if (a.fingerprint() > b.fingerprint()) != turned { (a, b) } else { (b, a) };
+            let one = again(&one, "one");
+            carry(&one, &other);
+            let late = other.export_bundle().unwrap();
+            let other = again(&other, "other");
+            if turned {
+                one.import_bundle(&late).unwrap();
+            }
+            carry(&other, &one);
+            one.import_bundle(&late).unwrap();
+            talk(&one, &other);
+            other.send_text(1, "слышно?").unwrap();
+            talk(&one, &other);
+            one.send_text(1, "да").unwrap();
+            talk(&one, &other);
+            assert_eq!((&*texts(&one)[0], &*texts(&other)[0]), ("слышно?", "да"), "{turned}");
+        }
     }
 
     /// The same copy was opened many times: whoever did it last still waits for us.
@@ -936,6 +968,65 @@ mod tests {
         b.send_text(1, "и тебе").unwrap();
         talk(&old, &b);
         assert_eq!((texts(&old), texts(&b)), (vec!["и тебе".into()], vec!["привет".into()]));
+    }
+
+    /// The copy has no keys that would open what was caught on its way, not even those of a step under way.
+    #[test]
+    fn a_copy_has_no_keys_of_queues_and_steps() {
+        let (dir, a, b) = friends("backup-keys");
+        a.export_backup(&dir.0.join("copy")).unwrap();
+        let own = seed(&a);
+        drop(a);
+        let a = back(&dir, "back", &own);
+        // The one whose invitation is still open needs its keys.
+        a.invite("Вера").unwrap();
+        carry(&a, &b);
+        carry(&b, &a);
+        let mut all = Vec::new();
+        let _ = a.db.write(|t| {
+            strip(t)?;
+            all = t.scan::<Contact>(&m::contacts())?;
+            Err::<(), _>(ClientError::NotFound)
+        });
+        let keys = |c: &Contact| {
+            let Stage::Invited { prekey, .. } = &c.stage else { panic!("a step is under way") };
+            let whole = postcard::to_allocvec(prekey).unwrap().len();
+            (c.recv.len(), whole > prekey.public.len() + 8)
+        };
+        assert_eq!(all.iter().map(|(_, c)| keys(c)).collect::<Vec<_>>(), [(0, false), (1, true)]);
+    }
+
+    /// Having answered, they may come for our last step only days later. A new beginning would break it off.
+    #[test]
+    fn whoever_has_answered_is_awaited_longer() {
+        let (dir, a, b) = friends("backup-slow");
+        a.export_backup(&dir.0.join("copy")).unwrap();
+        let own = seed(&a);
+        drop(a);
+        let a = back(&dir, "back", &own);
+        let state = |a: &Client| {
+            let c = a.db.get::<Contact>(&m::contact(1)).unwrap().unwrap();
+            let Stage::Invited { prekey, answered, .. } = c.stage else {
+                panic!("through already")
+            };
+            (prekey.public, answered.is_some())
+        };
+        let first = state(&a);
+        // Not once in ten days has this program been open.
+        let later = |a: &Client, days: u32| places::renew(a, today() + days).unwrap();
+        later(&a, KNOCK_DAYS - 1);
+        assert!(state(&a) == first && !first.1);
+        carry(&a, &b);
+        carry(&b, &a);
+        let answered = state(&a);
+        assert!(answered.1);
+        later(&a, KNOCK_DAYS);
+        later(&a, 14);
+        assert!(state(&a) == answered, "the last step is still on its way");
+        talk(&a, &b);
+        b.send_text(1, "дошло").unwrap();
+        talk(&a, &b);
+        assert_eq!(texts(&a), ["дошло"]);
     }
 
     /// They have come back before the first letter by which we would have known that they are through.

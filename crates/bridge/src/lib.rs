@@ -33,7 +33,7 @@ use zeroize::Zeroizing;
 use text::Words;
 use views::{
     Audience, Card, Channel, Contact, Content, Finding, Group, Letter, Listed, Network, Own,
-    Picture, Roster, Shape, Status, Story, Unsent, count,
+    Picture, Roster, Shape, Status, Story, Tongue, TongueOffer, Tongues, Unsent, count,
 };
 
 uniffi::setup_scaffolding!("msgr");
@@ -406,6 +406,7 @@ pub enum Change {
     Contacts,
     Messages { chat: i64 },
     Stories,
+    Languages,
     Status,
 }
 
@@ -590,6 +591,7 @@ impl Session {
                     Ok(Event::Messages(chat)) => Change::Messages { chat: chat.into() },
                     Ok(Event::Status) => Change::Status,
                     Ok(Event::Stories) => Change::Stories,
+                    Ok(Event::Languages) => Change::Languages,
                     // We fell behind: everything has to be reread.
                     Err(RecvError::Lagged(_)) => Change::Everything,
                     Err(RecvError::Closed) => return,
@@ -614,9 +616,10 @@ impl Session {
         self.client.journal().into_iter().map(step).collect()
     }
 
-    /// Whether anything still waits to be sent, in the hidden chats too. Not to be shown: it would give them away.
+    /// Whether anything still waits to be sent, in the hidden chats too, or a former database is still being overwritten.
+    /// Not to be shown: it would give them away.
     pub fn is_busy(&self) -> bool {
-        self.client.is_busy()
+        self.client.is_busy() || msgr_core::db::is_erasing()
     }
 
     pub fn reconnect(&self) {
@@ -678,6 +681,54 @@ impl Session {
     pub fn set_timer(&self, chat: i64, seconds: i32) -> Result<()> {
         let seconds = u32::try_from(seconds).map_err(|_| ClientError::BadInput)?;
         Ok(self.client.set_timer(id(chat)?, seconds)?)
+    }
+
+    /// The languages that can be had for translation.
+    pub fn tongue_offers(&self) -> Vec<TongueOffer> {
+        self.client.languages().into_iter().map(Into::into).collect()
+    }
+
+    pub fn tongues(&self) -> Result<Tongues> {
+        let (own, all) = self.client.tongues()?;
+        let trouble = self.client.tongue_trouble().map(|e| tr(e.text()).to_owned());
+        Ok(Tongues { own, all: all.into_iter().map(Into::into).collect(), trouble })
+    }
+
+    /// What can be chosen for a chat.
+    pub fn readable(&self) -> Result<Vec<Tongue>> {
+        let all = self.client.readable()?;
+        Ok(all.into_iter().map(|l| Tongue { code: l.code, name: l.name }).collect())
+    }
+
+    /// The language letters are turned into. Its files are asked for, and those of the former one go.
+    pub fn set_tongue(&self, code: Option<String>) -> Result<()> {
+        Ok(self.client.set_tongue(code.as_deref())?)
+    }
+
+    pub fn add_tongue(&self, code: &str) -> Result<()> {
+        Ok(self.client.add_tongue(code)?)
+    }
+
+    pub fn remove_tongue(&self, code: &str) -> Result<()> {
+        Ok(self.client.remove_tongue(code)?)
+    }
+
+    /// The language whose letters are translated in this chat by themselves.
+    pub fn chat_tongue(&self, chat: i64) -> Result<Option<String>> {
+        Ok(self.client.chat_tongue(id(chat)?)?)
+    }
+
+    pub fn set_chat_tongue(&self, chat: i64, code: Option<String>) -> Result<()> {
+        Ok(self.client.set_chat_tongue(id(chat)?, code.as_deref())?)
+    }
+
+    /// Translates one letter: takes as long as the engine needs, up to some seconds.
+    pub fn translate(&self, chat: i64, seq: i64) -> Result<()> {
+        Ok(self.client.translate(id(chat)?, seq.cast_unsigned())?)
+    }
+
+    pub fn show_original(&self, chat: i64, seq: i64, on: bool) -> Result<()> {
+        Ok(self.client.show_original(id(chat)?, seq.cast_unsigned(), on)?)
     }
 
     /// Puts a reaction, an empty one removes one's own.
@@ -1427,6 +1478,7 @@ fn options() -> Options {
     #[cfg(all(test, feature = "testnet"))]
     let own = {
         let lab = std::env::temp_dir().join(format!("msgr-bridge-{}-lab", std::process::id()));
+        let _ = std::fs::create_dir_all(&lab);
         Options { net: Some(msgr_net::net::Net::Local(msgr_net::local::Local::new(lab))), ..own }
     };
     own
@@ -1450,6 +1502,8 @@ mod tests {
     use std::path::PathBuf;
 
     use super::*;
+    #[cfg(feature = "testnet")]
+    use crate::views::Turned;
 
     const PASSWORD: &str = "пароль подлиннее";
 
@@ -1517,6 +1571,59 @@ mod tests {
         let left: Vec<_> =
             left.filter(|name| name.to_string_lossy().contains("messages")).collect();
         assert!(left.is_empty(), "{left:?}");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[cfg(feature = "testnet")]
+    #[test]
+    fn a_letter_comes_in_the_language_of_the_person() {
+        let dir = place("tongues");
+        let (ours, theirs) = (
+            create(&dir.join("messages"), PASSWORD, None),
+            create(&dir.join("other"), PASSWORD, None),
+        );
+        let (ours, theirs) = (ours.unwrap(), theirs.unwrap());
+        let until = |what: &str, ready: &dyn Fn() -> bool| {
+            let begun = std::time::Instant::now();
+            while !ready() {
+                assert!(begun.elapsed() < Duration::from_secs(60), "{what}");
+                std::thread::sleep(Duration::from_millis(20));
+            }
+        };
+        assert!(ours.tongue_offers().iter().any(|o| o.code == "cs" && o.read == Some(600_000)));
+        assert!(ours.add_tongue("xx").is_err());
+        ours.set_tongue(Some("ru".into())).unwrap();
+        ours.add_tongue("cs").unwrap();
+        until("the languages", &|| ours.tongues().unwrap().all.iter().all(|t| t.ready));
+        let here = ours.tongues().unwrap();
+        assert!(here.own.as_deref() == Some("ru") && here.all.len() == 2 && here.trouble.is_none());
+
+        assert_eq!(ours.readable().unwrap().last().unwrap().code, "en");
+        let link = ours.invite("Petr").unwrap();
+        let back = theirs.join(&link.link, "Аня", false).unwrap();
+        until("they know each other", &|| theirs.contacts().unwrap()[0].confirmed);
+        let words = Words { text: "Ahoj, jak se máš?".into(), marks: Vec::new() };
+        theirs.send_text(back, None, words).unwrap();
+        let last = || ours.messages(link.contact, 1).unwrap().pop();
+        let text = || match last().unwrap().content {
+            Content::Text { words, .. } => words.text,
+            _ => String::new(),
+        };
+        until("the letter", &|| last().is_some_and(|l| !l.outgoing && text().starts_with("Ahoj")));
+        let seq = last().unwrap().seq;
+        ours.translate(link.contact, seq).unwrap();
+        assert!(
+            text() == "Привет, как дела?" && matches!(last().unwrap().turned, Turned::Translated)
+        );
+        ours.show_original(link.contact, seq, true).unwrap();
+        assert!(text().starts_with("Ahoj") && matches!(last().unwrap().turned, Turned::Original));
+        ours.set_chat_tongue(link.contact, Some("cs".into())).unwrap();
+        assert_eq!(ours.chat_tongue(link.contact).unwrap().as_deref(), Some("cs"));
+        ours.remove_tongue("cs").unwrap();
+        assert!(ours.chat_tongue(link.contact).unwrap().is_none());
+        for session in [ours, theirs] {
+            session.lock();
+        }
         let _ = std::fs::remove_dir_all(dir);
     }
 

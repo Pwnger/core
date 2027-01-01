@@ -756,8 +756,9 @@ async fn upload(client: &Client, mut u: Upload) -> Result<bool> {
     };
     let failed: Vec<_> =
         batch.iter().zip(&results).filter(|(_, ok)| !**ok).map(|(b, _)| *b).collect();
-    // Cut short because our own internet is back: that is no failure.
-    if failed.len() < batch.len() || !alone || client.alone() {
+    // Cut short because our own internet is back or has gone: that is no failure of theirs.
+    let same = if alone { client.alone() } else { client.connected() };
+    if failed.len() < batch.len() || same {
         placed(client, &u, &batch, &failed, to.is_mailbox())?;
     }
     Ok(true)

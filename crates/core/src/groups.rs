@@ -144,7 +144,8 @@ impl Client {
         let titled = |peer: &Fingerprint| shown(peer).next().map(|c| self.title(c));
         let member = |peer: Fingerprint, name: &str, leader| {
             // With a hidden person it is as if we are not acquainted yet.
-            let c = reachable(contacts, &peer).filter(|c| !shelf.veiled(c.id));
+            let open = || shown(&peer).rfind(|c| matches!(c.stage, Stage::Active));
+            let c = reachable(contacts, &peer).filter(|c| !shelf.veiled(c.id)).or_else(open);
             MemberView {
                 peer,
                 // The person chose the name in the list themselves, and we have already given names to our own.
@@ -1312,8 +1313,10 @@ fn set_ask(g: &mut Group, peer: &Fingerprint, at: u64) {
     g.asks.push((*peer, at));
 }
 
-fn ask_at(g: &Group, peer: &Fingerprint) -> Option<u64> {
-    g.asks.iter().find(|(p, _)| p == peer).map(|(_, at)| *at)
+/// A time further away than we ever set was noted by a clock that was ahead: it is over.
+fn ask_at(g: &Group, peer: &Fingerprint, now: u64) -> Option<u64> {
+    let at = g.asks.iter().find(|(p, _)| p == peer).map(|(_, at)| *at);
+    at.map(|at| if at > now + ASK_MS { 0 } else { at })
 }
 
 /// Invites a member through the leader `boss`: the one with the smaller fingerprint always invites.
@@ -1378,7 +1381,7 @@ fn introduced(
     let old: Vec<u32> = pending(&contacts, peer).map(|c| c.id).into_iter().collect();
     // They may ask through another group too, and the second invitation would make the first one void.
     let asked = |t: &Tx<'_>, g: &Group| {
-        let of = |g: &Group| ask_at(g, peer).is_some_and(|at| at > now);
+        let of = |g: &Group| ask_at(g, peer, now).is_some_and(|at| at > now);
         Ok::<_, ClientError>(of(g) || all(t)?.iter().any(of))
     };
     if invite.is_empty() {
@@ -1391,7 +1394,7 @@ fn introduced(
         if let Some(c) = open {
             return share(client, t, g, boss, c.clone(), after);
         }
-        after.gone.extend(client.erase(t, &old)?);
+        client.erase(t, &old, after)?;
         introduce(client, t, g, boss, peer, after)?;
         after.tend = true;
         return Ok(());
@@ -1409,7 +1412,7 @@ fn introduced(
     set_ask(g, peer, now + ASK_MS);
     let mut c = client.joined(t, &invite, &name)?;
     if matches!(c.stage, Stage::Joining { .. }) && c.via.is_none() {
-        after.gone.extend(client.erase(t, &old)?);
+        client.erase(t, &old, after)?;
         (c.hidden, c.via) = (true, Some(g.id));
         c.save(t)?;
     }
@@ -1474,11 +1477,11 @@ pub(crate) fn tend(client: &Client) -> Result<()> {
                     continue;
                 }
                 if me < peer {
-                    after.gone.extend(client.erase(t, old.map(|c| c.id).as_slice())?);
+                    client.erase(t, old.map(|c| c.id).as_slice(), &mut after)?;
                     if let Some(id) = introduce(client, t, &g, boss, &peer, &mut after)? {
                         fresh.insert(peer, id);
                     }
-                } else if let Some(at) = ask_at(&g, &peer) {
+                } else if let Some(at) = ask_at(&g, &peer, now) {
                     if at <= now {
                         set_ask(&mut g, &peer, now + ASK_MS);
                         let invite = Zeroizing::new(Vec::new());
@@ -1682,7 +1685,7 @@ fn retire(
         }
     }
     if !idle.is_empty() {
-        after.gone.extend(client.erase(t, &idle)?);
+        client.erase(t, &idle, after)?;
         after.renew = true;
     }
     Ok(())

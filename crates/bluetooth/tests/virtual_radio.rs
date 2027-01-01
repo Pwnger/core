@@ -99,11 +99,16 @@ async fn neighbours_exchange_over_bluetooth() {
         let c = c.clone();
         // One side works as in clients where the system picks the adapter. The real one is not touched.
         if adapter.name() == default.name() {
+            // The mode is on already, and then it is for the person to switch the radio on.
+            adapter.set_powered(true).await.unwrap();
             whole = Some(c.clone());
             runs.push(tokio::spawn(msgr_bluetooth::run(c)));
         } else {
             let task = |c: Arc<Client>, on: bluer::Adapter| {
-                tokio::spawn(async move { serve(&c, &on).await })
+                tokio::spawn(async move {
+                    on.set_powered(true).await?;
+                    serve(&c, &on).await
+                })
             };
             tasks
                 .push((task(c.clone(), adapter.clone()), move || task(c.clone(), adapter.clone())));

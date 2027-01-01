@@ -41,6 +41,8 @@ pub(crate) struct Meta {
     pub chat: u32,
     pub next_ms: u64,
     pub placed: bool,
+    /// That it is placed is not on the disk yet, nor that its file has to follow: until then it counts as unsent.
+    pub settling: bool,
     /// It lies in a mailbox of ours.
     pub ours: bool,
     pub message: Option<u64>,
@@ -66,6 +68,7 @@ impl Meta {
             chat: item.chat,
             next_ms: item.next_ms,
             placed: item.tries > 0,
+            settling: false,
             ours: item.ours,
             message: item.message,
             handshake: matches!(item.payload, Payload::Handshake { .. }),
@@ -454,6 +457,7 @@ pub(crate) fn finish(client: &Client, seq: u64, sent: RecordId, at: At) -> Resul
     // Without a service of our own nobody can come to us for the pieces.
     let home = client.book().is_ok_and(|book| book.direct);
     let push = at != At::Person || client.alone() || !home;
+    let mut former = None;
     let item = client.db.write(|t| {
         let (item, counted) = record(t, seq, sent, at, push)?;
         // Before anybody else writes: news that they have moved may come this very moment, and then the letter must go
@@ -461,16 +465,19 @@ pub(crate) fn finish(client: &Client, seq: u64, sent: RecordId, at: At) -> Resul
         if let (Some(item), Some(meta)) =
             (item.as_ref().filter(|_| counted), client.live().outbox.get_mut(&seq))
         {
-            *meta = Meta::of(item);
+            former = Some(meta.placed);
+            *meta = Meta { settling: true, ..Meta::of(item) };
         }
         Ok::<_, ClientError>(item)
     });
-    let item = item.inspect_err(|_| {
-        // Nothing was written.
-        if let Some(meta) = client.live().outbox.get_mut(&seq) {
-            meta.next_ms = 0;
+    if let Some(meta) = client.live().outbox.get_mut(&seq) {
+        meta.settling = false;
+        if item.is_err() {
+            // Nothing was written.
+            (meta.placed, meta.next_ms) = (former.unwrap_or(meta.placed), 0);
         }
-    })?;
+    }
+    let item = item?;
     if item.is_none() {
         client.live().outbox.remove(&seq);
     }
@@ -904,6 +911,20 @@ mod tests {
         let live = a.live();
         let meta = &live.outbox[&seq];
         assert!(meta.calling() && meta.given == Some([7; 8]) && !meta.placed);
+    }
+
+    /// The mailbox has taken the letter, and the disk does not let us note it.
+    #[test]
+    fn what_could_not_be_noted_is_still_unsent() {
+        let (_dir, a, _b) = friends("not-noted");
+        a.send_text(1, "привет").unwrap();
+        let (seq, item) = sealed(&a, |o| o.message.is_some());
+        let taken = || finish(&a, seq, record_id(item.envelope.as_deref().unwrap()), At::Ours);
+        a.db.full.store(true, std::sync::atomic::Ordering::Relaxed);
+        assert!(taken().is_err() && a.is_busy() && a.live().outbox[&seq].fresh());
+        a.db.full.store(false, std::sync::atomic::Ordering::Relaxed);
+        taken().unwrap();
+        assert!(!a.is_busy());
     }
 
     /// They have a mailbox, but it was silent, and the letter was left in ours.

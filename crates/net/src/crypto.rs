@@ -91,6 +91,25 @@ impl Hasher {
     }
 }
 
+/// SHA-256, only for comparing what others have published with such a sum.
+pub struct Sha256(digest::Context);
+
+impl Default for Sha256 {
+    fn default() -> Self {
+        Self(digest::Context::new(&digest::SHA256))
+    }
+}
+
+impl Sha256 {
+    pub fn update(&mut self, part: &[u8]) {
+        self.0.update(part);
+    }
+
+    pub fn finish(self) -> [u8; 32] {
+        self.0.finish().as_ref().try_into().unwrap_or_default()
+    }
+}
+
 pub fn h384(parts: &[&[u8]]) -> Digest {
     Bytes(hash(&digest::SHA384, parts))
 }
