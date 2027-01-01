@@ -118,3 +118,157 @@ impl Drop for Page {
         unsafe { VirtualFree(self.at.as_ptr().cast(), 0, MEM_RELEASE) };
     }
 }
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::indexing_slicing)]
+mod tests {
+    use std::hash::{BuildHasher, RandomState};
+    use std::io::{BufRead, BufReader, Write};
+    use std::process::{Command, Stdio};
+
+    use windows_sys::Win32::Foundation::{CloseHandle, ERROR_ACCESS_DENIED, GetLastError};
+    use windows_sys::Win32::Security::{AdjustTokenPrivileges, TOKEN_ADJUST_PRIVILEGES};
+    use windows_sys::Win32::System::Diagnostics::Debug::ReadProcessMemory;
+    use windows_sys::Win32::System::Memory::{
+        MEMORY_BASIC_INFORMATION, PAGE_GUARD, PAGE_NOACCESS, VirtualQuery,
+    };
+    use windows_sys::Win32::System::Threading::{
+        OpenProcess, OpenProcessToken, PROCESS_CREATE_THREAD, PROCESS_DUP_HANDLE,
+        PROCESS_QUERY_INFORMATION, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SET_INFORMATION,
+        PROCESS_SUSPEND_RESUME, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE, PROCESS_VM_OPERATION,
+        PROCESS_VM_READ, PROCESS_VM_WRITE,
+    };
+
+    use super::*;
+    use crate::{Secret, Vault};
+
+    const ALONE: &str = "MSGR_GUARD_TEST";
+    const WRITE_DAC: u32 = 0x4_0000;
+
+    fn random() -> [u8; LEN] {
+        let mut key = [0; LEN];
+        key.chunks_mut(8).for_each(|part| {
+            part.copy_from_slice(&RandomState::new().hash_one(0).to_ne_bytes());
+        });
+        key
+    }
+
+    /// The same bytes otherwise, or the search would find what it compares with.
+    fn mask(key: &[u8; LEN]) -> [u8; LEN] {
+        key.map(|b| b ^ 0x5a)
+    }
+
+    /// How many times the key lies in the whole memory of this process, which is what a full dump takes.
+    fn found(masked: &[u8; LEN]) -> usize {
+        let (mut at, mut times) = (0_usize, 0);
+        loop {
+            // SAFETY: a structure of numbers, and the system fills it.
+            let mut area: MEMORY_BASIC_INFORMATION = unsafe { std::mem::zeroed() };
+            let size = size_of::<MEMORY_BASIC_INFORMATION>();
+            // SAFETY: only asks what lies there.
+            if unsafe { VirtualQuery(at as *const _, &raw mut area, size) } == 0 {
+                return times;
+            }
+            at = area.BaseAddress as usize + area.RegionSize;
+            if area.State != MEM_COMMIT || area.Protect & (PAGE_NOACCESS | PAGE_GUARD) != 0 {
+                continue;
+            }
+            let (mut piece, mut len) = (vec![0_u8; area.RegionSize], 0);
+            // SAFETY: the place for the copy is as long as is said; what cannot be read is refused.
+            unsafe {
+                ReadProcessMemory(
+                    GetCurrentProcess(),
+                    area.BaseAddress,
+                    piece.as_mut_ptr().cast(),
+                    piece.len(),
+                    &raw mut len,
+                )
+            };
+            let here = piece[..len].windows(LEN);
+            times += here.filter(|w| w.iter().zip(masked).all(|(a, b)| a ^ 0x5a == *b)).count();
+            piece.zeroize();
+        }
+    }
+
+    /// The process that is protected.
+    fn alone() {
+        crate::harden();
+        let mut masked = [0; LEN];
+        let fill = |out: &mut [u8; LEN]| {
+            let mut key = random();
+            (*out, masked) = (key, mask(&key));
+            key.zeroize();
+            Ok::<_, ()>(())
+        };
+        let vault = Vault::new(fill).unwrap();
+        for _ in 0..100 {
+            assert!(vault.with(|key| mask(key) == masked));
+        }
+        assert!(vault.0.sealed);
+        assert_eq!(found(&masked), 0, "the key lies in ordinary memory");
+        // A search that does not find this one proves nothing.
+        let other = Box::new(random());
+        assert!(found(&mask(&other)) > 0, "the search is blind");
+        println!("\nready");
+        std::io::stdin().read_line(&mut String::new()).unwrap();
+    }
+
+    /// An ordinary program has no right to debug others; an administrator's console may have turned it on.
+    fn give_up_privileges() {
+        let mut token = null_mut();
+        // SAFETY: our own token, and a place for its handle.
+        unsafe {
+            OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES, &raw mut token);
+            assert_ne!(AdjustTokenPrivileges(token, 1, null(), 0, null_mut(), null_mut()), 0);
+            CloseHandle(token);
+        }
+    }
+
+    fn opens(id: u32, rights: u32) -> bool {
+        // SAFETY: takes only numbers; the handle is closed at once.
+        unsafe {
+            let handle = OpenProcess(rights, 0, id);
+            if handle.is_null() {
+                assert_eq!(GetLastError(), ERROR_ACCESS_DENIED);
+                return false;
+            }
+            CloseHandle(handle);
+            true
+        }
+    }
+
+    #[test]
+    fn other_programs_are_refused_and_a_dump_holds_no_key() {
+        if std::env::var_os(ALONE).is_some() {
+            return alone();
+        }
+        give_up_privileges();
+        let name = "system::tests::other_programs_are_refused_and_a_dump_holds_no_key";
+        let mut guarded = Command::new(std::env::current_exe().unwrap());
+        guarded.args([name, "--exact", "--nocapture"]).env(ALONE, "1").stdin(Stdio::piped());
+        let mut guarded = guarded.stdout(Stdio::piped()).spawn().unwrap();
+        let mut lines = BufReader::new(guarded.stdout.take().unwrap()).lines();
+        assert!(lines.any(|line| line.unwrap() == "ready"), "it ended before it was ready");
+        let id = guarded.id();
+        for rights in [
+            PROCESS_VM_READ,
+            PROCESS_VM_WRITE,
+            PROCESS_VM_OPERATION,
+            PROCESS_CREATE_THREAD,
+            PROCESS_DUP_HANDLE,
+            PROCESS_QUERY_INFORMATION,
+            PROCESS_SET_INFORMATION,
+            PROCESS_SUSPEND_RESUME,
+            WRITE_DAC,
+        ] {
+            assert!(!opens(id, rights), "{rights:x} is given");
+            // To ourselves, who are not protected, all of it is open: the refusal is not about something else.
+            assert!(opens(std::process::id(), rights), "{rights:x} is refused to everybody");
+        }
+        for rights in [PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE] {
+            assert!(opens(id, rights), "{rights:x} is refused");
+        }
+        guarded.stdin.take().unwrap().write_all(b"\n").unwrap();
+        assert!(guarded.wait().unwrap().success());
+    }
+}

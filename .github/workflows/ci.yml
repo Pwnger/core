@@ -1,7 +1,7 @@
 name: CI
 on:
   push:
-    branches: [main]
+    branches: [main, systems]
   pull_request:
   # What a commit does not show: new advisories, versions left behind.
   schedule:
