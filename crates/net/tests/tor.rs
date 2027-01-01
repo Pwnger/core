@@ -158,11 +158,12 @@ async fn a_site_is_reached_through_an_exit() {
     let list = include_str!("../../translate/languages.txt");
     let line = list.lines().find(|line| line.starts_with("cs en lex ")).unwrap();
     let [_, _, _, size, hash, path] = line.split(' ').collect::<Vec<_>>()[..] else { panic!() };
+    let path = &format!("/pwn-all/pwnger-translator/resolve/main{path}");
     let size: u32 = size.parse().unwrap();
     for (from, direct) in [(0, false), (size - 100_000, false), (0, true), (size - 100_000, true)] {
         let at = Instant::now();
         let got = loop {
-            let host = "firefox-settings-attachments.cdn.mozilla.net";
+            let host = "huggingface.co";
             match msgr_net::web::rest(&net, (host, direct), path, from, size).await {
                 Ok(mut rest) => {
                     let mut got = Vec::new();

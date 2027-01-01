@@ -10,7 +10,7 @@ use crate::net::{Net, Stream};
 /// A head longer than this is not an answer to us.
 const MAX_HEAD: u64 = 16 << 10;
 
-/// The rest of a file of `size` bytes from byte `from`. The same words for everybody: nothing tells which system or language asks.
+/// The rest of a file of `size` bytes from byte `from`, perhaps from a store that the site names.
 pub async fn rest(
     net: &Net,
     (host, direct): (&str, bool),
@@ -18,6 +18,21 @@ pub async fn rest(
     from: u32,
     size: u32,
 ) -> std::io::Result<BufReader<Stream>> {
+    let (head, answer) = ask(net, (host, direct), path, from).await?;
+    let (head, answer) = match store(&head) {
+        Some((host, path)) => ask(net, (&host, direct), &path, from).await?,
+        None => (head, answer),
+    };
+    fits(&head, from, size).then_some(answer).ok_or_else(|| Error::from(ErrorKind::InvalidData))
+}
+
+/// The same words for everybody: nothing tells which system or language asks.
+async fn ask(
+    net: &Net,
+    (host, direct): (&str, bool),
+    path: &str,
+    from: u32,
+) -> std::io::Result<(Vec<u8>, BufReader<Stream>)> {
     let mut stream = net.site(host, direct).await?;
     let ask = format!(
         "GET {path} HTTP/1.1\r\nHost: {host}\r\nAccept-Encoding: identity\r\nRange: bytes={from}-\r\nConnection: close\r\n\r\n"
@@ -30,7 +45,23 @@ pub async fn rest(
         left = left.checked_sub(1).ok_or(ErrorKind::InvalidData)?;
         head.push(answer.read_u8().await?);
     }
-    fits(&head, from, size).then_some(answer).ok_or_else(|| Error::from(ErrorKind::InvalidData))
+    Ok((head, answer))
+}
+
+/// Hugging Face keeps large files in stores of its own. Nowhere else are we led.
+fn store(head: &[u8]) -> Option<(String, String)> {
+    let head = std::str::from_utf8(head).ok()?;
+    let (first, others) = head.split_once("\r\n")?;
+    let code = first.get(9..12)?;
+    let to = others.lines().find_map(|line| {
+        let (name, value) = line.split_once(": ")?;
+        name.eq_ignore_ascii_case("location").then_some(value)
+    })?;
+    let (host, path) = to.strip_prefix("https://")?.split_once('/')?;
+    let named = |c: char| c.is_ascii_alphanumeric() || c == '-' || c == '.';
+    let known = host.ends_with(".hf.co") && host.chars().all(named);
+    (["302", "307"].contains(&code) && known && path.chars().all(|c| c.is_ascii_graphic()))
+        .then(|| (host.to_owned(), format!("/{path}")))
 }
 
 /// Whether what follows is exactly that rest, as it is.
@@ -83,5 +114,28 @@ mod tests {
             assert!(!fit(&head(code, more), from), "{code} {more} {from}");
         }
         assert!(!fit("", 0) && !fit("\r\n\r\n", 0) && !fit("HTTP/1.1 2", 0));
+    }
+
+    #[test]
+    fn only_to_its_own_store_we_are_led() {
+        let led = |code: &str, to: &str| {
+            store(format!("HTTP/1.1 {code} Found\r\nDate: x\r\nLocation: {to}\r\n\r\n").as_bytes())
+        };
+        let to = "https://us.aws.cdn.hf.co/bridge/a?b=c%20d&e=~";
+        let store = ("us.aws.cdn.hf.co".into(), "/bridge/a?b=c%20d&e=~".into());
+        assert_eq!(led("302", to), Some(store));
+        for (code, to) in [
+            ("200", to),
+            ("302", "http://us.aws.cdn.hf.co/a"),
+            ("302", "https://x.example/a"),
+            ("302", "https://x.example#.hf.co/a"),
+            ("302", "https://me@a.hf.co/a"),
+            ("302", "https://a.hf.co:444/a"),
+            ("302", "https://a.hf.co"),
+            ("302", "https://a.hf.co/a b"),
+            ("302", "/a"),
+        ] {
+            assert_eq!(led(code, to), None, "{code} {to}");
+        }
     }
 }

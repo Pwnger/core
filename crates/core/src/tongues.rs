@@ -18,8 +18,11 @@ use crate::files::{self, Blob, PIECE};
 use crate::model::{self as m, Body, Corner, Message, Part, Settings, Tongue, Translation};
 use crate::styled::{HIDDEN, Style, Styled, links};
 
-/// Where the files lie (`tools/languages.py`).
-const SITE: &str = "firefox-settings-attachments.cdn.mozilla.net";
+/// Our copy of the models (`tools/mirror.py`): the servers of Firefox are not there for other programs.
+const SITE: &str = "huggingface.co";
+const PLACE: &str = "/pwn-all/pwnger-translator/resolve/main";
+/// An exit of Tor that the site turns away for the many who come from it is changed for another one at once.
+const EXITS: usize = 3;
 /// This much at a time goes from the network into the database.
 const PORTION: usize = 4 * PIECE;
 /// A connection that brings nothing for so long is given up.
@@ -589,7 +592,14 @@ async fn take(client: &Client, key: &[u8], part: &Part, direct: bool) -> Result<
     let begun = client.db.get::<Blob>(&m::blob(blob))?.ok_or(ClientError::NotFound)?;
     let mut at = begun.size;
     if at < size {
-        let rest = web::rest(&client.net, (SITE, direct), &part.file.path, at, size).await;
+        let path = format!("{PLACE}{}", part.file.path);
+        let mut rest = web::rest(&client.net, (SITE, direct), &path, at, size).await;
+        for _ in 1..EXITS {
+            if rest.is_ok() || direct {
+                break;
+            }
+            rest = web::rest(&client.net, (SITE, direct), &path, at, size).await;
+        }
         let mut rest = rest.map_err(|_| ClientError::NoNetwork)?;
         while at < size {
             let most = PORTION.min((size - at) as usize);

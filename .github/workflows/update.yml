@@ -17,8 +17,16 @@ jobs:
       matrix:
         include:
           - branch: tools
-            title: Newest bridges, languages and tools
-            run: python3 tools/bridges.py && python3 tools/languages.py && python3 tools/deps.py --take
+            title: Newest bridges and tools
+            run: python3 tools/bridges.py && python3 tools/deps.py --take
+          # First the files are in our copy, then the program asks for them.
+          - branch: languages
+            title: Newest languages
+            run: |
+              python3 tools/languages.py
+              git diff --quiet && exit
+              python3 -m venv "$RUNNER_TEMP/hub" && "$RUNNER_TEMP/hub/bin/pip" install -q huggingface_hub==2.9.0
+              "$RUNNER_TEMP/hub/bin/python" tools/mirror.py
           - branch: arti
             title: Newest arti
             run: python3 tools/vendor.py newest
@@ -27,6 +35,7 @@ jobs:
       - run: ${{ matrix.run }}
         env:
           GH_TOKEN: ${{ matrix.branch == 'tools' && github.token || '' }}
+          HF_TOKEN: ${{ matrix.branch == 'languages' && secrets.HF_TOKEN || '' }}
       # A pull request made with this token starts no checks, so they are started by name.
       - env:
           GH_TOKEN: ${{ github.token }}

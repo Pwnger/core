@@ -38,7 +38,7 @@ Your provider sees that you use the Tor network or a bridge, when, and how much 
 
 Messages wait for the recipient in a mailbox if you or the person you write to have connected one: usually for up to 14 days, and stories for up to 24 hours. The mailbox is built so that whoever runs it cannot read them and does not learn your network address from them. But the operator sees when and how much data is put there and taken, when the person it serves is online, how many people write to that person and when, whether that person publishes stories, and when and how often these are fetched. The operator can delay messages, erase them or keep them longer.
 
-Messages are translated on your device, and their text goes nowhere for it. If you download a language for that, its files come through the Tor network from the server from which Firefox takes them. The server and the last Tor relay before it see that somebody has taken this language, but not your network address.
+Messages are translated on your device, and their text goes nowhere for it. If you download a language for that, its files come from our page on Hugging Face, and each time you choose the way. Through the Tor network, Hugging Face and the last Tor relay before it see that somebody has taken this language, but not your network address. Directly, Hugging Face sees your network address and the language you take, and your internet provider sees that you turn to Hugging Face.
 
 Exchange with devices nearby is switched on by you. While it is on, devices around notice that this app is here, and carry encrypted messages for each other: yours may go through somebody else's device, and theirs through yours. They are encrypted so that whoever carries them cannot read them, but the carrier does see the address of the mailbox or the service they go to and a number that stays the same for one queue or one writer, and can notice that several of them go the same way. A Bluetooth address is often permanent: it can show that this is the same device.
 
@@ -49,8 +49,6 @@ The system sees the text of notifications if you have allowed names and messages
 The camera, for photos, videos and QR codes. The microphone, for recording. The location, when you send it yourself, once and only to the chat you have chosen; the system of the device finds it. For exchange nearby Android demands the same permission: over Bluetooth on Android 11 and earlier, over Wi-Fi on Android 12 and earlier, although the app does not need your location for it. Notifications and running in the background, so that messages arrive without delay. Bluetooth and Wi-Fi, for exchange nearby. Without a permission only what needs it does not work.
 
 If you open a location you were sent in a map app or a browser, the app or site you choose learns the coordinates and your network address: this no longer goes through Tor. The same goes for a link in a message: the browser opens it directly, and the site learns your network address.
-
-If you download a language for translation, you choose the way each time. Through Tor the site that keeps the files sees that somebody takes this language, but not who. Directly it learns your network address too, and your provider sees that you turn to this site. The messages themselves are translated on the device and are sent nowhere.
 
 ## Access and deletion
 

@@ -107,3 +107,5 @@ jobs:
         run: python3 tools/bridges.py --check
       - if: ${{ !cancelled() }}
         run: python3 tools/languages.py --check
+      - if: ${{ !cancelled() }}
+        run: python3 tools/mirror.py --check

@@ -171,7 +171,10 @@ impl Local {
             }
             let head = String::from_utf8_lossy(&head).into_owned();
             let after = |mark: &str| head.split_once(mark).map_or("", |(_, rest)| rest);
-            let way = after("GET /").split(' ').next().unwrap_or_default().replace('/', " ");
+            // Whatever the site, its last two words are the way.
+            let mut way = after("GET /").split(' ').next().unwrap_or_default().rsplitn(3, '/');
+            let to = way.next().unwrap_or_default();
+            let way = format!("{} {to}", way.next().unwrap_or_default());
             let from: usize = after("bytes=").split('-').next().unwrap_or("").parse().unwrap_or(0);
             let mut whole = toy(&way).ok_or(io::ErrorKind::NotFound)?;
             if spoiled {
