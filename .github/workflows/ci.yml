@@ -34,6 +34,42 @@ jobs:
       - run: python3 tools/words.py --check
       - run: python3 tools/vendor.py
 
+  # Files, locks and the memory of a process are not the same there.
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e # v2.35.0
+        with:
+          msystem: UCRT64
+          update: true
+          # Rust of the runner.
+          path-type: inherit
+          pacboy: cc:p cmake:p nasm:p ninja:p
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: rustup target add x86_64-pc-windows-gnu
+      - run: cargo test -p msgr-guard -p msgr-net -p msgr-core --locked --target x86_64-pc-windows-gnu
+        env:
+          MSGR_PATIENCE: 4
+
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo test -p msgr-guard -p msgr-net -p msgr-core --locked
+        env:
+          MSGR_PATIENCE: 4
+
   fuzz:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
