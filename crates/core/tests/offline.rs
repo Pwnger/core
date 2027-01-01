@@ -233,8 +233,11 @@ async fn neighbours_find_each_other() {
     until("exchange nearby", 80, || texts(&b, at_b) == ["рядом"] && delivered(&a, at_a)).await;
     // The neighbor could have started the exchange before we heard their beacon.
     until("neighbour's beacon", 20, || a.status().nearby > 0).await;
-    let lines: Vec<_> = if_addrs::get_if_addrs().unwrap().into_iter().map(|i| i.name).collect();
-    until("the interface they talked over", 20, || lines.iter().any(|l| a.talks(l) > 0)).await;
+    #[cfg(unix)]
+    {
+        let lines: Vec<_> = if_addrs::get_if_addrs().unwrap().into_iter().map(|i| i.name).collect();
+        until("the interface they talked over", 20, || lines.iter().any(|l| a.talks(l) > 0)).await;
+    }
     assert_eq!(a.talks("p2p-wlan0-0"), 0);
     tasks.iter().for_each(|t| t.abort());
 }

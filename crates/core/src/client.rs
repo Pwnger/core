@@ -709,33 +709,35 @@ impl Client {
         let net = *self.net.state().borrow();
         // A letter that waits in a hidden chat would give the chat away.
         let shelf = self.shelf().ok();
-        let shown = |chat: u32| shelf.as_ref().is_some_and(|shelf| !shelf.veiled(chat));
-        // Letters to group members we have not got acquainted with yet.
-        let later = self.db.scan::<Later>(&m::later_all()).unwrap_or_default();
-        let later = later.iter().filter(|(_, l)| shown(l.group)).map(|(key, _)| m::seq_of(key));
-        // The letter about the file is already in the mailbox, but the chunks are not yet.
-        let files = self.db.scan::<Upload>(&m::uploads()).unwrap_or_default();
-        let files = files.iter().filter(|(_, u)| u.owes && shown(u.chat)).map(|(_, u)| u.message);
-        // One lock for the whole expression: a second `live()` inside it would wait for itself.
+        let waiting = self.unsent(|chat| shelf.as_ref().is_some_and(|shelf| !shelf.veiled(chat)));
         let live = self.live();
         Status {
             net,
             mailbox: live.mailbox,
-            waiting: {
-                let unsent = live.outbox.values().filter(|i| !i.placed && shown(i.chat));
-                unsent
-                    .filter_map(|i| i.message)
-                    .chain(later)
-                    .chain(files)
-                    .collect::<HashSet<_>>()
-                    .len()
-            },
+            waiting,
             offline,
             carried: offline && live.cut && self.errands.alive(),
             share,
             // A conversation may end just after the exchange has been turned off.
             nearby: if offline { live.nearby } else { 0 },
         }
+    }
+
+    /// Whether anything still waits to be sent, in the hidden chats too. Not for the screen: it would give them away.
+    pub fn is_busy(&self) -> bool {
+        self.unsent(|_| true) > 0
+    }
+
+    fn unsent(&self, shown: impl Fn(u32) -> bool) -> usize {
+        // Letters to group members we have not got acquainted with yet.
+        let later = self.db.scan::<Later>(&m::later_all()).unwrap_or_default();
+        let later = later.iter().filter(|(_, l)| shown(l.group)).map(|(key, _)| m::seq_of(key));
+        // The letter about the file is already in the mailbox, but the chunks are not yet.
+        let files = self.db.scan::<Upload>(&m::uploads()).unwrap_or_default();
+        let files = files.iter().filter(|(_, u)| u.owes && shown(u.chat)).map(|(_, u)| u.message);
+        let live = self.live();
+        let unsent = live.outbox.values().filter(|i| !i.placed && shown(i.chat));
+        unsent.filter_map(|i| i.message).chain(later).chain(files).collect::<HashSet<_>>().len()
     }
 
     /// Waits for a change of settings, but no longer than `at_most`.
@@ -1564,19 +1566,30 @@ impl Client {
 
     /// A new letter of the chat: it has its own number and time.
     pub(crate) fn mark(&self, chat: u32) -> Result<Mark> {
-        let time_ms = {
+        self.marks(chat, 1)?.pop().ok_or(ClientError::Internal)
+    }
+
+    /// Several at once, one right after the other whatever becomes of the clock.
+    pub(crate) fn marks(&self, chat: u32, many: usize) -> Result<Vec<Mark>> {
+        let first_ms = {
             // The peer orders letters by time: two within one millisecond it would mix up.
             // If the clock was set back, we trust the clock.
             let (mut live, now) = (self.live(), now_ms());
             let near = live.written_ms.saturating_sub(now) < 1000;
-            live.written_ms = if near { now.max(live.written_ms + 1) } else { now };
-            live.written_ms
+            let first = if near { now.max(live.written_ms + 1) } else { now };
+            live.written_ms = first + (many as u64).saturating_sub(1);
+            first
         };
-        let mut id = random::<16>()?;
-        if let Some(last) = id.last_mut() {
-            *last = 0;
-        }
-        Ok(Mark { chat, message: None, upload: None, id, time_ms })
+        (first_ms..)
+            .take(many)
+            .map(|time_ms| {
+                let mut id = random::<16>()?;
+                if let Some(last) = id.last_mut() {
+                    *last = 0;
+                }
+                Ok(Mark { chat, message: None, upload: None, id, time_ms })
+            })
+            .collect()
     }
 
     pub(crate) fn enqueue(&self, t: &mut Tx<'_>, contact: u32, bodies: Vec<Wire>) -> Result<()> {

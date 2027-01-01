@@ -167,6 +167,7 @@ mod tests {
             let size = size_of::<MEMORY_BASIC_INFORMATION>();
             // SAFETY: only asks what lies there.
             if unsafe { VirtualQuery(at as *const _, &raw mut area, size) } == 0 {
+                assert!(at as u64 > 0x7f00_0000_0000, "the search ended too early: {at:x}");
                 return times;
             }
             at = area.BaseAddress as usize + area.RegionSize;
@@ -175,7 +176,7 @@ mod tests {
             }
             let (mut piece, mut len) = (vec![0_u8; area.RegionSize], 0);
             // SAFETY: the place for the copy is as long as is said; what cannot be read is refused.
-            unsafe {
+            let read = unsafe {
                 ReadProcessMemory(
                     GetCurrentProcess(),
                     area.BaseAddress,
@@ -184,7 +185,8 @@ mod tests {
                     &raw mut len,
                 )
             };
-            let here = piece[..len].windows(LEN);
+            assert!(read != 0 && len == piece.len(), "{:x} was not searched", area.Protect);
+            let here = piece.windows(LEN);
             times += here.filter(|w| w.iter().zip(masked).all(|(a, b)| a ^ 0x5a == *b)).count();
             piece.zeroize();
         }

@@ -3,6 +3,7 @@
 
 use std::convert::Infallible;
 use std::hint::black_box;
+use std::io::Write;
 use std::sync::Once;
 
 use zeroize::Zeroizing;
@@ -18,8 +19,13 @@ mod system;
 /// To be called before the first secret is here. What the system refuses does not stop the program.
 pub fn harden() {
     if let Err(e) = system::harden() {
-        eprintln!("! the memory of this process is not protected: {e}");
+        warn(format_args!("the memory of this process is not protected: {e}"));
     }
+}
+
+/// Not `eprintln!`: with nowhere to write that one ends the program.
+fn warn(what: std::fmt::Arguments<'_>) {
+    let _ = writeln!(std::io::stderr(), "! {what}");
 }
 
 /// A key of 32 bytes that is shown only for a moment.
@@ -44,7 +50,7 @@ fn no_memory() -> ! {
 /// The keys may be swapped out to the disk. Once is enough: the next key would say the same.
 fn unlocked(e: &std::io::Error) {
     static TOLD: Once = Once::new();
-    TOLD.call_once(|| eprintln!("! the system does not lock the keys in memory: {e}"));
+    TOLD.call_once(|| warn(format_args!("the system does not lock the keys in memory: {e}")));
 }
 
 /// A main key, in a page of its own that is neither swapped out nor put into a dump. On Windows, where a dump takes
@@ -85,6 +91,8 @@ fn clean<T>(f: impl FnOnce() -> T) -> T {
     #[inline(never)]
     fn wipe() {
         black_box(&mut [0_u8; 16 << 10]);
+        #[cfg(test)]
+        tests::WIPED.set(tests::WIPED.get() + 1);
     }
     /// After a panic too.
     struct After;
@@ -100,7 +108,11 @@ fn clean<T>(f: impl FnOnce() -> T) -> T {
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
+    use std::cell::Cell;
+
     use super::*;
+
+    thread_local! { pub static WIPED: Cell<u32> = const { Cell::new(0) }; }
 
     #[test]
     fn a_key_comes_back_as_it_was() {
@@ -115,8 +127,10 @@ mod tests {
         }
         assert!(std::thread::spawn(move || key.with(|k| *k == [7; 32])).join().unwrap());
         assert!(Vault::new(|_| Err(())).is_err());
-        let fall = || Vault::of(&[6; 32]).with(|_| std::panic::resume_unwind(Box::new(())));
-        assert!(std::panic::catch_unwind(fall).is_err());
+        let (key, before) = (Vault::of(&[6; 32]), WIPED.get());
+        let fall = || key.with(|_| std::panic::resume_unwind(Box::new(())));
+        assert!(std::panic::catch_unwind(std::panic::AssertUnwindSafe(fall)).is_err());
+        assert_eq!(WIPED.get(), before + 1, "the stack is wiped after a panic too");
         assert!(Vault::of(&[8; 32]).with(|k| *k == [8; 32]));
         assert_eq!(Zeroizing::new([1; 32]).with(|k| *k), [1; 32]);
     }
