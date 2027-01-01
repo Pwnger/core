@@ -278,14 +278,16 @@ impl Client {
             let to = target(t, chat, seq)?;
             let msg: Message = t.get(&m::message(chat, seq))?.ok_or(ClientError::NotFound)?;
             let peer = self.fingerprint();
-            let mut old =
+            let old =
                 t.get::<Reactions>(&m::reactions(chat, &t.name(&to)?))?.unwrap_or_default().all;
-            // A letter is pinned or not for everybody, so here ours comes after those of the others too.
-            old.retain(|r| r.peer == peer || matches!(r.said, Said::Pin(_)));
-            // The clock could have been set back, and a new one must still win over the previous.
-            let last = old.iter().map(|r| r.time_ms + 1).max().unwrap_or_default();
-            old.retain(|r| r.peer == peer);
-            let said = what(&msg.body, &old.into_iter().map(|r| r.said).collect::<Vec<_>>())?;
+            let ours = old.iter().filter(|r| r.peer == peer).map(|r| r.said.clone());
+            let said = what(&msg.body, &ours.collect::<Vec<_>>())?;
+            // The clock could have been set back, and a new one must still win over the previous. A letter is pinned or not
+            // for everybody, so a pin comes after those of the others too.
+            let rival = |r: &&Reaction| {
+                alike(&r.said, &said) && (r.peer == peer || matches!(said, Said::Pin(_)))
+            };
+            let last = old.iter().filter(rival).map(|r| r.time_ms + 1).max().unwrap_or_default();
             let mark = Mark { time_ms: mark.time_ms.max(last), ..mark };
             let mine = Reaction { peer, said: said.clone(), time_ms: mark.time_ms, id: mark.id };
             put(t, chat, &to, mine, true, &mut after)?;
