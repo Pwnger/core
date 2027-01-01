@@ -414,6 +414,7 @@ mod tests {
             (hidden, hidden, hidden)
         );
         assert_eq!((a.depth(1, 1).err(), a.status().waiting), (hidden, 0));
+        assert!(a.is_busy(), "what has to be sent knows of it");
         assert_eq!((a.timer(1).err(), a.set_timer(1, 60).err()), (hidden, hidden));
         assert_eq!((a.rename(1, "Б").err(), a.set_verified(1, true).err()), (hidden, hidden));
         a.set_draft(1, "дописано на ходу").unwrap();

@@ -614,6 +614,11 @@ impl Session {
         self.client.journal().into_iter().map(step).collect()
     }
 
+    /// Whether anything still waits to be sent, in the hidden chats too. Not to be shown: it would give them away.
+    pub fn is_busy(&self) -> bool {
+        self.client.is_busy()
+    }
+
     pub fn reconnect(&self) {
         self.client.reconnect();
     }

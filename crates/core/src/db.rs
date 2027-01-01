@@ -36,7 +36,9 @@ const SECOND_KEY: &[u8] = b"2";
 const SCREEN: &[u8] = b"3";
 /// The key under the password before this one, while the file may still hold it in the open.
 const OLD_WRAP: &[u8] = b"4";
-pub(crate) const LOCKS: [&[u8]; 5] = [WRAP, SECOND, SECOND_KEY, SCREEN, OLD_WRAP];
+/// Another one with every opening.
+const OPENED: &[u8] = b"5";
+pub(crate) const LOCKS: [&[u8]; 6] = [WRAP, SECOND, SECOND_KEY, SCREEN, OLD_WRAP, OPENED];
 /// So many mistakes in a row, and only the password opens the screen.
 const SLIPS: u32 = 5;
 const STEP: usize = 256;
@@ -142,6 +144,13 @@ pub struct Db {
     pub(crate) keys: Keyring,
     /// The duress password has put another database under this name.
     erased: AtomicBool,
+    /// Which opening this one is: another copy of the program leaves another number. `found`: what was there before.
+    opening: [u8; 16],
+    found: Option<[u8; 16]>,
+    /// Our number is written. On a full disk that waits for the first change that succeeds.
+    claimed: AtomicBool,
+    /// Another copy has had it while it was closed.
+    passed_on: AtomicBool,
     /// Mistakes in a row at the covered screen.
     slips: AtomicU32,
     /// The login replaced the previous database with a new one.
@@ -259,6 +268,12 @@ fn salt(table: &impl ReadableTable<&'static [u8], &'static [u8]>) -> Result<[u8;
     wrapped.value().first_chunk().copied().ok_or(DbError::Damaged)
 }
 
+fn opening(key: &Vault, db: &Database) -> Result<Option<[u8; 16]>, DbError> {
+    let table = db.begin_read()?.open_table(DATA)?;
+    let raw = table.get(OPENED)?;
+    raw.map(|raw| decode(key, OPENED, raw.value())).transpose()
+}
+
 fn try_password(
     table: &impl ReadableTable<&'static [u8], &'static [u8]>,
     password: &str,
@@ -372,6 +387,7 @@ impl Db {
             _ => DbError::Io,
         })?;
         let tx = db.begin_write()?;
+        let opening = random()?;
         {
             let mut table = tx.open_table(DATA)?;
             table.insert(WRAP, &lock.wrap(&key)?[..])?;
@@ -379,6 +395,7 @@ impl Db {
             let (freed, gone, names) = (&AtomicU64::new(0), Vec::new(), &Names::new());
             let mut t = Tx { table, key: &key, names, freed, keys: &keys, gone, changed: true };
             t.put(SECOND_KEY, &None::<Key>)?;
+            t.put(OPENED, &opening)?;
             first(&mut t)?;
         }
         tx.commit()?;
@@ -398,6 +415,10 @@ impl Db {
             commits,
             keys,
             erased,
+            opening,
+            found: None,
+            claimed: AtomicBool::new(true),
+            passed_on: AtomicBool::new(false),
             slips,
             replaced,
         })
@@ -422,6 +443,8 @@ impl Db {
                 return replace(path, Some(Arc::new(db)), &lock, quiet, fresh);
             }
         };
+        // Right below it may be closed for a moment.
+        let found = opening(&key, &db)?;
         let db = Mutex::new(Some(Arc::new(db)));
         // `set_aside` was interrupted: the keys of one-time files live as long as their copies.
         let alone = |p: &PathBuf| {
@@ -443,13 +466,20 @@ impl Db {
             commits: Default::default(),
             keys,
             erased: AtomicBool::new(false),
+            opening: random()?,
+            found,
+            claimed: AtomicBool::new(false),
+            passed_on: AtomicBool::new(false),
             slips: AtomicU32::new(0),
             replaced: false,
         };
-        let _ = new.forget_old_passwords(true);
+        // Windows lets nobody touch the file of an open database; elsewhere it stays open, and no other copy gets in between.
+        let _ = new.forget_old_passwords(cfg!(windows));
         // Not before: while the database was closed, another copy of the program could add a file. From here on it is ours.
         new.has(WRAP)?;
         new.keys = Keyring::load(path, &new.key)?;
+        // A full disk is no reason not to open.
+        let _ = new.write::<_, DbError>(|_| Ok(()));
         new.shrink();
         Ok(new)
     }
@@ -477,7 +507,11 @@ impl Db {
             let db = self.db.lock().ok().and_then(|db| db.clone()).ok_or(DbError::Io)?;
             Ok(start(&db)?)
         };
-        once().or_else(|e| if self.revive() { once() } else { Err(e) })
+        once().or_else(|e| match self.revive() {
+            true => once(),
+            false if self.passed_on.load(Ordering::Relaxed) => Err(DbError::Busy),
+            false => Err(e),
+        })
     }
 
     /// The disk is gone until `plug`.
@@ -496,7 +530,7 @@ impl Db {
     fn revive(&self) -> bool {
         let Ok(mut slot) = self.db.lock() else { return false };
         // Even looking into the other one would lock it, and the person is entering it at this moment.
-        if self.erased.load(Ordering::Relaxed) {
+        if self.erased.load(Ordering::Relaxed) || self.passed_on.load(Ordering::Relaxed) {
             return false;
         }
         let failed = |db: &Arc<Database>| {
@@ -510,9 +544,18 @@ impl Db {
         // Close first: only one can open the file. If it fails, the next call will try.
         *slot = None;
         // Another database could have turned up under the same name: our key would spoil it.
-        let ours = |db: &Database| self.ours(db) == Ok(true) && self.keys.catch_up().is_ok();
-        *slot = builder().open(&self.path).ok().filter(ours).map(Arc::new);
-        slot.is_some()
+        let ours = |db: &Database| self.ours(db) == Ok(true);
+        let Some(db) = builder().open(&self.path).ok().filter(ours) else { return false };
+        // Another copy of the program has used it meanwhile: what we keep in memory is wrong now, and only a new start reads it
+        // all again.
+        let Ok(now) = opening(&self.key, &db) else { return false };
+        if now != Some(self.opening) && (self.claimed.load(Ordering::Relaxed) || now != self.found)
+        {
+            self.passed_on.store(true, Ordering::Relaxed);
+            return false;
+        }
+        *slot = Some(Arc::new(db));
+        true
     }
 
     fn ours(&self, db: &Database) -> Result<bool, DbError> {
@@ -561,12 +604,11 @@ impl Db {
     /// Whether `path` names this very database, a file of its keys or a place where an earlier one is put, even one that is
     /// not there yet. Unsure means yes: writing there would destroy it, or it would be erased together with them.
     pub(crate) fn is_at(&self, path: &Path) -> bool {
-        // There are disks that do not tell capitals from small letters. Sign by sign and through the capitals: one Greek letter
-        // has two small ones.
+        // There are disks that do not tell capitals from small letters. There and back, the last time sign by sign: one Greek
+        // letter has two small ones, and one German letter two kinds of capitals.
         let low = |p: &Path| {
-            let text = p.to_string_lossy();
-            let signs = text.chars().flat_map(char::to_uppercase).flat_map(char::to_lowercase);
-            PathBuf::from(signs.collect::<String>())
+            let signs = p.to_string_lossy().to_lowercase().to_uppercase();
+            PathBuf::from(signs.chars().flat_map(char::to_lowercase).collect::<String>())
         };
         let Ok(own) = self.path.canonicalize().map(|own| low(&own)) else { return true };
         let named = || Some(folder(path).canonicalize().ok()?.join(path.file_name()?));
@@ -580,16 +622,19 @@ impl Db {
     }
 
     #[cfg(test)]
+    #[cfg(target_os = "linux")]
     pub(crate) fn key(&self) -> &Vault {
         &self.key
     }
 
     #[cfg(test)]
+    #[cfg(target_os = "linux")]
     pub(crate) fn names(&self) -> &Vault {
         self.names.get().unwrap()
     }
 
     #[cfg(test)]
+    #[cfg(target_os = "linux")]
     pub(crate) fn password_key(&self, password: &str) -> Vault {
         password_key(password, &self.read(salt).unwrap()).unwrap()
     }
@@ -637,7 +682,7 @@ impl Db {
             t.set(WRAP, &new)
         })?;
         if alone {
-            // Windows lets nobody touch the file of an open database. The next look into it opens it again.
+            // The next look into it opens it again.
             *self.db.lock().map_err(|_| DbError::Io)? = None;
             wipe(&self.path, &old)?;
         } else {
@@ -808,10 +853,16 @@ impl Db {
         f: impl FnOnce(&mut Tx<'_>) -> Result<T, E>,
     ) -> Result<T, E> {
         let tx = self.begin(Database::begin_write)?;
+        // To the very end: while it is open, no other copy gets to the keys of the files.
+        let _held = self.db.lock().ok().and_then(|db| db.clone());
+        let claims = !self.claimed.load(Ordering::Relaxed);
         let (out, gone, changed) = {
             let table = tx.open_table(DATA).map_err(DbError::from)?;
             let (key, names, freed, keys) = (&*self.key, &self.names, &self.freed, &self.keys);
             let mut t = Tx { table, key, names, freed, keys, gone: Vec::new(), changed: false };
+            if claims {
+                t.put(OPENED, &self.opening)?;
+            }
             let out = f(&mut t)?;
             (out, t.gone, t.changed)
         };
@@ -821,6 +872,7 @@ impl Db {
             let done = tx.commit();
             self.commits[1].fetch_add(1, Ordering::SeqCst);
             done.map_err(DbError::from)?;
+            self.claimed.store(true, Ordering::Relaxed);
         }
         // Not before: had the transaction failed, the files would still be needed.
         self.keys.forget(&gone);
@@ -1447,20 +1499,34 @@ mod tests {
 
     /// The disk failed, and until it was back another copy of the program had the database.
     #[test]
-    fn what_another_copy_did_meanwhile_stays() {
+    fn what_another_copy_has_had_is_not_ours_any_more() {
         let p = path("meanwhile");
         let db = Db::create(&p, "pw", none, |t| t.put(b"a0", &7u8)).unwrap();
         db.keys.add(1, Key::new([1; 32])).unwrap();
         db.unplug();
         db.plug();
+        assert_eq!(db.get::<u8>(b"a0").unwrap(), Some(7), "nobody else has been there");
+        db.unplug();
+        db.plug();
         let other = Db::open(&p, "pw", none).unwrap();
         other.keys.add(2, Key::new([2; 32])).unwrap();
         drop(other);
-        assert_eq!(db.get::<u8>(b"a0").unwrap(), Some(7));
-        db.keys.add(3, Key::new([3; 32])).unwrap();
-        assert_eq!(db.keys.all(), [1, 2, 3]);
+        for _ in 0..2 {
+            assert_eq!(db.get::<u8>(b"a0"), Err(DbError::Busy));
+            assert_eq!(db.write(|t| t.put(b"a0", &8u8)), Err(DbError::Busy));
+        }
         drop(db);
-        assert_eq!(Db::open(&p, "pw", none).unwrap().keys.all(), [1, 2, 3]);
+        let db = Db::open(&p, "pw", none).unwrap();
+        assert_eq!((db.keys.all(), db.get::<u8>(b"a0")), (vec![1, 2], Ok(Some(7))));
+        db.unplug();
+        db.plug();
+        // The other one could not write its number while it was being opened: it does that with its first change.
+        let other = Db::open(&p, "pw", none).unwrap();
+        other.write(|t| t.put(OPENED, &db.opening)).unwrap();
+        other.claimed.store(false, Ordering::Relaxed);
+        other.write(|t| t.put(b"a0", &9u8)).unwrap();
+        drop(other);
+        assert_eq!(db.get::<u8>(b"a0"), Err(DbError::Busy));
         for file in keyring::beside(&p).iter().chain([&p]) {
             std::fs::remove_file(file).unwrap();
         }
@@ -1564,6 +1630,13 @@ mod tests {
             }
         };
         fill(&db);
+        for _ in 0..3 {
+            db.write::<_, DbError>(|t| {
+                let same = t.table.get(WRAP)?.unwrap().value().to_vec();
+                t.set(WRAP, &same)
+            })
+            .unwrap();
+        }
         drop(db);
         assert!(copies() > 1, "freed pages keep it");
         let db = Db::open(&p, "seen by others", none).unwrap();
@@ -1578,6 +1651,8 @@ mod tests {
             let old = db.read(|t| Ok::<_, DbError>(t.get(WRAP)?.unwrap().value()[16..].to_vec()));
             let old = old.unwrap();
             db.write::<_, DbError>(|t| t.put(OLD_WRAP, &vec![old.clone()])).unwrap();
+            // Its page is the last one that becomes free, and there are enough others for the end of the work.
+            fill(db);
             db.write::<_, DbError>(|t| {
                 let wrap = Lock::new("new", salt(&t.table)?)?.wrap(&db.key)?;
                 t.set(WRAP, &wrap)
@@ -1625,8 +1700,8 @@ mod tests {
         for _ in 0..200 {
             let mut raw = Vec::new();
             file.rewind().unwrap();
-            file.read_to_end(&mut raw).unwrap();
-            if raw.iter().all(|b| *b == 0) {
+            // Windows lets nobody read it before its database is closed.
+            if file.read_to_end(&mut raw).is_ok() && raw.iter().all(|b| *b == 0) {
                 return;
             }
             std::thread::sleep(std::time::Duration::from_millis(50));
@@ -1744,8 +1819,10 @@ mod tests {
         let p = path("asked");
         let db = Db::create(&p, "настоящий", none, |t| t.put(b"a", &1u8)).unwrap();
         db.set_second("настоящий", Some("другой"), |_| Ok(false)).unwrap();
+        drop(db);
         let mut old = File::open(&p).unwrap();
         let copy = std::fs::read(&p).unwrap();
+        let db = Db::open(&p, "настоящий", none).unwrap();
         assert_eq!(db.check_password("другой").err(), Some(DbError::Erased));
         wait_erased(&mut old);
         assert!(db.get::<u8>(b"a").is_err() && db.write::<_, DbError>(|t| t.del(b"a")).is_err());
@@ -1778,6 +1855,12 @@ mod tests {
         }
         drop(other);
         std::fs::remove_file(&greek).unwrap();
+        // This letter becomes two in capitals, and has a capital of its own besides.
+        let german = near("ß");
+        let other = Db::create(&german, "pw", none, |_| Ok(())).unwrap();
+        assert!(["ß", "ẞ", "SS"].iter().all(|name| other.is_at(&near(&format!("{name}.keys1")))));
+        drop(other);
+        std::fs::remove_file(&german).unwrap();
         for theirs in [".old", ".old01", ".new", ".old1.zip", "-2", ".keys2"] {
             assert!(!db.is_at(&near(theirs)), "{theirs}");
         }
@@ -2102,7 +2185,8 @@ mod tests {
     fn nothing_new_is_not_written() {
         let (_dir, a, _) = crate::testkit::setup("idle");
         a.db.write::<_, DbError>(|t| t.put(b"zz", &1_u8)).unwrap();
-        let disk = || std::fs::read(&a.db.path).unwrap();
+        // Windows lets nobody read the file of an open database: there only the commits are counted.
+        let disk = || (std::fs::read(&a.db.path).unwrap_or_default(), a.db.settled());
         let before = disk();
         let seen = a.db.write::<_, DbError>(|t| {
             t.del(b"zy")?;

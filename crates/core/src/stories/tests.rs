@@ -768,6 +768,11 @@ fn parts_of_a_film_stand_in_their_order() {
     assert_eq!(b.stories().unwrap().iter().map(|s| s.id[0]).collect::<Vec<_>>(), [0, 1]);
 }
 
+fn change_second(b: &Client) {
+    let twin = Contact { id: 2, hidden: true, ..contact(b) };
+    b.db.write::<_, DbError>(|t| twin.save(t)).unwrap();
+}
+
 /// Their author may have deleted the number of ours that the story came to, and tells of it under another one.
 #[test]
 fn a_story_told_of_twice_is_seen_once() {
@@ -791,9 +796,36 @@ fn a_story_told_of_twice_is_seen_once() {
     let (key, s) = tale_row(&b);
     let blob = Some(file(&b, &bytes(9), Kind::Photo { width: 9, height: 9 }).blob);
     b.db.write::<_, DbError>(|t| t.put(&key, &Tale { blob, ..s.clone() })).unwrap();
+    // That only a group needs it here, its author does not know: for them it may be the only one.
+    change_second(&b);
     b.watch_story(1, &s.id).unwrap();
     b.watch_story(1, &s.id).unwrap();
     assert_eq!(queue(&b).iter().map(|(_, i)| i.contact).collect::<Vec<_>>(), [1, 2]);
+}
+
+/// It comes out of the shade with what has been loaded and seen of it, and each step into the light counts.
+#[test]
+fn a_story_out_of_the_shade_keeps_its_file() {
+    let (_dir, _a, b) = friends("story-shade");
+    let [open, locked, group] = [(1, false), (2, false), (3, true)].map(|(id, hidden)| Contact {
+        id,
+        hidden,
+        ..contact(&b)
+    });
+    b.db.write::<_, DbError>(|t| locked.save(t).and_then(|()| group.save(t))).unwrap();
+    b.hide(2, "пароль от чата").unwrap();
+    let tell = |c: &Contact| {
+        let content = (&[5; 16], now_ms());
+        b.db.write(|t| came(t, c, content, film(5), vec![], &mut After::default())).unwrap();
+        tale_row(&b)
+    };
+    assert_eq!([&group, &locked, &group].map(|c| tell(c).1.contact), [3, 2, 2]);
+    let (key, s) = tale_row(&b);
+    let blob = file(&b, &bytes(9), Kind::Photo { width: 9, height: 9 }).blob;
+    b.db.write::<_, DbError>(|t| t.put(&key, &Tale { blob: Some(blob), seen: true, ..s })).unwrap();
+    let s = tell(&open).1;
+    assert_eq!((s.contact, s.blob, s.seen), (1, Some(blob), true));
+    assert_eq!(&b.read_file(blob, 0, 9).unwrap()[..], bytes(9));
 }
 
 /// On a test stand the pauses are short; with the real one it is what §15 promises.
@@ -1163,6 +1195,11 @@ fn a_photo_becomes_a_story_or_nothing() {
     parts[3..].iter().for_each(|p| a.drop_file(p.blob).unwrap());
     let mine: Vec<_> = a.my_stories().unwrap().iter().map(|s| (s.seq, s.time_ms)).collect();
     assert!(mine.len() == 4 && mine.is_sorted_by(|a, b| a.0 < b.0 && a.1 < b.1), "in their order");
+    assert_eq!(
+        [mine[1].1, mine[3].1],
+        [mine[2].1 - 1, mine[2].1 + 1],
+        "whatever becomes of the clock"
+    );
     for (seq, _) in &mine[1..] {
         a.drop_story(*seq).unwrap();
     }

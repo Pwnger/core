@@ -159,7 +159,7 @@ impl Client {
             }
             ready.push((file, whole));
         }
-        let shelf = self.shelf()?;
+        let (shelf, many) = (self.shelf()?, ready.len());
         self.db.write(|t| {
             let now = now_ms();
             let all = t.scan::<Story>(&m::stories())?;
@@ -174,9 +174,8 @@ impl Client {
             if now.iter().all(|id| shelf.veiled(*id)) {
                 return Err(ClientError::NoReaders);
             }
-            for (file, whole) in ready {
-                // One right after the other, whatever becomes of the clock: the hashing took its time.
-                let mark = self.mark(0)?;
+            // Here and together: the hashing took its time, and the parts of a film must keep their order.
+            for ((file, whole), mark) in ready.into_iter().zip(self.marks(0, many)?) {
                 // Written to meanwhile: the hash is already wrong.
                 let draft = t.get::<Draft>(&m::draft(OURS))?.unwrap_or_default();
                 if files::keep(t, file.blob, &draft)?.changes != whole.changes {
@@ -527,28 +526,36 @@ pub(crate) fn came(
     if !fits || over(time_ms, now) || t.has(&key)? {
         return Ok(());
     }
-    // Nobody sees what comes under a number that only a group needs, or whose chat is hidden.
-    let aside = |t: &Tx<'_>, c: &Contact| -> Result<bool> {
-        let corner = t.get::<Corner>(&m::corner(c.id))?;
-        Ok(c.hidden || corner.is_some_and(|corner| corner.hidden.is_some()))
-    };
-    // Told of once more under another number of theirs, it stays where it is, with what has been seen and loaded of it. Only
-    // out of the shade it moves here.
-    for other in groups::numbers(t, c.id)? {
-        let there = m::tale(other.id, &name);
-        let Some(old) = t.get::<Tale>(&there)? else { continue };
-        if aside(t, c)? || !aside(t, &other)? {
-            return Ok(());
-        }
-        erase(t, &there, &old)?;
-    }
     let all = t.scan::<Tale>(&m::tales(c.id))?;
     // Twice as many as anybody can publish: that some have been taken back may be told later than of those in their place.
     if all.iter().filter(|(_, s)| !over(s.time_ms, now)).count() >= 2 * MAX_ALIVE {
         return Ok(());
     }
+    // Nobody sees what comes under a number that only a group needs, and in a hidden chat only who knows its password.
+    let shade = |t: &Tx<'_>, c: &Contact| -> Result<u8> {
+        let corner = t.get::<Corner>(&m::corner(c.id))?;
+        let hidden = corner.is_some_and(|corner| corner.hidden.is_some());
+        Ok(if c.hidden { 2 } else { hidden.into() })
+    };
+    // Told of once more under another number of theirs, it stays where it is, and only out of the shade it moves here: with
+    // what has been seen and loaded of it. What is still being loaded comes from the old number, and may never end.
+    let (mut blob, mut seen) = (None, false);
+    for other in groups::numbers(t, c.id)? {
+        let there = m::tale(other.id, &name);
+        let Some(mut old) = t.get::<Tale>(&there)? else { continue };
+        if shade(t, c)? >= shade(t, &other)? {
+            return Ok(());
+        }
+        seen |= old.seen;
+        if let Some(file) = old.blob.filter(|_| blob.is_none())
+            && !t.has(&m::download(file))?
+        {
+            blob = old.blob.take();
+        }
+        erase(t, &there, &old)?;
+    }
     let (kind, Media { key: secret, size, hash, .. }) = (m::media_kind(&media), media);
-    let (contact, id, blob, seen) = (c.id, *id, None, false);
+    let (contact, id) = (c.id, *id);
     let tale =
         Tale { contact, id, time_ms, made_ms, kind, key: secret, size, hash, mark, blob, seen };
     t.put(&key, &tale)?;
@@ -746,7 +753,7 @@ impl Client {
             let next_ms = now_ms().saturating_add(linger(self.options.pause)?);
             // Its author may have deleted this number of ours and told of it under another one: they count only that.
             for c in groups::numbers(t, contact)? {
-                if c.id == contact || !c.hidden && matches!(c.stage, Stage::Active) {
+                if c.id == contact || matches!(c.stage, Stage::Active) {
                     let Mark { id, time_ms, .. } = self.mark(c.id)?;
                     let raw = Content { id, time_ms, body: Wire::Watched(s.id) }.encode()?;
                     let item = Outgoing::new(c.id, Payload::Content { id, raw }, time_ms);

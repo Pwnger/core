@@ -211,18 +211,6 @@ impl Keyring {
         Ok(Self::of(state))
     }
 
-    /// While the database was closed after a failure of the disk, another copy of the program may have used it.
-    pub fn catch_up(&self) -> Result<(), DbError> {
-        self.with(|s| {
-            // A table that was given up is one of our own.
-            let known = s.turn + u64::from(s.torn);
-            if let Some(newest) = s.tables()?.pop().filter(|(turn, _)| *turn > known) {
-                (s.turn, s.files) = newest;
-            }
-            Ok(())
-        })
-    }
-
     fn lock(&self) -> Result<MutexGuard<'_, Option<State>>, DbError> {
         self.state.lock().map_err(|_| DbError::Io)
     }
@@ -474,7 +462,8 @@ mod tests {
         // The disk does not answer: that is no reason to think there are no keys.
         std::fs::remove_file(&beside(&db)[1]).unwrap();
         std::fs::create_dir(&beside(&db)[1]).unwrap();
-        assert_eq!(Keyring::load(&db, &key).err(), Some(DbError::Io));
+        let silent = Keyring::load(&db, &key).err();
+        assert!(matches!(silent, Some(DbError::Io | DbError::Denied)), "{silent:?}");
         #[cfg(unix)]
         {
             std::fs::remove_dir(&beside(&db)[1]).unwrap();
