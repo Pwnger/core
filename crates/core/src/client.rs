@@ -5,7 +5,8 @@ use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use msgr_net::crypto::{Key, expand, h384, random};
+use msgr_guard::Secret;
+use msgr_net::crypto::{Key, h384, random};
 use msgr_net::net::{Net, State, Step};
 use msgr_net::pass;
 use msgr_net::text::{decode_link, encode_link};
@@ -267,7 +268,7 @@ pub(crate) struct Live {
     /// The time of the last content sent.
     pub written_ms: u64,
     /// Our name for the people nearby, and those we have heard.
-    pub name: Option<(PeerId, Instant)>,
+    pub name: Option<(PeerId, Instant, u64)>,
     pub near: HashMap<PeerId, Neighbour>,
     pub nearby: usize,
     /// How many long waits each contact has begun at our service, `true` for the steps of a handshake.
@@ -365,14 +366,18 @@ pub(crate) fn now_secs() -> u32 {
 pub(crate) fn stand_in(t: &mut Tx<'_>, quiet: bool) -> std::result::Result<(), DbError> {
     // It knows no bridges, and the real one could not go to Tor directly: so it has no network.
     let rules = Rules { only_bridges: quiet, ..Rules::default() };
-    let settings = Settings::new(&Seed::generate()?, rules)?;
-    t.put(m::SETTINGS, &settings)
+    begin(t, &Seed::generate()?, rules)
+}
+
+/// The records without which there is nothing to open.
+fn begin(t: &mut Tx<'_>, seed: &Seed, rules: Rules) -> std::result::Result<(), DbError> {
+    seed.with(|seed| t.put(m::SEED, seed))?;
+    t.put(m::SETTINGS, &Settings::new(rules)?)
 }
 
 impl Client {
     pub fn create(path: &Path, password: &str, seed: &Seed, options: Options) -> Result<Self> {
-        let settings = Settings::new(seed, Rules::default())?;
-        let db = Db::create(path, password, stand_in, |t| t.put(m::SETTINGS, &settings))?;
+        let db = Db::create(path, password, stand_in, |t| begin(t, seed, Rules::default()))?;
         Self::load(db, options)
     }
 
@@ -390,8 +395,7 @@ impl Client {
                 backup::read(from, seed, |first| Db::create_over(path, password, stand_in, first))?
             }
             None => {
-                let settings = Settings::new(seed, Rules::default())?;
-                Db::create_over(path, password, stand_in, |t| t.put(m::SETTINGS, &settings))?
+                Db::create_over(path, password, stand_in, |t| begin(t, seed, Rules::default()))?
             }
         };
         Self::load(db, options)
@@ -414,17 +418,18 @@ impl Client {
 
     pub(crate) fn load(db: Db, options: Options) -> Result<Self> {
         let settings: Settings = db.get(m::SETTINGS)?.ok_or(DbError::Damaged)?;
+        let identity = Identity::from_seed(&Seed::stored(&db)?)?;
         db.write(|t| files::sweep(t, false))?;
         let net = if let Some(net) = options.net.clone() {
             net
         } else {
             let label = [&b"msgr/v2/entries"[..], &settings.addresses.device];
-            let seed = expand(&settings.seed[..], &label)?;
+            let seed = identity.derive(&label)?;
             let kept = db.get(m::ENTRIES)?.unwrap_or_default();
             Net::Tor(Tor::new(state_dir(), seed, settings.rules.clone(), kept))
         };
         let client = Self {
-            identity: Identity::from_seed(&Seed::from_bytes(*settings.seed))?,
+            identity,
             db,
             options,
             net,
@@ -504,7 +509,7 @@ impl Client {
 
     pub fn words(&self, password: &str) -> Result<Zeroizing<String>> {
         self.db.check_password(password)?;
-        Ok(Seed::from_bytes(*self.settings()?.seed).words()?)
+        Ok(Seed::stored(&self.db)?.words()?)
     }
 
     pub fn check_password(&self, password: &str) -> Result<()> {
@@ -682,8 +687,10 @@ impl Client {
                 let contacts: HashSet<u32> = live.outbox.values().map(|i| i.contact).collect();
                 contacts.into_iter().for_each(|id| outbox::together(live, id));
             }
-            places::renew(self, today())?;
+            self.reread();
             self.emit(Event::Status);
+            // It is done already; whoever could not be told now will be within the hour.
+            let _ = places::renew(self, today());
         }
         Ok(())
     }
@@ -769,13 +776,14 @@ impl Client {
         let first = fragments(1, &prekey.public)?;
         let mut s: Settings = t.get(m::SETTINGS)?.ok_or(DbError::Damaged)?;
         let writer = new_writer()?;
-        let place = s.invite_place(writer)?;
+        let place = s.invite_place(&self.identity, writer)?;
         t.put(m::SETTINGS, &s)?;
         let invite = Invite::new(self.fingerprint(), today(), place)?;
         let queues = Invite::queues(&invite.secret)?;
         let stage = Stage::Invited { secret: invite.secret.clone(), prekey, answered: None };
         let mut c = new_contact(t, name, stage, queues.to_inviter)?;
         (c.writer, c.by_door, c.knows) = (writer, true, Some(s.addresses.number));
+        c.door = s.addresses.door.filter(|_| s.direct);
         c.save(t)?;
         self.enqueue_handshake(t, c.id, &queues.from_inviter, first)?;
         Ok((c, invite))
@@ -835,6 +843,8 @@ impl Client {
         let queues = Invite::queues(&invite.secret)?;
         let mut c = new_contact(t, name, stage, queues.from_inviter)?;
         (c.peer, c.place) = (Some(invite.inviter), invite.place.clone());
+        // Its term runs from the day it was made, not from the day it was pasted.
+        c.created_day = c.created_day.min(invite.day);
         c.save(t)?;
         t.put(&used, &c.id)?;
         Ok(c)
@@ -1051,6 +1061,7 @@ impl Client {
                     self.enqueue(t, id, vec![Wire::Enough(msg.id)])?;
                 }
             }
+            stories::forget(self, t, &c)?;
             let gone = outbox::cancel(self, t, id, |i| {
                 let personal = matches!(outbox::kind(i), Some(TIMER | STORY | WATCHED | PROFILE));
                 i.chat == id
@@ -1068,7 +1079,6 @@ impl Client {
             if mark.is_some() {
                 t.put(&m::corner(id), &Corner { hidden: mark, pinned: false })?;
             }
-            stories::forget(t, id)?;
             audience::forget(t, std::slice::from_ref(&c))?;
             // Not the name we gave them: it goes with the chat, also when they have not answered the group yet.
             let entry = group.as_ref().and_then(|g| g.member(&c.peer?));
@@ -1088,10 +1098,10 @@ impl Client {
         let (mut parted, mut gone) = (Vec::new(), Vec::new());
         for id in ids.iter().copied() {
             let Some(mut c) = Contact::load(t, id)? else { continue };
-            // First: it still has to learn which pieces of files lie in the mailboxes.
+            stories::forget(self, t, &c)?;
+            // Before the chat: it still has to learn which pieces of files lie in the mailboxes.
             gone.extend(outbox::cancel(self, t, id, |_| true)?);
             groups::wipe(t, id)?;
-            stories::forget(t, id)?;
             cards::forget(t, &mut c)?;
             let who = id.to_be_bytes();
             for prefix in [m::seen_by(&who), m::partials(&who), m::held(id)] {
@@ -1193,9 +1203,19 @@ impl Client {
     /// Deletes one letter with its file on this device only. If it has not reached everyone yet, it is
     /// not sent any more, and those who are still loading its file are told that it is over.
     pub fn remove_message(&self, chat: u32, seq: u64) -> Result<()> {
+        self.remove_if(chat, seq, |_| true)
+    }
+
+    /// The same for what is still on its way. Once it has arrived, there is nothing to cancel, and the letter stays.
+    pub fn cancel_sending(&self, chat: u32, seq: u64) -> Result<()> {
+        self.remove_if(chat, seq, |msg| msg.outgoing && msg.status != MessageStatus::Delivered)
+    }
+
+    fn remove_if(&self, chat: u32, seq: u64, wanted: fn(&Message) -> bool) -> Result<()> {
         let mut after = After::default();
         self.db.write(|t| {
-            let Some(msg) = t.get::<Message>(&m::message(chat, seq))? else { return Ok(()) };
+            let msg = t.get::<Message>(&m::message(chat, seq))?;
+            let Some(msg) = msg.filter(wanted) else { return Ok(()) };
             if t.get::<Channel>(&m::channel(chat))?.is_some_and(|c| c.seed.is_some()) {
                 // The post stays in the journal, and its file with it: new readers still come for them.
                 return Ok(t.del(&m::message(chat, seq))?);
@@ -1422,9 +1442,12 @@ impl Client {
                         known.insert(all.map(|(_, c)| c).filter(shown).collect())
                     }
                 };
-                if let Some(c) = known.iter().find(|c| c.peer == Some(*peer) && !c.name.is_empty())
-                {
-                    name.clone_from(&c.name);
+                let theirs = || known.iter().filter(|c| c.peer == Some(*peer));
+                if let Some(c) = theirs().find(|c| !c.name.is_empty()).or_else(|| theirs().next()) {
+                    // The name from a group says more than that we have none.
+                    if !c.name.is_empty() || name.is_empty() {
+                        *name = self.title(c);
+                    }
                     *contact.unwrap_or(&mut nobody) = Some(c.id);
                 }
             }
@@ -1463,6 +1486,15 @@ impl Client {
 
     /// Sends a list, in answer to the letter `to` if there is one. The one that was being written goes from the draft.
     pub fn send_list(&self, chat: u32, to: Option<u64>, list: &Checklist) -> Result<()> {
+        self.post_list(chat, to, list, true)
+    }
+
+    /// Sends a list that is not the one being written: that one stays in the draft.
+    pub fn send_other_list(&self, chat: u32, list: &Checklist) -> Result<()> {
+        self.post_list(chat, None, list, false)
+    }
+
+    fn post_list(&self, chat: u32, to: Option<u64>, list: &Checklist, drafted: bool) -> Result<()> {
         let list = list.clean();
         if list.points.is_empty() {
             return Err(ClientError::BadInput);
@@ -1472,7 +1504,7 @@ impl Client {
         }
         self.post(chat, to, |t, _| {
             let draft = t.get::<Draft>(&m::draft(chat))?.unwrap_or_default();
-            if draft.list.is_some() {
+            if drafted && draft.list.is_some() {
                 self.put_draft(t, chat, Draft { list: None, ..draft })?;
             }
             Ok(Body::List(list))
@@ -1568,7 +1600,9 @@ impl Client {
                 *last = part;
             }
             let raw = Content { id, time_ms, body }.encode()?;
-            let mut item = Outgoing::new(contact, Payload::Content { id, raw }, time_ms);
+            // The time of a pin may be ahead, that of the queue is ours.
+            let since = time_ms.min(now_ms());
+            let mut item = Outgoing::new(contact, Payload::Content { id, raw }, since);
             (item.chat, item.message, item.upload) = (mark.chat, mark.message, mark.upload);
             self.add_item(t, &item)?;
         }
@@ -1753,6 +1787,7 @@ fn new_contact(t: &mut Tx<'_>, name: &str, stage: Stage, inbox: Queue) -> Result
         told: 0,
         knows: None,
         by_door: false,
+        door: None,
         writer: new_writer()?,
         near_day: 0,
         hidden: false,

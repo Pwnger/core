@@ -80,6 +80,32 @@ fn every_picture_becomes_the_same_strict_file() {
     assert_eq!(kind, Shape { width: 512, height: 64, ms: 0 });
     let (_, kind) = prepare(&gif(80, 1, 100, false)).unwrap();
     assert_eq!(kind, Shape { width: 80, height: 80, ms: 0 });
+    assert_eq!(
+        prepare(&gif(700, 1, 100, false)).unwrap().1,
+        Shape { width: 512, height: 512, ms: 0 }
+    );
+    // Sixty frames a second keep their pace, and the last of them alone is too short for a frame.
+    let quick: Vec<Shot> = (0..61).map(|n| (ball(64, n / 4, false), 16)).collect();
+    let quick = write(&quick, HEAVIEST).unwrap();
+    assert_eq!((check(&quick), prepare(&quick).unwrap().1.ms), (None, 960));
+    // A frame that is there for long stays, whatever short one is before it; and no time is lost.
+    let times = |ms: &[u32]| {
+        let all: Vec<Shot> = (0..).zip(ms).map(|(n, ms)| (ball(64, n * 3, false), *ms)).collect();
+        let (file, kind) = prepare(&write(&all, HEAVIEST).unwrap()).unwrap();
+        (kind.ms, frames(&file).iter().map(|f| f.ms).collect::<Vec<_>>())
+    };
+    assert_eq!(times(&[16, 1000]), (0, vec![0]), "one picture");
+    for stays in [40, 1000] {
+        let blank = vec![(RgbaImage::new(64, 64), 16), (ball(64, 9, false), stays)];
+        let (seen, _) = prepare(&write(&blank, HEAVIEST).unwrap()).unwrap();
+        assert!(frames(&seen)[0].rgba.iter().any(|byte| *byte != 0), "the one that is seen");
+    }
+    assert_eq!(times(&[16, 1000, 500]), (1516, vec![508, 508, 500]));
+    assert_eq!(times(&[20, 980, 500]), (1500, vec![20, 980, 500]));
+    assert_eq!(times(&[3000, 1000, 2000]), (5000, vec![1000; 5]));
+    // A damaged one is not a shorter one.
+    let whole = gif(200, 12, 100, false);
+    assert!(prepare(&whole[..whole.len() / 2]).is_err());
     // What it has made is a picture like any other.
     assert_eq!(prepare(&file).unwrap().1, Shape { width: 200, height: 200, ms: 1200 });
     for bad in [&b""[..], b"GIF89a", b"RIFF\0\0\0\0WEBP", &file[..300]] {
@@ -100,6 +126,13 @@ fn frames_of_a_film_become_a_sticker_of_the_asked_weight() {
     assert!(sides.is_sorted(), "{sides:?}");
     let slow = film((0..8).map(|n| (ball(64, n / 4, false), 50)).collect(), HEAVIEST).unwrap().0;
     assert_eq!(frames(&slow).iter().map(|f| f.ms).collect::<Vec<_>>(), [200, 200]);
+    // More frames than there may be: of two the one that is there for longer stays.
+    let long = [(ball(64, 0, false), 20), (ball(64, 20, false), 980)];
+    let quick = (0..100).map(|n| (ball(64, n % 7, false), if n % 2 == 0 { 20 } else { 50 }));
+    let shown = frames(&film(long.iter().cloned().chain(quick).collect(), HEAVIEST).unwrap().0);
+    let same = |a: &[u8], b: &RgbaImage| a.iter().zip(b.iter()).all(|(a, b)| a.abs_diff(*b) < 90);
+    assert_eq!((shown.len() <= 100, shown[0].ms), (true, 1000));
+    assert!(same(&shown[0].rgba, &long[1].0) && !same(&shown[0].rgba, &long[0].0));
     // Nothing moves: one picture.
     let same = vec![(ball(64, 0, false), 500); 4];
     assert_eq!(film(same, HEAVIEST).unwrap().1.ms, 0);

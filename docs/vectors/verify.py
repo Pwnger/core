@@ -1341,7 +1341,7 @@ def read_body(kind, message_id, p):
         require(len(data[7]) <= 120, "file name of at most 120 bytes", len(data[7]))
         length, ms, sides = data[2], data[4], data[5:7]
         if media == 7:
-            require(length in (65536, 131072, 262144) and all(64 <= side <= 512 for side in sides) and ms <= 5000,
+            require(length in (65536, 131072, 262144) and all(64 <= side <= 512 for side in sides) and (not ms or 40 <= ms <= 5000),
                     "a sticker of the table of §9.8", data)
         if media == 8:
             count = sides[0]
@@ -1613,8 +1613,8 @@ def verify_one_content(name, value, queue, mailbox, both, letter):
         media &= 0x7F
         check(
             prefix + ".file_size",
-            require, length <= (256 if media in (3, 4, 5) else 2) * 1024 * 1024,
-            "size up to 2 MiB, video and file up to 256", length,
+            require, length <= {3: 256 << 20, 4: 256 << 20, 5: 256 << 20, 8: 8192 + (30 << 18)}.get(media, 2 << 20),
+            "size up to 2 MiB, video and file up to 256, set up to 7 872 512 bytes", length,
         )
         if media == 1:
             check(

@@ -215,6 +215,11 @@ pub(crate) async fn serve(client: &Client) {
     let mut work = FuturesUnordered::new();
     loop {
         let woken = client.wake.notified();
+        if barred(client) {
+            // What has not left yet stays here.
+            work.clear();
+            taken.clear();
+        }
         if !allowed(client) || dry == today() {
             letters.clear();
         } else if letters.is_empty() && looked.is_none_or(|at| at.elapsed() > LOOK) {
@@ -279,11 +284,20 @@ pub(crate) async fn serve(client: &Client) {
 async fn bring(client: &Client, (key, r): Load) -> (Hash, u64) {
     let hash = r.hash();
     let Some((at, frame)) = r.data.split_first_chunk::<32>() else { return (hash, 0) };
-    let mut reply = forward(&client.net, at, frame).await;
-    if key.is_none() && reply == Err(Failure::Unreachable) && allowed(client) {
-        // A meeting in Tor breaks by itself too, and the author would wait minutes for their new packet.
-        reply = forward(&client.net, at, frame).await;
-    }
+    let road = async {
+        let reply = forward(&client.net, at, frame).await;
+        if key.is_none() && reply == Err(Failure::Unreachable) && allowed(client) {
+            // A meeting in Tor breaks by itself too, and the author would wait minutes for their new packet.
+            return forward(&client.net, at, frame).await;
+        }
+        reply
+    };
+    let reply = tokio::select! {
+        biased;
+        // Forbidden while the connection was being made: nothing goes through it any more.
+        () = client.until(|| barred(client)) => return (hash, 0),
+        reply = road => reply,
+    };
     match &key {
         // Whether it arrived is unknown: the letter will still be of use.
         Some(_) if reply.is_err() => {}
@@ -295,6 +309,11 @@ async fn bring(client: &Client, (key, r): Load) -> (Hash, u64) {
         None => client.errands.done(&r, reply.as_deref().ok()),
     }
     (hash, reply.map_or(0, |r| r.len() as u64))
+}
+
+/// The person has switched it off. Our own network going away is another matter: that may pass.
+fn barred(client: &Client) -> bool {
+    client.offline().is_ok_and(|on| !on) || client.share().is_ok_and(|s| !s.on)
 }
 
 /// The person allowed it, and there is internet of our own.
@@ -917,11 +936,11 @@ impl Client {
         // conversation either, however long it is.
         if talk.mine.is_none() {
             self.receipts(false)?;
-            talk.began = now_ms();
+            (talk.began, talk.since) = (now_ms(), Some(Instant::now()));
         }
         let mut known = self.db.scan::<Known>(&m::known_all())?;
         let mine = self.records(talk.via.attachment(), Some(talk.began), &known)?;
-        let mut have = self.errands.seen();
+        let mut have = self.errands.seen(talk.since);
         have.extend(mine.iter().map(|o| o.hash));
         if known.len() > MAX_KNOWN + MAX_KNOWN / 4 {
             forget_old(&self.db)?;
@@ -993,7 +1012,7 @@ impl Client {
         // Letters are small and come first, pieces of attachments last.
         let lacks = mine.into_iter().filter(|o| !talk.theirs.contains(&o.hash));
         let (parts, letters): (Vec<_>, Vec<_>) = lacks.partition(|o| o.kind == 3);
-        let errands = self.errands.offer(&talk.theirs, &mut talk.may);
+        let errands = self.errands.offer(&talk.theirs, &mut talk.may, talk.since);
         let errands = errands.into_iter().map(|r| Offer {
             kind: r.kind,
             hash: r.hash(),
@@ -1070,6 +1089,8 @@ struct Talk {
     errands: errand::Room,
     may: errand::Room,
     began: u64,
+    /// The same by the clock that only goes forward.
+    since: Option<Instant>,
     /// The key of the sums, and those of our list, sent in the first round.
     sum: Key,
     mine: Option<Sums>,

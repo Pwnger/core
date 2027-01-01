@@ -9,11 +9,13 @@ msgid ""
 "pwnger-mailbox new                                a new mailbox secret: write it down\n"
 "pwnger-mailbox link [--days 365] [--megabytes 50] a link for one owner and its QR code\n"
 "pwnger-mailbox run [--megabytes 512]              keep the mailbox, all mail stays in memory\n"
+"The link works for that many days after today, by UTC.\n"
 "link and run ask for the secret or read it from the standard input."
 msgstr ""
 "pwnger-mailbox new                                новый секрет ящика: запишите его\n"
 "pwnger-mailbox link [--days 365] [--megabytes 50] ссылка для одного владельца и её QR-код\n"
 "pwnger-mailbox run [--megabytes 512]              держать ящик, вся почта в памяти\n"
+"Ссылка действует столько суток после сегодняшних, по UTC.\n"
 "Секрет для link и run спрашивается или читается из стандартного ввода."
 
 #: main.rs
@@ -53,5 +55,5 @@ msgid "something on the way does not let Tor through"
 msgstr "по дороге что-то не пропускает Tor"
 
 #: main.rs
-msgid "used: {size} MB, owners with mail: {owners}"
-msgstr "занято: {size} МБ, владельцев с почтой: {owners}"
+msgid "used: {size} MiB, owners with mail: {owners}"
+msgstr "занято: {size} МиБ, владельцев с почтой: {owners}"

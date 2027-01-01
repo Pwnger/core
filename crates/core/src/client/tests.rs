@@ -49,8 +49,14 @@ fn a_chat_is_read_as_it_is_shown() {
     assert_eq!((read(first - 1), read(first)), (1, 0), "until it has been on the screen too");
     assert_eq!(a.newest(1).unwrap().unwrap().seq, first);
     assert!(a.is_here(1, first).unwrap());
+    // It has arrived: there is nothing to cancel.
+    a.cancel_sending(1, first).unwrap();
+    assert!(a.is_here(1, first).unwrap());
     a.remove_message(1, first).unwrap();
     assert!(!a.is_here(1, first).unwrap());
+    a.send_text(1, "зря").unwrap();
+    a.cancel_sending(1, letter(&a, "зря").seq).unwrap();
+    assert!(crate::testkit::outbox(&a).iter().all(|(_, i)| i.message.is_none()));
 
     // The last one seen is gone: nobody knows what stood below it.
     let (_dir, a, _b) = overtaken("read-gone", |_| ());

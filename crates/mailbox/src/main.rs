@@ -15,7 +15,6 @@ use msgr_net::pass::{Terms, issue};
 use msgr_net::text::{decode_link, encode_link};
 use msgr_net::tor::{Entries, Rules, Tor, state_dir};
 use msgr_words::{Files, choose, closest, fill, system, tr};
-use rustix::process::{Resource, Rlimit, setrlimit};
 use tokio::signal::unix::{SignalKind, signal};
 use zeroize::Zeroizing;
 
@@ -37,6 +36,7 @@ fn help() -> &'static str {
 pwnger-mailbox new                                a new mailbox secret: write it down
 pwnger-mailbox link [--days 365] [--megabytes 50] a link for one owner and its QR code
 pwnger-mailbox run [--megabytes 512]              keep the mailbox, all mail stays in memory
+The link works for that many days after today, by UTC.
 link and run ask for the secret or read it from the standard input.")
 }
 
@@ -63,6 +63,7 @@ impl Keys {
 
 #[tokio::main]
 async fn main() -> ExitCode {
+    msgr_guard::harden();
     choose(PO, closest(PO, &system()));
     let args: Vec<String> = std::env::args().skip(1).collect();
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
@@ -76,8 +77,6 @@ async fn main() -> ExitCode {
 }
 
 async fn command(args: &[&str]) -> Result<(), BoxError> {
-    // A crash must not leave a memory dump with keys on the disk.
-    setrlimit(Resource::Core, Rlimit { current: Some(0), maximum: Some(0) })?;
     match args {
         ["new"] => {
             let secret = Zeroizing::new(random::<32>()?.to_vec());
@@ -85,6 +84,7 @@ async fn command(args: &[&str]) -> Result<(), BoxError> {
         }
         ["link", rest @ ..] => {
             let [days, megabytes] = options(rest, [("--days", DAYS), ("--megabytes", QUOTA_MB)])?;
+            enough(megabytes)?;
             let link = link(&Keys::new(&secret()?)?, days, megabytes)?;
             println!("{}", *link);
             // Another program needs one line, while a person finds it easier to point a camera.
@@ -97,7 +97,8 @@ async fn command(args: &[&str]) -> Result<(), BoxError> {
             enough(megabytes)?;
             run(Keys::new(&secret()?)?, megabytes).await?;
         }
-        _ => println!("{}", help()),
+        [] | ["help" | "--help" | "-h"] => println!("{}", help()),
+        _ => return Err(help().into()),
     }
     Ok(())
 }
@@ -135,7 +136,6 @@ fn enough(megabytes: u32) -> Result<(), BoxError> {
 }
 
 fn link(keys: &Keys, days: u32, megabytes: u32) -> Result<Zeroizing<String>, BoxError> {
-    enough(megabytes)?;
     let today = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs() / 86_400;
     let until = u32::try_from(today)?.saturating_add(days);
     // A random number: we keep no list of issued links.
@@ -238,8 +238,8 @@ async fn report(net: &Net, mailbox: &Arc<Mailbox>) {
             changed = state.changed() => if changed.is_err() { return },
             _ = hourly.tick() => {
                 let (bytes, owners) = mailbox.load();
-                let words = tr("used: {size} MB, owners with mail: {owners}");
-                let (size, owners) = (format!("{:.1}", bytes as f64 / 1e6), owners.to_string());
+                let words = tr("used: {size} MiB, owners with mail: {owners}");
+                let (size, owners) = (format!("{:.1}", bytes as f64 / f64::from(1 << 20)), owners.to_string());
                 say(&fill(words, &[("size", &size), ("owners", &owners)]));
             }
         }
@@ -255,7 +255,6 @@ mod tests {
     fn the_code_fits_a_terminal() -> Result<(), BoxError> {
         let secret = encode_link(SECRET, Zeroizing::new(vec![7; 32]));
         let drawn = picture(&link(&Keys::new(&secret)?, DAYS, QUOTA_MB)?)?;
-        assert!(link(&Keys::new(&secret)?, DAYS, LEAST_MB - 1).is_err());
         assert!(enough(LEAST_MB - 1).is_err() && enough(LEAST_MB).is_ok());
         let widths: Vec<usize> = drawn.lines().map(|l| l.chars().count()).collect();
         assert!(widths.iter().all(|w| *w <= 80 && Some(w) == widths.first()), "{widths:?}");

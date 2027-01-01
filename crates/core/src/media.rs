@@ -32,11 +32,10 @@ pub const MAX_PICTURE: usize = 64 << 20;
 
 /// A file a person has picked, unless it is bigger than `max` bytes: otherwise it would take all the memory.
 pub fn read_most(path: &Path, max: usize) -> Result<Vec<u8>> {
-    let gone = |_| ClientError::NotFound;
     let mut raw = Vec::new();
     // Counts what was really read: the declared size may be wrong.
     let file = crate::files::open_file(path)?;
-    file.take(max as u64 + 1).read_to_end(&mut raw).map_err(gone)?;
+    file.take(max as u64 + 1).read_to_end(&mut raw).map_err(crate::files::disk)?;
     if raw.len() > max { Err(ClientError::TooLarge) } else { Ok(raw) }
 }
 
@@ -77,9 +76,12 @@ fn ready(mut image: DynamicImage) -> Result<(Vec<u8>, Kind)> {
 
 /// The middle of a picture for the photo of a person: `FACE` × `FACE`, JPEG without metadata.
 pub fn prepare_face(raw: &[u8]) -> Result<Vec<u8>> {
-    let side = u32::from(FACE);
-    let image = decode(raw)?.resize_to_fill(side, side, FilterType::Triangle);
-    to_jpeg(&image, 64 << 10)
+    let (side, image) = (u32::from(FACE), decode(raw)?);
+    // Cut first: a long strip made as high as the photo would take gigabytes.
+    let (width, height) = (image.width(), image.height());
+    let least = width.min(height);
+    let middle = image.crop_imm((width - least) / 2, (height - least) / 2, least, least);
+    to_jpeg(&middle.resize_exact(side, side, FilterType::Triangle), 64 << 10)
 }
 
 /// Whether this is what `prepare_face` makes: one plain JPEG of that size and nothing else in the file. Somebody else's

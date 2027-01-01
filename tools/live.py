@@ -89,12 +89,19 @@ def quantiles(all_):
     return {"p50": at(.5), "p95": at(.95), "max": at(1)}
 
 
+def positive(text, least=1):
+    count = int(text)
+    if count < least:
+        raise argparse.ArgumentTypeError(f"at least {least}")
+    return count
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("mailbox", type=lambda p: pathlib.Path(p).resolve())
-    p.add_argument("--texts", type=int, default=20, help="messages one at a time in each direction")
-    p.add_argument("--burst", type=int, nargs="*", default=[100], help="this many messages in a row")
-    p.add_argument("--idle", type=int, default=0, help="this many seconds of silence")
+    p.add_argument("--texts", type=positive, default=20, help="messages one at a time in each direction")
+    p.add_argument("--burst", type=positive, nargs="*", default=[100], help="this many messages in a row")
+    p.add_argument("--idle", type=lambda text: positive(text, 0), default=0, help="this many seconds of silence")
     args = p.parse_args()
     # The database lies in memory: the disk speed has nothing to do with it.
     home = pathlib.Path(tempfile.mkdtemp(prefix="msgrlive-", dir="/dev/shm"))

@@ -798,10 +798,9 @@ fn unanswered(asked: &mut Vec<Instant>, quiet: Duration) -> Duration {
     asked.iter().map(Instant::elapsed).max().unwrap_or_default()
 }
 
-/// `DegradedUnreachable` is not here: a service whose descriptor one of six stores did not take, while five
-/// did, is called that too.
+/// `DegradedReachable` is not here: some of the stores have not taken the descriptor, but others have.
 fn hidden(state: Health) -> bool {
-    matches!(state, Health::Bootstrapping | Health::Recovering | Health::Broken | Health::Shutdown)
+    !matches!(state, Health::Running | Health::DegradedReachable)
 }
 
 fn launch(
@@ -1508,11 +1507,13 @@ mod tests {
         assert!(settings(&dir.0, &rules, &rules.bridges, std::slice::from_ref(&disguise)).is_ok());
         let pid = std::fs::read_to_string(dir.0.join("pid")).unwrap();
         let alive = || Path::new("/proc").join(pid.trim()).join("fd").read_dir().is_ok();
-        assert!(alive() || !cfg!(target_os = "linux"));
+        // Only there a process can be looked at like this.
+        let lives = || alive() || !cfg!(target_os = "linux");
+        assert!(lives());
         let now = Instant::now();
         let watched = gone(std::slice::from_mut(&mut disguise), false, now);
         let end = tokio::time::timeout(Duration::from_millis(300), watched).await;
-        assert!(end.is_err() && alive(), "the waiting itself closed the program");
+        assert!(end.is_err() && lives(), "the waiting itself closed the program");
         drop(disguise);
         for _ in 0..100 {
             if alive() {
@@ -1688,6 +1689,8 @@ mod tests {
         }
     }
 
+    // Elsewhere a directory can be neither opened like a file nor removed while it is open.
+    #[cfg(unix)]
     #[test]
     fn a_directory_removed_while_we_wait_is_made_again() {
         let dir = std::env::temp_dir().join(format!("msgr-held-{}", std::process::id()));

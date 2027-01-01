@@ -6,8 +6,9 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs::File;
 use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard};
 
+use msgr_guard::{Secret, Vault};
 use msgr_net::crypto::{Key, expand, fill_random, h384};
 use zeroize::Zeroizing;
 
@@ -27,7 +28,7 @@ pub(crate) struct Keyring {
 
 struct State {
     paths: [PathBuf; 2],
-    key: Key,
+    key: Arc<Vault>,
     /// Its parity says which of the two files is the current one.
     turn: u64,
     // shortcut: the whole table is written on every change, fine for thousands of waiting files.
@@ -64,19 +65,22 @@ pub(crate) fn sync_folder(path: &Path) -> Result<(), DbError> {
     if cfg!(unix) { done.map_err(disk) } else { Ok(()) }
 }
 
-fn table_key(key: &Key, noise: &[u8]) -> Result<Key, DbError> {
-    let both = Zeroizing::new([&key[..], &h384(&[noise]).0].concat());
-    Ok(expand(&both, &[b"msgr/v1/keyring"])?)
+fn table_key(key: &Vault, noise: &[u8]) -> Result<Key, DbError> {
+    let noise = h384(&[noise]).0;
+    Ok(key.with(|key| {
+        let both = Zeroizing::new([&key[..], &noise].concat());
+        expand(&both, &[b"msgr/v1/keyring"])
+    })?)
 }
 
 /// `None`: not ours, wiped, or the write was cut short.
-fn parse(raw: &[u8], key: &Key) -> Option<(u64, Files)> {
+fn parse(raw: &[u8], key: &Vault) -> Option<(u64, Files)> {
     let (noise, sealed) = raw.split_at_checked(NOISE)?;
     decode(&table_key(key, noise).ok()?, NAME, sealed).ok()
 }
 
 impl State {
-    fn new(db: &Path, key: &Key) -> Self {
+    fn new(db: &Path, key: &Arc<Vault>) -> Self {
         let (files, opened, gone) = (Files::new(), HashMap::new(), BTreeSet::new());
         Self {
             paths: beside(db),
@@ -89,6 +93,25 @@ impl State {
             stale: false,
             torn: false,
         }
+    }
+
+    /// What can be read of the two files, the newest last.
+    fn tables(&self) -> Result<Vec<(u64, Files)>, DbError> {
+        let mut all = Vec::new();
+        for path in &self.paths {
+            // Somebody else has put it there, and we would write over what it leads to.
+            if path.is_symlink() {
+                return Err(DbError::Io);
+            }
+            match std::fs::read(path) {
+                Ok(raw) => all.extend(parse(&raw, &self.key)),
+                Err(e) if e.kind() == ErrorKind::NotFound => {}
+                // The keys may well be there: better not to open at all than to drop their files.
+                Err(e) => return Err(disk(e)),
+            }
+        }
+        all.sort_by_key(|(turn, _)| *turn);
+        Ok(all)
     }
 
     /// The current file and the previous one.
@@ -157,7 +180,7 @@ impl State {
 
 impl Keyring {
     /// For a new database: nothing is on the disk until the first key.
-    pub fn new(db: &Path, key: &Key) -> Self {
+    pub fn new(db: &Path, key: &Arc<Vault>) -> Self {
         Self::of(State::new(db, key))
     }
 
@@ -165,18 +188,9 @@ impl Keyring {
         Self { state: Mutex::new(Some(state)), opening: Mutex::default() }
     }
 
-    pub fn load(db: &Path, key: &Key) -> Result<Self, DbError> {
+    pub fn load(db: &Path, key: &Arc<Vault>) -> Result<Self, DbError> {
         let mut state = State::new(db, key);
-        let mut all = Vec::new();
-        for path in &state.paths {
-            match std::fs::read(path) {
-                Ok(raw) => all.extend(parse(&raw, key)),
-                Err(e) if e.kind() == ErrorKind::NotFound => {}
-                // The keys may well be there: better not to open at all than to drop their files.
-                Err(e) => return Err(disk(e)),
-            }
-        }
-        all.sort_by_key(|(turn, _)| *turn);
+        let mut all = state.tables()?;
         let both = all.len() == 2;
         if let Some(last) = all.pop() {
             (state.turn, state.files) = last;
@@ -195,6 +209,18 @@ impl Keyring {
             state.stale = state.wipe_previous().is_err();
         }
         Ok(Self::of(state))
+    }
+
+    /// While the database was closed after a failure of the disk, another copy of the program may have used it.
+    pub fn catch_up(&self) -> Result<(), DbError> {
+        self.with(|s| {
+            // A table that was given up is one of our own.
+            let known = s.turn + u64::from(s.torn);
+            if let Some(newest) = s.tables()?.pop().filter(|(turn, _)| *turn > known) {
+                (s.turn, s.files) = newest;
+            }
+            Ok(())
+        })
     }
 
     fn lock(&self) -> Result<MutexGuard<'_, Option<State>>, DbError> {
@@ -279,14 +305,18 @@ mod tests {
         Zeroizing::new(random().unwrap())
     }
 
-    fn read(path: &Path, key: &Key) -> Option<(u64, Files)> {
+    fn main() -> Arc<Vault> {
+        Arc::new(Vault::of(&some()))
+    }
+
+    fn read(path: &Path, key: &Vault) -> Option<(u64, Files)> {
         parse(&std::fs::read(path).ok()?, key)
     }
 
     /// The folder was not synced, and the table given up for that could not be cut either.
     #[test]
     fn a_table_that_was_given_up_is_written_over() {
-        let (dir, key, one) = (people("keyring-torn", 0).0, some(), some());
+        let (dir, key, one) = (people("keyring-torn", 0).0, main(), some());
         let db = dir.0.join("db");
         let ring = Keyring::new(&db, &key);
         ring.add(1, one.clone()).unwrap();
@@ -305,7 +335,7 @@ mod tests {
     /// The disk has refused the key of an opening that failed, and then it works again.
     #[test]
     fn a_key_that_could_not_return_goes_with_the_next_one() {
-        let (dir, key) = (people("keyring-back", 0).0, some());
+        let (dir, key) = (people("keyring-back", 0).0, main());
         let db = dir.0.join("db");
         let ring = Keyring::new(&db, &key);
         ring.add(1, some()).unwrap();
@@ -332,7 +362,7 @@ mod tests {
 
     #[test]
     fn a_forgotten_key_is_on_the_disk_no_more() {
-        let (dir, key, one, two) = (people("keyring", 0).0, some(), some(), some());
+        let (dir, key, one, two) = (people("keyring", 0).0, main(), some(), some());
         let db = dir.0.join("db");
         let ring = Keyring::new(&db, &key);
         ring.forget(&[7]);
@@ -354,7 +384,7 @@ mod tests {
         ring.forget(&[1]);
         assert_eq!(ring.get(1), None);
         assert_eq!(Keyring::load(&db, &key).unwrap().all(), [2]);
-        assert_eq!(Keyring::load(&db, &some()).unwrap().all(), [0u64; 0], "another database");
+        assert_eq!(Keyring::load(&db, &main()).unwrap().all(), [0u64; 0], "another database");
         // The disk refuses for a while: what was deleted goes with the next change, what was opened stays.
         ring.add(4, one.clone()).unwrap();
         let next = beside(&db).into_iter().find(|p| read(p, &key).is_none()).unwrap();
@@ -374,7 +404,7 @@ mod tests {
     /// The disk takes the new table and refuses to wipe the previous one.
     #[test]
     fn a_previous_table_is_wiped_at_the_next_chance() {
-        let (dir, key) = (people("keyring-wipe", 0).0, some());
+        let (dir, key) = (people("keyring-wipe", 0).0, main());
         let db = dir.0.join("db");
         let ring = Keyring::new(&db, &key);
         ring.add(1, some()).unwrap();
@@ -414,7 +444,7 @@ mod tests {
 
     #[test]
     fn a_crash_leaves_one_whole_table() {
-        let (dir, key, one) = (people("keyring-crash", 0).0, some(), some());
+        let (dir, key, one) = (people("keyring-crash", 0).0, main(), some());
         let db = dir.0.join("db");
         let ring = Keyring::new(&db, &key);
         ring.add(1, one).unwrap();
@@ -445,5 +475,15 @@ mod tests {
         std::fs::remove_file(&beside(&db)[1]).unwrap();
         std::fs::create_dir(&beside(&db)[1]).unwrap();
         assert_eq!(Keyring::load(&db, &key).err(), Some(DbError::Io));
+        #[cfg(unix)]
+        {
+            std::fs::remove_dir(&beside(&db)[1]).unwrap();
+            std::os::unix::fs::symlink(db.with_extension("photo"), &beside(&db)[1]).unwrap();
+            assert_eq!(
+                Keyring::load(&db, &key).err(),
+                Some(DbError::Io),
+                "a link of somebody else"
+            );
+        }
     }
 }

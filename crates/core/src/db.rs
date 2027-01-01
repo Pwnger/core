@@ -9,8 +9,9 @@ use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::thread::JoinHandle;
 
-use argon2::{Algorithm, Argon2, Params, Version};
-use msgr_net::crypto::{Key, expand, open, random, seal};
+use argon2::{Algorithm, Argon2, Block, Params, Version};
+use msgr_guard::{Secret, Vault};
+use msgr_net::crypto::{Key, expand, fill_random, open, random, same, seal};
 use redb::{
     CompactionMode, Database, ReadOnlyTable, ReadableDatabase, ReadableTable, StorageError,
     TableDefinition, TransactionError,
@@ -20,7 +21,7 @@ use zeroize::Zeroizing;
 
 use crate::client::ClientError;
 use crate::keyring::{self, Keyring};
-use crate::model::{self as m, Settings, is_piece, is_raw};
+use crate::model::{self as m, is_piece, is_raw};
 
 const DATA: TableDefinition<'_, &[u8], &[u8]> = TableDefinition::new("data");
 /// The number is the record format: a program does not read records of another format and says so plainly.
@@ -33,7 +34,9 @@ const SECOND_SIZE: usize = 12 + 1 + 16;
 /// without such a password: otherwise its presence would give the password away.
 const SECOND_KEY: &[u8] = b"2";
 const SCREEN: &[u8] = b"3";
-pub(crate) const LOCKS: [&[u8]; 4] = [WRAP, SECOND, SECOND_KEY, SCREEN];
+/// The key under the password before this one, while the file may still hold it in the open.
+const OLD_WRAP: &[u8] = b"4";
+pub(crate) const LOCKS: [&[u8]; 5] = [WRAP, SECOND, SECOND_KEY, SCREEN, OLD_WRAP];
 /// So many mistakes in a row, and only the password opens the screen.
 const SLIPS: u32 = 5;
 const STEP: usize = 256;
@@ -106,29 +109,28 @@ impl From<crate::Error> for DbError {
 pub struct Name(pub(crate) [u8; 16]);
 
 /// The key of names. It comes from the seed: a backup brings the records with their names.
-type Names = OnceLock<Key>;
+type Names = OnceLock<Vault>;
 
 fn name(
     names: &Names,
     of: &[u8],
-    settings: impl FnOnce() -> Result<Option<Settings>, DbError>,
+    seed: impl FnOnce() -> Result<Option<Key>, DbError>,
 ) -> Result<Name, DbError> {
     let key = match names.get() {
         Some(key) => key,
         None => {
-            let seed = settings()?.ok_or(DbError::Damaged)?.seed;
-            let key = expand(&seed[..], &[b"msgr/v1/name"])?;
-            names.get_or_init(|| key)
+            let key = expand(&seed()?.ok_or(DbError::Damaged)?[..], &[b"msgr/v1/name"])?;
+            names.get_or_init(|| Vault::of(&key))
         }
     };
-    Ok(Name(*expand(&key[..], &[of])?))
+    Ok(Name(*key.with(|key| expand(key, &[of]))?))
 }
 
 pub struct Db {
     path: PathBuf,
     /// Empty while the database could not be opened again after a disk failure.
     db: Mutex<Option<Arc<Database>>>,
-    key: Key,
+    key: Arc<Vault>,
     names: Names,
     /// Passwords are changed one at a time: otherwise a second change would overwrite the first, although both succeeded.
     locks: Mutex<()>,
@@ -151,7 +153,7 @@ pub type Fresh = fn(&mut Tx<'_>, bool) -> Result<(), DbError>;
 
 /// What the password opened. Argon2 is computed once: the two cannot be told apart by the response time.
 enum Opened {
-    Ours(Key),
+    Ours(Vault),
     /// `pin`: it was a PIN and not a password.
     Coerced {
         lock: Lock,
@@ -163,7 +165,7 @@ enum Opened {
 /// The database salt and the key from the password.
 struct Lock {
     salt: [u8; 16],
-    key: Key,
+    key: Vault,
 }
 
 impl Lock {
@@ -171,24 +173,36 @@ impl Lock {
         Ok(Self { salt, key: password_key(password, &salt)? })
     }
 
-    fn wrap(&self, key: &Key) -> Result<Vec<u8>, DbError> {
+    /// For a record in the database.
+    fn key(&self) -> Key {
+        self.key.with(|key| Zeroizing::new(*key))
+    }
+
+    fn is(&self, key: Option<&Key>) -> bool {
+        key.is_some_and(|key| self.key.with(|own| same(own, &key[..])))
+    }
+
+    fn wrap(&self, key: &Vault) -> Result<Vec<u8>, DbError> {
         let nonce = random()?;
-        let sealed = seal(&self.key, nonce, WRAP, key.to_vec())?;
+        let sealed = self.key.with(|own| key.with(|key| seal(own, nonce, WRAP, key.to_vec())))?;
         Ok([&self.salt[..], &nonce, &sealed].concat())
     }
 
     /// The database key, if the password is the real one.
-    fn unwrap(&self, wrapped: &[u8]) -> Result<Key, DbError> {
+    fn unwrap(&self, wrapped: &[u8]) -> Result<Vault, DbError> {
         let (nonce, sealed) =
             wrapped.get(16..).and_then(|b| b.split_first_chunk()).ok_or(DbError::Damaged)?;
-        let raw = open(&self.key, *nonce, WRAP, sealed).map_err(|_| DbError::WrongPassword)?;
+        let raw = self
+            .key
+            .with(|key| open(key, *nonce, WRAP, sealed))
+            .map_err(|_| DbError::WrongPassword)?;
         let raw = Zeroizing::new(raw);
-        Ok(Zeroizing::new(raw.as_slice().try_into().map_err(|_| DbError::Damaged)?))
+        Ok(Vault::of(raw.as_slice().try_into().map_err(|_| DbError::Damaged)?))
     }
 
     fn unmark(&self, second: &[u8]) -> Option<bool> {
         let (nonce, sealed) = second.split_first_chunk()?;
-        Some(open(&self.key, *nonce, SECOND, sealed).ok()? == [1])
+        Some(self.key.with(|key| open(key, *nonce, SECOND, sealed)).ok()? == [1])
     }
 }
 
@@ -219,7 +233,7 @@ fn builder() -> redb::Builder {
 }
 
 /// Argon2id: 64 MiB, 3 passes, one thread (RFC 9106, the second recommended profile).
-fn password_key(password: &str, salt: &[u8]) -> Result<Key, DbError> {
+fn password_key(password: &str, salt: &[u8]) -> Result<Vault, DbError> {
     argon2id(password, salt, 64 * 1024, 3)
 }
 
@@ -229,13 +243,15 @@ pub(crate) fn argon2id(
     salt: &[u8],
     size: u32,
     passes: u32,
-) -> Result<Key, DbError> {
+) -> Result<Vault, DbError> {
     let params = Params::new(size, passes, 1, Some(32)).map_err(|_| DbError::Damaged)?;
-    let mut out = Zeroizing::new([0; 32]);
-    Argon2::new(Algorithm::Argon2id, Version::V0x13, params)
-        .hash_password_into(password.as_bytes(), salt, &mut out[..])
-        .map_err(|_| DbError::Damaged)?;
-    Ok(out)
+    // The library leaves its memory as it is, and the key can be computed from the end of it.
+    let mut work = Zeroizing::new(vec![Block::default(); params.block_count()]);
+    Vault::new(|out| {
+        Argon2::new(Algorithm::Argon2id, Version::V0x13, params)
+            .hash_password_into_with_memory(password.as_bytes(), salt, out, &mut **work)
+            .map_err(|_| DbError::Damaged)
+    })
 }
 
 fn salt(table: &impl ReadableTable<&'static [u8], &'static [u8]>) -> Result<[u8; 16], DbError> {
@@ -257,6 +273,18 @@ fn try_password(
             .ok_or(DbError::WrongPassword),
         other => other.map(Opened::Ours),
     }
+}
+
+type Data<'a> = redb::Table<'a, &'static [u8], &'static [u8]>;
+
+/// Whether this is the duress password.
+fn coerces(table: &Data<'_>, lock: &Lock) -> Result<bool, DbError> {
+    Ok(table.get(SECOND)?.is_some_and(|raw| lock.unmark(raw.value()).is_some()))
+}
+
+/// Whether this is the password.
+fn opens(table: &Data<'_>, lock: &Lock) -> Result<bool, DbError> {
+    Ok(lock.unwrap(table.get(WRAP)?.ok_or(DbError::Damaged)?.value()).is_ok())
 }
 
 impl Db {
@@ -281,6 +309,8 @@ impl Db {
         fresh: Fresh,
         first: impl FnOnce(&mut Tx<'_>) -> Result<(), DbError>,
     ) -> Result<Self, DbError> {
+        // Everything lies beside the database itself, not beside a link to it.
+        let path = &std::fs::canonicalize(path).unwrap_or_else(|_| path.to_owned());
         Self::make(path, &Lock::new(password, random()?)?, fresh, first, |draft, path| {
             // Somebody has it open: they would go on writing into a file that is set aside. Held until it is.
             let held = builder().open(path);
@@ -334,7 +364,7 @@ impl Db {
         fresh: Fresh,
         first: impl FnOnce(&mut Tx<'_>) -> Result<(), DbError>,
     ) -> Result<Self, DbError> {
-        let key = Zeroizing::new(random()?);
+        let key = Arc::new(Vault::new(|out| fill_random(out))?);
         let keys = Keyring::new(draft, &key);
         private().create_new(true).open(draft)?;
         let db = builder().create(draft).map_err(|e| match e {
@@ -387,13 +417,12 @@ impl Db {
         })?;
         let opened = try_password(&db.begin_read()?.open_table(DATA)?, password)?;
         let key = match opened {
-            Opened::Ours(key) => key,
+            Opened::Ours(key) => Arc::new(key),
             Opened::Coerced { lock, quiet, .. } => {
                 return replace(path, Some(Arc::new(db)), &lock, quiet, fresh);
             }
         };
         let db = Mutex::new(Some(Arc::new(db)));
-        let keys = Keyring::load(path, &key)?;
         // `set_aside` was interrupted: the keys of one-time files live as long as their copies.
         let alone = |p: &PathBuf| {
             p.extension().is_some_and(|e| e.as_encoded_bytes().starts_with(b"keys"))
@@ -402,7 +431,8 @@ impl Db {
         burn(put_aside(path).into_iter().filter(alone));
         // What was freed last time is not counted. With nothing to do this takes a fraction of a second.
         let freed = std::fs::metadata(path).map_or(0, |m| m.len()).into();
-        let new = Self {
+        let keys = Keyring::new(path, &key);
+        let mut new = Self {
             path: path.into(),
             db,
             key,
@@ -416,6 +446,10 @@ impl Db {
             slips: AtomicU32::new(0),
             replaced: false,
         };
+        let _ = new.forget_old_passwords(true);
+        // Not before: while the database was closed, another copy of the program could add a file. From here on it is ours.
+        new.has(WRAP)?;
+        new.keys = Keyring::load(path, &new.key)?;
         new.shrink();
         Ok(new)
     }
@@ -476,8 +510,8 @@ impl Db {
         // Close first: only one can open the file. If it fails, the next call will try.
         *slot = None;
         // Another database could have turned up under the same name: our key would spoil it.
-        *slot =
-            builder().open(&self.path).ok().filter(|db| self.ours(db) == Ok(true)).map(Arc::new);
+        let ours = |db: &Database| self.ours(db) == Ok(true) && self.keys.catch_up().is_ok();
+        *slot = builder().open(&self.path).ok().filter(ours).map(Arc::new);
         slot.is_some()
     }
 
@@ -486,7 +520,7 @@ impl Db {
             let (k, v) = entry?;
             // Pieces of files have keys of their own.
             if ![WRAP, SECOND].contains(&k.value()) && !is_raw(k.value()) {
-                return Ok(unseal(&self.key, k.value(), v.value()).is_ok());
+                return Ok(unseal(&*self.key, k.value(), v.value()).is_ok());
             }
         }
         Ok(false)
@@ -504,7 +538,7 @@ impl Db {
     }
 
     /// The duress password was given: the database is gone, whatever was being asked for at that moment.
-    fn ours_or_erase(&self, opened: Opened) -> Result<Key, DbError> {
+    fn ours_or_erase(&self, opened: Opened) -> Result<Vault, DbError> {
         match opened {
             Opened::Ours(key) => Ok(key),
             Opened::Coerced { lock, quiet, pin } => {
@@ -516,7 +550,7 @@ impl Db {
                 if pin {
                     // What has just been typed is the PIN there too, or the next question would look different.
                     let _ = new.write::<_, DbError>(|t| {
-                        t.put(SCREEN, &Screen { pin: Some(lock.key.clone()), ..Screen::default() })
+                        t.put(SCREEN, &Screen { pin: Some(lock.key()), ..Screen::default() })
                     });
                 }
                 Err(DbError::Erased)
@@ -524,71 +558,107 @@ impl Db {
         }
     }
 
-    /// Whether `path` names this very database or a file of its keys, even one that is not there yet.
-    /// Unsure means yes: writing there would destroy it.
+    /// Whether `path` names this very database, a file of its keys or a place where an earlier one is put, even one that is
+    /// not there yet. Unsure means yes: writing there would destroy it, or it would be erased together with them.
     pub(crate) fn is_at(&self, path: &Path) -> bool {
-        let Ok(own) = self.path.canonicalize() else { return true };
+        // There are disks that do not tell capitals from small letters. Sign by sign and through the capitals: one Greek letter
+        // has two small ones.
+        let low = |p: &Path| {
+            let text = p.to_string_lossy();
+            let signs = text.chars().flat_map(char::to_uppercase).flat_map(char::to_lowercase);
+            PathBuf::from(signs.collect::<String>())
+        };
+        let Ok(own) = self.path.canonicalize().map(|own| low(&own)) else { return true };
         let named = || Some(folder(path).canonicalize().ok()?.join(path.file_name()?));
-        let same = |p: PathBuf| p == own || keyring::beside(&own).contains(&p);
+        let same = |p: PathBuf| {
+            let p = low(&p);
+            let aside = || p.parent() == own.parent() && is_aside(&own, &p);
+            p == own || keyring::beside(&own).contains(&p) || aside()
+        };
         // A link leads to the file, but it is the link that has a name in this folder.
         path.canonicalize().is_ok_and(same) || named().is_some_and(same)
     }
 
+    #[cfg(test)]
+    pub(crate) fn key(&self) -> &Vault {
+        &self.key
+    }
+
+    #[cfg(test)]
+    pub(crate) fn names(&self) -> &Vault {
+        self.names.get().unwrap()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn password_key(&self, password: &str) -> Vault {
+        password_key(password, &self.read(salt).unwrap()).unwrap()
+    }
+
     pub(crate) fn name(&self, of: &[u8]) -> Result<Name, DbError> {
-        name(&self.names, of, || self.get(m::SETTINGS))
+        name(&self.names, of, || self.get(m::SEED))
     }
 
     pub fn change_password(&self, old: &str, new: &str) -> Result<(), DbError> {
         let _one = self.locks.lock();
         let key = self.unlock(old)?;
         let tx = self.begin(Database::begin_write)?;
-        let old;
         {
             let mut table = tx.open_table(DATA)?;
             // The salt is the old one: the mark also rests on it, and we do not know its password.
             let lock = Lock::new(new, salt(&table)?)?;
-            if table.get(SECOND)?.is_some_and(|raw| lock.unmark(raw.value()).is_some()) {
+            let screen = table.get(SCREEN)?;
+            let screen =
+                screen.map(|raw| decode::<Screen>(&key, SCREEN, raw.value())).transpose()?;
+            if coerces(&table, &lock)? || lock.is(screen.and_then(|s| s.duress).as_ref()) {
                 return Err(DbError::SamePassword);
             }
-            old = table.insert(WRAP, &lock.wrap(&key)?[..])?.map(|raw| raw.value().to_vec());
+            let old = table.insert(WRAP, &lock.wrap(&key)?[..])?.map(|raw| raw.value().to_vec());
+            let old = old.as_deref().and_then(|old| old.get(16..)).ok_or(DbError::Damaged)?;
+            // Those that could not be wiped yet wait on.
+            let all = table.get(OLD_WRAP)?;
+            let all = all.map(|raw| decode::<Vec<Vec<u8>>>(&key, OLD_WRAP, raw.value()));
+            let mut all = all.transpose()?.unwrap_or_default();
+            all.push(old.to_vec());
+            table.insert(OLD_WRAP, &encode(&key, OLD_WRAP, &all)?[..])?;
         }
         tx.commit()?;
-        // The password has changed, whatever becomes of the wiping.
-        let _ = old.and_then(|old| self.wipe(old.get(16..)?).ok());
+        // The password has changed, whatever becomes of the wiping: if it fails, the next start does it.
+        let _ = self.forget_old_passwords(false);
         Ok(())
     }
 
-    /// Freed pages of the file still hold the key of the database under the old password.
-    fn wipe(&self, old: &[u8]) -> Result<(), DbError> {
-        const PART: usize = 1 << 20;
+    /// Freed pages of the file still hold the key of the database under the old passwords. `alone`: nobody uses the database
+    /// yet, and it may be closed for a while.
+    fn forget_old_passwords(&self, alone: bool) -> Result<(), DbError> {
+        let Some(old) = self.get::<Vec<Vec<u8>>>(OLD_WRAP)? else { return Ok(()) };
         // The commit before the last is there for a crash: it must not lead to a page that is wiped.
         self.write::<_, DbError>(|t| {
             let new = t.table.get(WRAP)?.ok_or(DbError::Damaged)?.value().to_vec();
             t.set(WRAP, &new)
         })?;
-        // While it is open, nobody else writes.
-        let _still = self.begin(Database::begin_write)?;
-        let io = |_| DbError::Io;
-        let mut file = File::options().read(true).write(true).open(&self.path).map_err(io)?;
-        let (mut part, mut at) = (Vec::with_capacity(PART + old.len()), 0);
-        loop {
-            file.seek(SeekFrom::Start(at)).map_err(io)?;
-            part.clear();
-            let got = (&mut file).take((PART + old.len()) as u64).read_to_end(&mut part);
-            let got = got.map_err(io)?;
-            for (i, _) in part.windows(old.len()).enumerate().filter(|(_, w)| *w == old) {
-                file.seek(SeekFrom::Start(at + i as u64)).map_err(io)?;
-                file.write_all(&vec![0; old.len()]).map_err(io)?;
-            }
-            if got <= PART {
-                return file.sync_all().map_err(io);
-            }
-            at += PART as u64;
+        if alone {
+            // Windows lets nobody touch the file of an open database. The next look into it opens it again.
+            *self.db.lock().map_err(|_| DbError::Io)? = None;
+            wipe(&self.path, &old)?;
+        } else {
+            // While it is open, nobody else writes.
+            let _still = self.begin(Database::begin_write)?;
+            wipe(&self.path, &old)?;
         }
+        self.forgotten(&old)
+    }
+
+    /// While the database was closed, another copy of the program could change the password once more.
+    fn forgotten(&self, wiped: &[Vec<u8>]) -> Result<(), DbError> {
+        self.write(|t| {
+            let mut left: Vec<Vec<u8>> = t.get(OLD_WRAP)?.unwrap_or_default();
+            left.retain(|one| !wiped.contains(one));
+            if left.is_empty() { t.del(OLD_WRAP) } else { t.put(OLD_WRAP, &left) }
+        })
     }
 
     /// One at a time: two duress passwords at once would each put a new database in place.
-    fn unlock(&self, password: &str) -> Result<Key, DbError> {
+    fn unlock(&self, password: &str) -> Result<Vault, DbError> {
         if self.erased.load(Ordering::Relaxed) {
             return Err(DbError::Erased);
         }
@@ -610,9 +680,9 @@ impl Db {
         {
             let screen = self.screen()?;
             let lock = Lock::new(typed, self.read(salt)?)?;
-            if screen.pin.as_ref() == Some(&lock.key) {
+            if lock.is(screen.pin.as_ref()) {
                 result = Ok(());
-            } else if screen.duress.as_ref() == Some(&lock.key) {
+            } else if lock.is(screen.duress.as_ref()) {
                 return self.ours_or_erase(Opened::Coerced { lock, quiet, pin: true }).map(|_| ());
             }
         }
@@ -626,9 +696,9 @@ impl Db {
         Ok(self.get(SCREEN)?.unwrap_or_default())
     }
 
-    /// A PIN is a few digits, fewer than any password has: so it is never one of the two. The one under duress goes with it.
+    /// The PIN under duress goes with it.
     pub fn set_pin(&self, password: &str, pin: Option<&str>) -> Result<(), DbError> {
-        self.change_screen(password, pin, |screen, pin| {
+        self.change_screen(password, pin, coerces, |screen, pin| {
             if pin.is_none() {
                 screen.duress = None;
             }
@@ -637,7 +707,7 @@ impl Db {
     }
 
     pub fn set_duress_pin(&self, password: &str, pin: Option<&str>) -> Result<(), DbError> {
-        self.change_screen(password, pin, |screen, pin| {
+        self.change_screen(password, pin, opens, |screen, pin| {
             // A finger is easier to force than a PIN. It can be let again.
             screen.finger &= pin.is_none();
             screen.duress = pin;
@@ -648,13 +718,19 @@ impl Db {
         &self,
         password: &str,
         pin: Option<&str>,
+        other: fn(&Data<'_>, &Lock) -> Result<bool, DbError>,
         change: impl FnOnce(&mut Screen, Option<Key>),
     ) -> Result<(), DbError> {
         let _one = self.locks.lock();
         self.unlock(password)?;
         self.write(|t| {
             let salt = salt(&t.table)?;
-            let pin = pin.map(|pin| password_key(pin, &salt)).transpose()?;
+            let lock = pin.map(|pin| Lock::new(pin, salt)).transpose()?;
+            // The passwords are tried first, and one of them may be as short as a PIN.
+            if lock.as_ref().map_or(Ok(false), |lock| other(&t.table, lock))? {
+                return Err(DbError::SamePassword);
+            }
+            let pin = lock.map(|lock| lock.key());
             let mut screen: Screen = t.get(SCREEN)?.unwrap_or_default();
             change(&mut screen, pin);
             if screen.pin.is_none() && screen.duress.is_some() {
@@ -708,10 +784,11 @@ impl Db {
                 return t.put(SECOND_KEY, &None::<Key>);
             };
             let lock = Lock::new(second, salt(&t.table)?)?;
-            if lock.unwrap(t.table.get(WRAP)?.ok_or(DbError::Damaged)?.value()).is_ok() {
+            let pin = t.get::<Screen>(SCREEN)?.and_then(|screen| screen.pin);
+            if opens(&t.table, &lock)? || lock.is(pin.as_ref()) {
                 return Err(DbError::SamePassword);
             }
-            t.put(SECOND_KEY, &Some(lock.key))?;
+            t.put(SECOND_KEY, &Some(lock.key()))?;
             // As with a PIN under duress.
             if let Some(screen) = t.get::<Screen>(SCREEN)?.filter(|screen| screen.finger) {
                 t.put(SCREEN, &Screen { finger: false, ..screen })?;
@@ -733,7 +810,7 @@ impl Db {
         let tx = self.begin(Database::begin_write)?;
         let (out, gone, changed) = {
             let table = tx.open_table(DATA).map_err(DbError::from)?;
-            let (key, names, freed, keys) = (&self.key, &self.names, &self.freed, &self.keys);
+            let (key, names, freed, keys) = (&*self.key, &self.names, &self.freed, &self.keys);
             let mut t = Tx { table, key, names, freed, keys, gone: Vec::new(), changed: false };
             let out = f(&mut t)?;
             (out, t.gone, t.changed)
@@ -758,7 +835,7 @@ impl Db {
     }
 
     pub fn get<T: DeserializeOwned>(&self, key: &[u8]) -> Result<Option<T>, DbError> {
-        self.read(|t| t.get(key)?.map(|v| decode(&self.key, key, v.value())).transpose())
+        self.read(|t| t.get(key)?.map(|v| decode(&*self.key, key, v.value())).transpose())
     }
 
     pub(crate) fn has(&self, key: &[u8]) -> Result<bool, DbError> {
@@ -779,7 +856,7 @@ impl Db {
 
     /// All records whose key starts with `prefix`, in key order.
     pub fn scan<T: DeserializeOwned>(&self, prefix: &[u8]) -> Result<Vec<(Vec<u8>, T)>, DbError> {
-        self.read(|t| scan(t, &self.key, prefix, prefix))
+        self.read(|t| scan(t, &*self.key, prefix, prefix))
     }
 
     pub fn keys(&self, prefix: &[u8]) -> Result<Vec<Vec<u8>>, DbError> {
@@ -793,7 +870,7 @@ impl Db {
         limit: usize,
     ) -> Result<Vec<(Vec<u8>, T)>, DbError> {
         let end = [prefix, &[0xff; 16]].concat();
-        self.read(|t| last(t, &self.key, prefix, &end, limit))
+        self.read(|t| last(t, &*self.key, prefix, &end, limit))
     }
 
     /// Goes over the records one by one: all of them together may not fit into memory.
@@ -808,7 +885,7 @@ impl Db {
             if !k.value().starts_with(prefix) {
                 break;
             }
-            f(k.value(), decode(&self.key, k.value(), v.value())?);
+            f(k.value(), decode(&*self.key, k.value(), v.value())?);
         }
         Ok(())
     }
@@ -834,7 +911,10 @@ fn replace(
 ) -> Result<Db, DbError> {
     let aside = put_aside(path);
     // Open before the swap: after it this name belongs to the new database.
-    let open = |p: &Path| File::options().read(true).write(true).open(p).ok();
+    let open = |p: &Path| {
+        let file = (!p.is_symlink()).then(|| File::options().read(true).write(true).open(p));
+        file?.ok()
+    };
     let here = with_keys(path.to_owned());
     let mut files: Vec<_> = aside.iter().cloned().chain(here).filter_map(|p| open(&p)).collect();
     // The small ones first: they hold the keys of one-time files and drafts. The key of the database lies
@@ -909,6 +989,8 @@ pub(crate) fn overwrite(mut file: File, sparse: bool) -> std::io::Result<()> {
     done
 }
 
+const OLD: std::ops::RangeInclusive<u32> = 1..=9999;
+
 /// The database that was set aside as `old`. A name in use by any of its three files is not free: an
 /// interrupted attempt may have left the files of keys alone.
 fn old_name(db: &Path, n: u32) -> PathBuf {
@@ -927,7 +1009,7 @@ fn set_aside(db: &Path) -> std::io::Result<Option<PathBuf>> {
         return Ok(None);
     }
     let free = |p: &PathBuf| with_keys(p.clone()).all(|p| matches!(p.try_exists(), Ok(false)));
-    let old = (1..10_000).map(|n| old_name(db, n)).find(free);
+    let old = OLD.map(|n| old_name(db, n)).find(free);
     let old = old.ok_or(std::io::ErrorKind::AlreadyExists)?;
     shift(db, &old).map(|()| Some(old))
 }
@@ -955,9 +1037,38 @@ fn shift(db: &Path, new: &Path) -> std::io::Result<()> {
     moved
 }
 
+/// Overwrites with zeros everything that equals one of these. They are of one length.
+fn wipe(path: &Path, old: &[Vec<u8>]) -> Result<(), DbError> {
+    const PART: usize = 1 << 20;
+    let size = old.first().map_or(0, Vec::len);
+    if size == 0 {
+        return Ok(());
+    }
+    let io = |_| DbError::Io;
+    let mut file = File::options().read(true).write(true).open(path).map_err(io)?;
+    let (mut part, mut at) = (Vec::with_capacity(PART + size), 0);
+    loop {
+        file.seek(SeekFrom::Start(at)).map_err(io)?;
+        part.clear();
+        let got = (&mut file).take((PART + size) as u64).read_to_end(&mut part).map_err(io)?;
+        let found = |w: &[u8]| old.iter().any(|old| old == w);
+        for (i, _) in part.windows(size).enumerate().filter(|(_, w)| found(w)) {
+            file.seek(SeekFrom::Start(at + i as u64)).map_err(io)?;
+            file.write_all(&vec![0; size]).map_err(io)?;
+        }
+        if got <= PART {
+            return file.sync_all().map_err(io);
+        }
+        at += PART as u64;
+    }
+}
+
 fn burn(keys: impl IntoIterator<Item = PathBuf>) {
     for key in keys {
-        let _ = File::options().read(true).write(true).open(&key).and_then(erase);
+        // Behind a link there is a file of the person, not ours.
+        if !key.is_symlink() {
+            let _ = File::options().read(true).write(true).open(&key).and_then(erase);
+        }
         let _ = std::fs::remove_file(key);
     }
 }
@@ -965,13 +1076,25 @@ fn burn(keys: impl IntoIterator<Item = PathBuf>) {
 /// Erases a database with its keys and everything that was once set aside from it. Nobody may have it open. On flash memory
 /// copies of pages can survive even that; only the password protects them.
 pub(crate) fn destroy(path: &Path) -> Result<(), DbError> {
-    if matches!(builder().open(path), Err(redb::DatabaseError::DatabaseAlreadyOpen)) {
+    // Held until its own turn comes: nobody can open it while the others are being erased.
+    let held = builder().open(path);
+    if matches!(held, Err(redb::DatabaseError::DatabaseAlreadyOpen)) {
         return Err(DbError::Busy);
     }
-    let mut files: Vec<_> = put_aside(path).into_iter().chain(with_keys(path.to_owned())).collect();
+    // Everything lies beside the database itself, not beside a link to it.
+    let link = path;
+    let path = &std::fs::canonicalize(path).unwrap_or_else(|_| path.to_owned());
+    // Nothing is erased before all of it has been found: "nothing is left" must be true.
+    let aside = find_aside(path).into_iter().collect::<std::io::Result<Vec<_>>>()?;
+    let mut files: Vec<_> = aside.into_iter().chain(with_keys(path.to_owned())).collect();
     // The keys first: interrupted after them, it leaves nothing that could be read.
     files.sort_by_key(|p| std::fs::metadata(p).map_or(0, |m| m.len()));
-    burn(files.iter().cloned());
+    burn(files.iter().filter(|p| *p != path).cloned());
+    drop(held);
+    burn([path.clone()]);
+    if link.is_symlink() {
+        std::fs::remove_file(link)?;
+    }
     let _ = File::open(folder(path)).map(|dir| dir.sync_all());
     let gone = files.iter().all(|p| matches!(p.try_exists(), Ok(false)));
     if gone { Ok(()) } else { Err(DbError::Io) }
@@ -991,22 +1114,40 @@ pub(crate) fn folder(path: &Path) -> &Path {
     path.parent().filter(|dir| !dir.as_os_str().is_empty()).unwrap_or(Path::new("."))
 }
 
-/// Everything that `set_aside` put away, even the files of keys that were left alone, and the drafts that a power cut during
-/// a creation has left.
-fn put_aside(db: &Path) -> Vec<PathBuf> {
-    let ours = |p: &Path| {
-        let tail = p.file_name()?.to_str()?.strip_prefix(db.file_name()?.to_str()?)?;
-        let tail = tail.trim_end_matches(".keys0").trim_end_matches(".keys1").strip_prefix('.')?;
-        let old = tail
-            .strip_prefix("old")
-            .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
-        let draft = tail
-            .strip_suffix(".new")
-            .is_some_and(|n| n.len() == 16 && n.bytes().all(|b| b.is_ascii_hexdigit()));
-        (old || draft).then_some(())
+/// Whether the name of `path` is one that we give to an earlier database, to a draft or to the keys of either.
+fn is_aside(db: &Path, path: &Path) -> bool {
+    let tail = || {
+        // Not as text: the name of the database may be none.
+        let (name, db) = (path.file_name()?.as_encoded_bytes(), db.file_name()?.as_encoded_bytes());
+        let tail = std::str::from_utf8(name.strip_prefix(db)?).ok()?;
+        let keys = [".keys0", ".keys1"].into_iter().find_map(|keys| tail.strip_suffix(keys));
+        keys.unwrap_or(tail).strip_prefix('.')
     };
-    let near = std::fs::read_dir(folder(db)).ok().into_iter().flatten();
-    near.flatten().map(|entry| entry.path()).filter(|p| ours(p).is_some()).collect()
+    let Some(tail) = tail() else { return false };
+    // Only names that are really given: a copy with a date in its name belongs to the person.
+    let number = tail.strip_prefix("old").and_then(|n| n.parse::<u32>().ok());
+    let old = number.is_some_and(|n| OLD.contains(&n) && tail == format!("old{n}"));
+    let draft = tail.strip_suffix(".new").is_some_and(|n| {
+        n.len() == 16 && n.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+    });
+    old || draft
+}
+
+/// Everything that `set_aside` put away, even the files of keys that were left alone, and the drafts that a power cut during
+/// a creation has left. An error stands for what could not be seen.
+fn find_aside(db: &Path) -> Vec<std::io::Result<PathBuf>> {
+    let near = match std::fs::read_dir(folder(db)) {
+        Ok(near) => near,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Vec::new(),
+        Err(e) => return vec![Err(e)],
+    };
+    let near = near.map(|entry| entry.map(|entry| entry.path()));
+    near.filter(|p| p.as_ref().map_or(true, |p| is_aside(db, p))).collect()
+}
+
+/// The same, as far as it can be seen.
+fn put_aside(db: &Path) -> Vec<PathBuf> {
+    find_aside(db).into_iter().flatten().collect()
 }
 
 /// Gives the finished database its name, never replacing a file that already exists.
@@ -1034,7 +1175,7 @@ pub(crate) fn private() -> std::fs::OpenOptions {
 
 fn scan<T: DeserializeOwned>(
     table: &impl ReadableTable<&'static [u8], &'static [u8]>,
-    key: &Key,
+    key: &impl Secret,
     prefix: &[u8],
     from: &[u8],
 ) -> Result<Vec<(Vec<u8>, T)>, DbError> {
@@ -1052,7 +1193,7 @@ fn scan<T: DeserializeOwned>(
 /// The last `limit` records before `end` or at it, in their order.
 fn last<T: DeserializeOwned>(
     table: &impl ReadableTable<&'static [u8], &'static [u8]>,
-    key: &Key,
+    key: &impl Secret,
     from: &[u8],
     end: &[u8],
     limit: usize,
@@ -1081,7 +1222,11 @@ fn keys(
     Ok(out)
 }
 
-pub(crate) fn encode<T: Serialize>(key: &Key, name: &[u8], value: &T) -> Result<Vec<u8>, DbError> {
+pub(crate) fn encode<T: Serialize>(
+    key: &impl Secret,
+    name: &[u8],
+    value: &T,
+) -> Result<Vec<u8>, DbError> {
     let nonce = random()?;
     // Spare room in the size, so that buffer growth does not leave unwiped copies in memory.
     let size = postcard::experimental::serialized_size(value).map_err(|_| DbError::Damaged)?;
@@ -1090,16 +1235,16 @@ pub(crate) fn encode<T: Serialize>(key: &Key, name: &[u8], value: &T) -> Result<
     let mut plain = postcard::to_extend(value, plain).map_err(|_| DbError::Damaged)?;
     plain.resize(plain.len().next_multiple_of(STEP), 0);
     // The record name is part of the check: values cannot be swapped.
-    Ok([&nonce[..], &seal(key, nonce, name, plain)?].concat())
+    Ok([&nonce[..], &key.with(|key| seal(key, nonce, name, plain))?].concat())
 }
 
-fn unseal(key: &Key, name: &[u8], raw: &[u8]) -> Result<Zeroizing<Vec<u8>>, DbError> {
+fn unseal(key: &impl Secret, name: &[u8], raw: &[u8]) -> Result<Zeroizing<Vec<u8>>, DbError> {
     let (nonce, ct) = raw.split_first_chunk().ok_or(DbError::Damaged)?;
-    Ok(Zeroizing::new(open(key, *nonce, name, ct)?))
+    Ok(Zeroizing::new(key.with(|key| open(key, *nonce, name, ct))?))
 }
 
 pub(crate) fn decode<T: DeserializeOwned>(
-    key: &Key,
+    key: &impl Secret,
     name: &[u8],
     raw: &[u8],
 ) -> Result<T, DbError> {
@@ -1111,7 +1256,7 @@ pub(crate) fn decode<T: DeserializeOwned>(
 
 pub(crate) struct View<'a> {
     table: &'a ReadOnlyTable<&'static [u8], &'static [u8]>,
-    key: &'a Key,
+    key: &'a Vault,
 }
 
 impl View<'_> {
@@ -1131,7 +1276,7 @@ impl View<'_> {
 
 pub struct Tx<'a> {
     table: redb::Table<'a, &'static [u8], &'static [u8]>,
-    key: &'a Key,
+    key: &'a Vault,
     names: &'a Names,
     freed: &'a AtomicU64,
     pub(crate) keys: &'a Keyring,
@@ -1211,7 +1356,7 @@ impl Tx<'_> {
             return Err(DbError::Damaged);
         }
         let nonce = random()?;
-        self.set(key, &[&nonce[..], &seal(self.key, nonce, key, plain)?].concat())
+        self.set(key, &[&nonce[..], &self.key.with(|own| seal(own, nonce, key, plain))?].concat())
     }
 
     pub fn del(&mut self, key: &[u8]) -> Result<(), DbError> {
@@ -1224,7 +1369,7 @@ impl Tx<'_> {
     }
 
     pub(crate) fn name(&self, of: &[u8]) -> Result<Name, DbError> {
-        name(self.names, of, || self.get(m::SETTINGS))
+        name(self.names, of, || self.get(m::SEED))
     }
 
     pub fn scan<T: DeserializeOwned>(&self, prefix: &[u8]) -> Result<Vec<(Vec<u8>, T)>, DbError> {
@@ -1300,6 +1445,42 @@ mod tests {
         std::fs::remove_dir(&keys[1]).unwrap();
     }
 
+    /// The disk failed, and until it was back another copy of the program had the database.
+    #[test]
+    fn what_another_copy_did_meanwhile_stays() {
+        let p = path("meanwhile");
+        let db = Db::create(&p, "pw", none, |t| t.put(b"a0", &7u8)).unwrap();
+        db.keys.add(1, Key::new([1; 32])).unwrap();
+        db.unplug();
+        db.plug();
+        let other = Db::open(&p, "pw", none).unwrap();
+        other.keys.add(2, Key::new([2; 32])).unwrap();
+        drop(other);
+        assert_eq!(db.get::<u8>(b"a0").unwrap(), Some(7));
+        db.keys.add(3, Key::new([3; 32])).unwrap();
+        assert_eq!(db.keys.all(), [1, 2, 3]);
+        drop(db);
+        assert_eq!(Db::open(&p, "pw", none).unwrap().keys.all(), [1, 2, 3]);
+        for file in keyring::beside(&p).iter().chain([&p]) {
+            std::fs::remove_file(file).unwrap();
+        }
+    }
+
+    /// Only the keys that were wiped are forgotten.
+    #[test]
+    fn a_password_changed_meanwhile_is_wiped_too() {
+        let p = path("once-more");
+        // Not an array: that one is written without its length.
+        let both = Vec::from([vec![1u8], vec![2]]);
+        let db = Db::create(&p, "pw", none, |t| t.put(OLD_WRAP, &both)).unwrap();
+        db.forgotten(&[vec![1]]).unwrap();
+        assert_eq!(db.get::<Vec<Vec<u8>>>(OLD_WRAP).unwrap(), Some(vec![vec![2]]));
+        db.forgotten(&[vec![2]]).unwrap();
+        assert!(!db.has(OLD_WRAP).unwrap());
+        drop(db);
+        std::fs::remove_file(&p).unwrap();
+    }
+
     /// Opened by a link to it: the keys lie beside the file itself.
     #[cfg(unix)]
     #[test]
@@ -1362,6 +1543,13 @@ mod tests {
     #[test]
     fn old_password_leaves_nothing_in_the_file() {
         let p = path("wiped");
+        // Windows lets nobody read the file of an open database, nor wipe it: that is left to the next start.
+        let again = |db: Db, password: &str| {
+            drop(db);
+            if cfg!(windows) {
+                drop(Db::open(&p, password, none).unwrap());
+            }
+        };
         let db = Db::create(&p, "seen by others", none, |t| t.put(b"a", &1u8)).unwrap();
         let old =
             db.read(|t| Ok::<_, DbError>(t.get(WRAP)?.unwrap().value()[16..].to_vec())).unwrap();
@@ -1369,24 +1557,62 @@ mod tests {
             let raw = std::fs::read(&p).unwrap();
             raw.windows(old.len()).filter(|w| *w == old).count()
         };
-        for n in 0..50u8 {
-            db.write::<_, DbError>(|t| t.put(b"wrap 6", &vec![n; 3000])).unwrap();
-        }
-        assert!(copies() > 1, "freed pages keep it");
-        db.change_password("seen by others", "new").unwrap();
-        assert_eq!(copies(), 0);
-        // As after a crash: the file of a database that is still open.
-        let crashed = path("wiped-crash");
-        std::fs::copy(&p, &crashed).unwrap();
-        let raw = Database::open(&crashed).unwrap();
-        assert!(raw.begin_read().unwrap().open_table(DATA).unwrap().get(WRAP).unwrap().is_some());
-        drop(raw);
+        // So many free pages that the next writes do not fill them all.
+        let fill = |db: &Db| {
+            for n in 0..50u8 {
+                db.write::<_, DbError>(|t| t.put(b"wrap 6", &vec![n; 3000])).unwrap();
+            }
+        };
+        fill(&db);
         drop(db);
+        assert!(copies() > 1, "freed pages keep it");
+        let db = Db::open(&p, "seen by others", none).unwrap();
+        db.change_password("seen by others", "new").unwrap();
+        assert_eq!(db.has(OLD_WRAP).unwrap(), cfg!(windows));
+        again(db, "new");
+        assert_eq!(copies(), 0);
+        let db = Db::open(&p, "new", none).unwrap();
+        // Cut off before the end: the next start wipes the rest, or the next change.
+        let cut_off = |db: &Db| {
+            fill(db);
+            let old = db.read(|t| Ok::<_, DbError>(t.get(WRAP)?.unwrap().value()[16..].to_vec()));
+            let old = old.unwrap();
+            db.write::<_, DbError>(|t| t.put(OLD_WRAP, &vec![old.clone()])).unwrap();
+            db.write::<_, DbError>(|t| {
+                let wrap = Lock::new("new", salt(&t.table)?)?.wrap(&db.key)?;
+                t.set(WRAP, &wrap)
+            })
+            .unwrap();
+            old
+        };
+        let left = |old: &[u8]| std::fs::read(&p).unwrap().windows(old.len()).any(|w| w == old);
+        let first = cut_off(&db);
+        drop(db);
+        assert!(left(&first));
+        let db = Db::open(&p, "new", none).unwrap();
+        assert!(!db.has(OLD_WRAP).unwrap());
+        drop(db);
+        assert!(!left(&first));
+        let db = Db::open(&p, "new", none).unwrap();
+        let second = cut_off(&db);
+        db.change_password("new", "newer").unwrap();
+        db.change_password("newer", "new").unwrap();
+        again(db, "new");
+        assert!(!left(&second));
+        // As after a crash: the file of a database that is still open.
+        #[cfg(unix)]
+        {
+            let (db, crashed) = (Db::open(&p, "new", none).unwrap(), path("wiped-crash"));
+            assert!(!db.has(OLD_WRAP).unwrap());
+            std::fs::copy(&p, &crashed).unwrap();
+            let raw = Database::open(&crashed).unwrap();
+            let table = raw.begin_read().unwrap().open_table(DATA).unwrap();
+            assert!(table.get(WRAP).unwrap().is_some());
+            std::fs::remove_file(crashed).unwrap();
+        }
         assert!(Database::open(&p).unwrap().check_integrity().unwrap());
         assert_eq!(Db::open(&p, "new", none).unwrap().get::<u8>(b"a").unwrap(), Some(1));
-        for p in [p, crashed] {
-            std::fs::remove_file(p).unwrap();
-        }
+        std::fs::remove_file(p).unwrap();
     }
 
     fn none(t: &mut Tx<'_>, quiet: bool) -> Result<(), DbError> {
@@ -1536,6 +1762,47 @@ mod tests {
         std::fs::remove_file(&p).unwrap();
     }
 
+    /// Nobody may save a file of theirs under a name that we write over or erase.
+    #[test]
+    fn its_names_are_known_before_the_files_are_there() {
+        let p = path("names");
+        let near = |tail: &str| PathBuf::from(format!("{}{tail}", p.display()));
+        let db = Db::create(&p, "pw", none, |_| Ok(())).unwrap();
+        let ours = ["", ".keys0", ".KEYS1", ".old1", ".Old2.keys0", ".00ff00ff00ff00ff.new"];
+        assert!(ours.iter().all(|tail| db.is_at(&near(tail))));
+        // The small form of the last letter depends on what follows it.
+        let greek = near("ΟΣ");
+        let other = Db::create(&greek, "pw", none, |_| Ok(())).unwrap();
+        for name in ["ΟΣ", "ος", "οσ"] {
+            assert!(ours.iter().all(|tail| other.is_at(&near(&format!("{name}{tail}")))));
+        }
+        drop(other);
+        std::fs::remove_file(&greek).unwrap();
+        for theirs in [".old", ".old01", ".new", ".old1.zip", "-2", ".keys2"] {
+            assert!(!db.is_at(&near(theirs)), "{theirs}");
+        }
+        assert!(!db.is_at(&near("-folder").join("x")), "there is no such folder");
+        // A link under a name of ours leads to what is not ours.
+        #[cfg(unix)]
+        {
+            let (link, file) = (near(".old3"), near("-photo"));
+            std::fs::write(&file, "photo").unwrap();
+            std::os::unix::fs::symlink(&file, &link).unwrap();
+            drop(db);
+            // Asked for by a link, the new one takes the place of the old one and not of the link.
+            let way = near("-way");
+            std::os::unix::fs::symlink(&p, &way).unwrap();
+            let db = Db::create_over(&way, "new", none, |_| Ok(())).unwrap();
+            assert!(way.is_symlink() && !p.is_symlink() && near(".old1").exists());
+            drop(db);
+            assert!(Db::open(&p, "new", none).is_ok());
+            destroy(&p).unwrap();
+            assert!(!link.is_symlink() && !near(".old1").exists());
+            assert_eq!(std::fs::read_to_string(&file).unwrap(), "photo");
+            [file, way].iter().for_each(|p| std::fs::remove_file(p).unwrap());
+        }
+    }
+
     #[test]
     fn a_destroyed_database_leaves_nothing() {
         let p = path("destroyed");
@@ -1562,6 +1829,19 @@ mod tests {
         std::fs::remove_file(&stranger).unwrap();
         // There is nothing more to do, and that is no error.
         destroy(&p).unwrap();
+        // Asked for by a link, it goes from where it lies. What only looks like ours stays.
+        #[cfg(unix)]
+        {
+            let (link, dated) = (near("destroyed-link"), old_name(&p, 20_261_231));
+            drop(Db::create(&p, "первый", none, |t| t.put(b"a", &1u8)).unwrap());
+            drop(Db::create_over(&p, "второй", none, |t| t.put(b"a", &2u8)).unwrap());
+            std::os::unix::fs::symlink(&p, &link).unwrap();
+            std::fs::write(&dated, "копия").unwrap();
+            assert_eq!(put_aside(&p).len(), 1);
+            destroy(&link).unwrap();
+            assert!(!link.is_symlink() && !p.exists() && put_aside(&p).is_empty());
+            std::fs::remove_file(&dated).unwrap();
+        }
         drop(Db::create(&p, "третий", none, |t| t.put(b"a", &3u8)).unwrap());
         let next_to = |tail: &str| std::path::PathBuf::from(format!("{}{tail}", p.display()));
         let drafts = [".00ff00ff00ff00ff.new", ".00ff00ff00ff00ff.new.keys0"].map(next_to);
@@ -1570,6 +1850,28 @@ mod tests {
         destroy(&p).unwrap();
         assert!(!drafts.iter().any(|p| p.exists()) && foreign.iter().all(|p| p.exists()));
         foreign.iter().for_each(|p| std::fs::remove_file(p).unwrap());
+    }
+
+    /// The console takes a duress password as short as a PIN. Whoever types one of them must not get what the other does.
+    #[test]
+    fn no_pin_is_the_other_password() {
+        let (p, same) = (path("same"), Err(DbError::SamePassword));
+        let db = Db::create(&p, "1111", none, |t| t.put(b"a", &1u8)).unwrap();
+        let second = |new| db.set_second("1111", Some(new), |_| Ok(false));
+        db.set_pin("1111", Some("2222")).unwrap();
+        db.set_duress_pin("1111", Some("3333")).unwrap();
+        assert_eq!((second("2222"), second("1111")), (same, same));
+        second("4444").unwrap();
+        assert_eq!(db.set_pin("1111", Some("4444")), same);
+        assert_eq!(db.set_duress_pin("1111", Some("1111")), same);
+        assert_eq!(db.change_password("1111", "3333"), same);
+        // What does the same may be the same.
+        db.set_duress_pin("1111", Some("4444")).unwrap();
+        db.set_pin("1111", Some("1111")).unwrap();
+        assert_eq!(db.check_screen("1111", false), Ok(()));
+        assert_eq!(db.get::<u8>(b"a").unwrap(), Some(1));
+        drop(db);
+        std::fs::remove_file(&p).unwrap();
     }
 
     #[test]

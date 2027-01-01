@@ -3,31 +3,42 @@
 use std::fmt::Write;
 
 use bip39::{Language, Mnemonic};
-use msgr_net::crypto::{Digest, IDPK, Key, Signer, h384, h512, random};
+use msgr_guard::{Secret, Vault};
+use msgr_net::crypto::{Digest, IDPK, Key, Signer, expand, fill_random, h384, h512};
 use zeroize::Zeroizing;
 
+use crate::db::{Db, DbError};
+use crate::model as m;
 use crate::{Error, Result};
 
 pub type Fingerprint = Digest;
 
-pub struct Seed(Key);
+pub struct Seed(Vault);
+
+impl Secret for Seed {
+    fn with<T>(&self, f: impl FnOnce(&[u8; 32]) -> T) -> T {
+        self.0.with(f)
+    }
+}
 
 impl Seed {
     pub fn generate() -> Result<Self> {
-        Ok(Self(Zeroizing::new(random()?)))
+        Vault::new(|out| fill_random(out)).map(Self)
     }
 
-    pub fn from_bytes(bytes: [u8; 32]) -> Self {
-        Self(Zeroizing::new(bytes))
+    /// The one this database belongs to.
+    pub(crate) fn stored(db: &Db) -> std::result::Result<Self, DbError> {
+        let seed: Key = db.get(m::SEED)?.ok_or(DbError::Damaged)?;
+        Ok(Self::from_bytes(&seed))
     }
 
-    pub fn as_bytes(&self) -> &[u8; 32] {
-        &self.0
+    pub fn from_bytes(bytes: &[u8; 32]) -> Self {
+        Self(Vault::of(bytes))
     }
 
     pub fn words(&self) -> Result<Zeroizing<String>> {
-        let m =
-            Mnemonic::from_entropy_in(Language::English, &self.0[..]).map_err(|_| Error::Format)?;
+        let m = self.with(|seed| Mnemonic::from_entropy_in(Language::English, seed));
+        let m = m.map_err(|_| Error::Format)?;
         // Room for all of it at once: a string that grows leaves its beginnings in memory.
         let mut out = Zeroizing::new(String::with_capacity(24 * 9));
         write!(out, "{m}").map_err(|_| Error::Format)?;
@@ -45,20 +56,28 @@ impl Seed {
         let entropy = Zeroizing::new(m.to_entropy());
         // 12 words would give 128 bits: too little against a quantum search.
         let bytes: &[u8; 32] = entropy.as_slice().try_into().map_err(|_| Error::Format)?;
-        Ok(Self::from_bytes(*bytes))
+        Ok(Self::from_bytes(bytes))
     }
 }
 
+/// The secret half is made from the seed for every signature anew: there are few of them, and a ready key would lie in
+/// ordinary memory all the time.
 pub struct Identity {
-    signer: Signer,
+    seed: Vault,
+    public: Box<[u8; IDPK]>,
     fp: Fingerprint,
+}
+
+fn signer(seed: &Vault) -> Result<Signer> {
+    seed.with(|seed| Signer::derive(seed, "msgr/v1/id"))
 }
 
 impl Identity {
     pub fn from_seed(seed: &Seed) -> Result<Self> {
-        let signer = Signer::derive(&seed.0, "msgr/v1/id")?;
-        let fp = fingerprint(signer.public());
-        Ok(Self { signer, fp })
+        let seed = seed.with(Vault::of);
+        let public = Box::new(*signer(&seed)?.public());
+        let fp = fingerprint(&public);
+        Ok(Self { seed, public, fp })
     }
 
     pub fn fingerprint(&self) -> Fingerprint {
@@ -66,11 +85,20 @@ impl Identity {
     }
 
     pub fn public(&self) -> &[u8; IDPK] {
-        self.signer.public()
+        &self.public
+    }
+
+    /// The seed itself. Whatever can be made from it goes through `derive`.
+    pub(crate) fn root<T>(&self, f: impl FnOnce(&[u8; 32]) -> T) -> T {
+        self.seed.with(f)
+    }
+
+    pub(crate) fn derive<const N: usize>(&self, label: &[&[u8]]) -> Result<Zeroizing<[u8; N]>> {
+        self.seed.with(|seed| expand(seed, label))
     }
 
     pub(crate) fn sign(&self, ctx: &str, msg: &[u8]) -> Result<Vec<u8>> {
-        self.signer.sign(ctx, msg)
+        signer(&self.seed)?.sign(ctx, msg)
     }
 }
 
@@ -101,7 +129,7 @@ mod tests {
         let words = seed.words().unwrap();
         assert_eq!(words.split(' ').count(), 24);
         let messy = format!("  {}\n", words.to_uppercase().replace(' ', "  "));
-        assert_eq!(Seed::from_words(&messy).unwrap().as_bytes(), seed.as_bytes());
+        assert_eq!(Seed::from_words(&messy).unwrap().with(|s| *s), seed.with(|s| *s));
     }
 
     /// The official BIP-39 vector (trezor/python-mnemonic, vectors.json).
@@ -111,7 +139,7 @@ mod tests {
                      happy fancy gospel tennis maple dilemma loan word shrug inflict delay length";
         let hex = "68a79eaca2324873eacc50cb9c6eca8cc68ea5d936f98787c60c7ebc74e6ce7c";
         let seed = Seed::from_words(words).unwrap();
-        let got: String = seed.as_bytes().iter().map(|b| format!("{b:02x}")).collect();
+        let got: String = seed.with(|s| s.iter().map(|b| format!("{b:02x}")).collect());
         assert_eq!(got, hex);
     }
 
@@ -126,7 +154,7 @@ mod tests {
 
     #[test]
     fn same_seed_same_identity_and_code() {
-        let id = |b| Identity::from_seed(&Seed::from_bytes([b; 32])).unwrap().fingerprint();
+        let id = |b| Identity::from_seed(&Seed::from_bytes(&[b; 32])).unwrap().fingerprint();
         assert_eq!(id(1), id(1));
         assert_ne!(id(1), id(2));
         let code = safety_code(&id(1), &id(2));

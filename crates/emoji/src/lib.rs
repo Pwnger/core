@@ -1,7 +1,7 @@
 //! The emoji people choose from: the order of Google, names and keywords of Unicode CLDR in English and Russian. The font
 //! `font/PwngerEmoji.ttf` lies beside, and all of it is made by `tools/emoji/make.py`.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
 
 #[cfg(all(target_os = "linux", feature = "font"))]
@@ -66,10 +66,19 @@ pub fn groups() -> &'static [Group] {
 
 /// An emoji by its text, also with another colour of the skin or without the sign that asks for a picture.
 pub fn find(text: &str) -> Option<&'static Emoji> {
+    static ALL: OnceLock<HashMap<String, &Emoji>> = OnceLock::new();
     let bare = |text: &str| text.replace('\u{fe0f}', "");
-    let text = bare(text);
-    let mut all = groups().iter().flat_map(|group| &group.all);
-    all.find(|e| bare(e.text) == text || e.others.iter().any(|other| bare(other) == text))
+    let all = ALL.get_or_init(|| {
+        let mut all = HashMap::new();
+        for e in groups().iter().flat_map(|group| &group.all) {
+            for text in std::iter::once(&e.text).chain(&e.others) {
+                // Some stand in two groups: the first counts.
+                all.entry(bare(text)).or_insert(e);
+            }
+        }
+        all
+    });
+    all.get(&bare(text)).copied()
 }
 
 /// Every emoji that has a word beginning with each of these words, in either language, whatever the program speaks.

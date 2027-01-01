@@ -11,12 +11,14 @@ use crate::content::{Entry, GroupId, MAX_POINTS, Media, MediaKind, MessageId, Se
 use crate::db::{DbError, Name, Tx};
 use crate::envelope::{Assembly, Queue};
 use crate::handshake::{Pending, Prekey};
-use crate::identity::{Fingerprint, Seed};
+use crate::identity::Fingerprint;
 use crate::invite::Invite;
 use crate::ratchet::Ratchet;
 use crate::styled::Styled;
 
 pub const SETTINGS: &[u8] = b"s";
+/// Read only by `Db::root`: whatever else goes through memory must not bring the seed along.
+pub const SEED: &[u8] = b"#s";
 pub const SHARE: &[u8] = b"g";
 /// Tor entry relays.
 pub const ENTRIES: &[u8] = b"#e";
@@ -255,7 +257,6 @@ pub type Named = Vec<(u32, u32)>;
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Settings {
-    pub seed: Key,
     pub addresses: Addresses,
     pub mailbox: Option<Mailbox>,
     /// Since which number of our `Place` it has been the present one, and when it was before.
@@ -273,9 +274,8 @@ pub struct Settings {
 }
 
 impl Settings {
-    pub fn new(seed: &Seed, rules: Rules) -> crate::Result<Self> {
+    pub fn new(rules: Rules) -> crate::Result<Self> {
         Ok(Self {
-            seed: Zeroizing::new(*seed.as_bytes()),
             addresses: Addresses::new()?,
             mailbox: None,
             since: 0,
@@ -290,7 +290,7 @@ impl Settings {
 }
 
 /// Whether people nearby may send and receive their own through our internet, and how much has gone in a day.
-/// Not in `Settings`: the usage is written often, and the seed is there.
+/// Not in `Settings`: the usage is written often.
 #[derive(Clone, Copy, Default, Serialize, Deserialize)]
 pub struct Share {
     pub on: bool,
@@ -357,6 +357,8 @@ pub struct Contact {
     pub knows: Option<u32>,
     /// Came by our link and so far knows only its address.
     pub by_door: bool,
+    /// The number of the address in that link. None: it names only our mailbox.
+    pub door: Option<u32>,
     /// Under this number they write into our mailbox.
     pub writer: u64,
     /// The last day when something came from them without the internet.
@@ -442,6 +444,8 @@ pub struct Tale {
     pub contact: u32,
     pub id: MessageId,
     pub time_ms: u64,
+    /// The time the author has given it: by that the parts of one film stand in order.
+    pub made_ms: u64,
     pub kind: Kind,
     pub key: Key,
     pub size: u32,
@@ -1199,6 +1203,7 @@ mod tests {
     fn single_records_stay_out_of_the_lists() {
         let own = [
             SETTINGS,
+            SEED,
             SHARE,
             ENTRIES,
             CONTACT_COUNTER,

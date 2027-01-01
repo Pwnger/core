@@ -1,0 +1,11 @@
+--- a/tor-memquota/Cargo.toml
++++ b/tor-memquota/Cargo.toml
+@@ -109,7 +109,7 @@
+ version = "1"
+ 
+ [dependencies.sysinfo]
+-version = "0.38.4"
++version = "0.39.6"
+ features = ["system"]
+ default-features = false
+ 

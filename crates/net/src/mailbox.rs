@@ -15,8 +15,8 @@ use crate::link::{Once, answer, gone, mark, now, open_request, read, seal_reply}
 use crate::net::{Net, Stream};
 use crate::pass::{OWNER, Terms, by_hint, check_pass, check_ticket, errand_key};
 use crate::store::{
-    Born, CHUNK, ChunkId, ENVELOPE, Hint, Pass, PassName, RecordId, Request, Response, Ticket,
-    Token, record_id,
+    Born, CHUNK, ChunkId, ENVELOPE, Hint, MAX_BLOCKED, Pass, PassName, RecordId, Request, Response,
+    Ticket, Token, record_id,
 };
 use crate::{Error, Result};
 
@@ -265,7 +265,8 @@ impl Mailbox {
         let Some(turn) = self.once.first(&mark) else {
             return self.once.reply(&mark).ok_or(Error::Format);
         };
-        let reply = seal_reply(&key, nonce, request.reply_size(), &self.handle(&request))?;
+        let reply = self.answer(&request, true);
+        let reply = seal_reply(&key, nonce, request.reply_size(), &reply)?;
         turn.done(&reply);
         Ok(reply)
     }
@@ -320,11 +321,16 @@ impl Mailbox {
     }
 
     pub fn handle(&self, request: &Request) -> Response {
+        self.answer(request, false)
+    }
+
+    /// `carried`: somebody else has brought it, and it may have been on its way for long.
+    fn answer(&self, request: &Request, carried: bool) -> Response {
         match request {
             Request::Put { ticket, tok, envelope } => self.put(ticket, tok, envelope),
             Request::Poll { tok, ack, .. } => self.poll(tok, ack),
             Request::Fetch { pass, ack, blocked, born, .. } => {
-                let reply = self.fetch(pass, ack, blocked);
+                let reply = self.fetch(pass, ack, blocked, carried);
                 // One that is full says it too, but to its owner only.
                 let ours = || check_pass(&self.key, pass, today()).is_ok();
                 let anew = *born != [0; 8] && *born != self.born && ours();
@@ -444,10 +450,19 @@ impl Mailbox {
         next.map_or(Response::Empty, Response::Record)
     }
 
-    fn fetch(&self, pass: &Pass, ack: &RecordId, blocked: &[u64]) -> Response {
+    fn fetch(&self, pass: &Pass, ack: &RecordId, blocked: &[u64], carried: bool) -> Response {
         let Ok(terms) = check_pass(&self.key, pass, today()) else { return Response::Refused };
         let mut state = self.state();
-        state.block(terms, blocked);
+        if carried {
+            // Whom the owner has closed since then stays closed.
+            let mut all = state.accounts.get(&terms).map_or(Vec::new(), |a| a.blocked.clone());
+            let new: Vec<u64> = blocked.iter().filter(|w| !all.contains(w)).copied().collect();
+            // Nobody may fill our memory with numbers, and no number that is there gives way.
+            all.extend(new.into_iter().take((4 * MAX_BLOCKED).saturating_sub(all.len())));
+            state.block(terms, &all);
+        } else {
+            state.block(terms, blocked);
+        }
         if let Some(l) = state.accounts.get_mut(&terms).and_then(|a| a.take(ack)) {
             state.free(l.who, l.data.len());
         }
@@ -622,6 +637,19 @@ mod tests {
         assert_eq!(put(&b, ticket(&other, 5).unwrap(), [0; 32], 1), Response::Empty);
         assert_eq!(fetch(id(8), vec![]), u32::MAX);
         assert_eq!(put(&b, loud, [0; 32], 7), Response::Empty);
+        // What strangers bring may be late and only adds: no number gives way, even when there are too many.
+        let most = 4 * MAX_BLOCKED as u64;
+        let late = |blocked: std::ops::Range<u64>| {
+            let (ack, blocked) = ([0; 8], blocked.collect());
+            b.answer(&Request::Fetch { pass, ack, wait: 0, blocked, born: [0; 8] }, true);
+            b.state().accounts[&terms(1, 1)].blocked.clone()
+        };
+        for from in (2..most + 2).step_by(MAX_BLOCKED) {
+            late(from..from + MAX_BLOCKED as u64);
+        }
+        let all: Vec<u64> = (2..most + 2).collect();
+        assert_eq!((late(0..0), late(9_000..9_001)), (all.clone(), all));
+        assert_eq!(put(&b, loud, [0; 32], 7), Response::Refused);
     }
 
     /// One box, two hosts, and both know the queue name: each takes their own place.
@@ -869,6 +897,14 @@ mod tests {
         let (got, later) = tokio::join!(ask(&net, &to, &stale), later);
         assert_eq!(later, (Ok(Response::Empty), Ok(Response::Empty)));
         assert_eq!((got, b.load().0), (Ok(Response::Record(letter(2))), ENVELOPE));
+        // A carrier brings only now what the owner said before they closed the box to somebody.
+        assert_eq!(ask(&net, &to, &stale).await, Ok(Response::Empty));
+        let own = ticket(&pass, OWNER).unwrap();
+        let (late, _) =
+            seal_request(&errand_key(&own).unwrap(), hint(&own), &fetch(0), now()).unwrap();
+        crate::link::forward(&net, &to, &late.encode().unwrap()).await.unwrap();
+        assert_eq!(ask(&net, &to, &put).await, Ok(Response::Refused));
+        assert_eq!(ask(&net, &to, &fetch(0)).await, Ok(Response::Empty));
         let mut junk = sealed.encode().unwrap();
         junk[100] ^= 1;
         assert!(crate::link::forward(&net, &to, &junk).await.is_err());

@@ -66,6 +66,7 @@ cargo test --workspace
 |---|---|
 | `crates/net` | Tor, протокол почтового ящика, форматы, криптография |
 | `crates/core` | личность, переписка, группы, истории, зашифрованная база |
+| `crates/guard` | главные ключи вне подкачки и дампов, процесс закрыт от других программ |
 | `crates/bluetooth` | обмен по Bluetooth на Linux |
 | `crates/words` | переводы программ на Rust |
 | `crates/bridge` | интерфейс для Kotlin и Swift, его делает UniFFI |

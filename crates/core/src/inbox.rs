@@ -361,11 +361,7 @@ fn take(
             None
         }
         Wire::Enough(id) => {
-            if stories::withdrawn(t, c.id, &id)? {
-                after.events.push(Event::Stories);
-            } else {
-                attachments::enough(client, t, c.id, &id, after)?;
-            }
+            attachments::enough(client, t, c.id, &id, after)?;
             None
         }
         Wire::Story(media) => {
@@ -389,7 +385,7 @@ fn take(
             None
         }
         Wire::Met(glimpse) => {
-            if meeting::seen(t, c.id, &glimpse)? {
+            if meeting::seen(&client.identity, c.id, &glimpse)? {
                 c.verified = true;
                 // The same person under another name here too, as in `set_verified`.
                 for (_, mut other) in t.scan::<Contact>(&m::contacts())? {
@@ -522,6 +518,8 @@ fn handshake(
             let (answer, state) = respond(&client.identity, secret, inviter, &msg, now)?;
             *pending = Some(state);
             let to = Invite::queues(secret)?.to_inviter;
+            // They are here: the wait for their last step begins now.
+            c.created_day = today();
             c.save(t)?;
             client.enqueue_handshake(t, c.id, &to, fragments(2, &answer)?)?;
         }

@@ -10,8 +10,15 @@ arti-expiry: the task that closes old circuits spins after the deadline and drai
 the main branch of the Tor Project; in a release after 0.49.0 the change will not apply: it is no longer needed, delete it.
 arti-in-memory: the state, the list of relays and the keys stay in the memory of the process. The folder `arti` asks for
 gets only empty folders and lock files. msgr-net does not build without it.
+arti-ios: `sysinfo` 0.38 does not build for the iPhone with `libc` from 0.2.191 on. Delete it when `arti` takes a newer one.
 arti-patience: `arti` allows a minute for a whole document, and over 64 kbit/s the list of relays never came. Now it is a
-minute without a byte and ten for the whole. msgr-net does not build without it."""
+minute without a byte and ten for the whole. msgr-net does not build without it.
+arti-publish: mistakes of `arti` 0.49.0. A descriptor due for one time period was not uploaded while that of the other was
+fresh, and the service looked unpublished until we started Tor anew; an old upload hid a change of the introduction
+points; a new list of relays could go unnoticed for an hour; descriptions of relays that came late were never used; every
+upload began a series of its own; after an upload of a part the service looked as if the rest had never been uploaded; a
+late failure took the place of a later success; every change in the directory put off an upload that was already due;
+while one shared random value was missing, a service that everybody could reach looked unreachable."""
 import filecmp
 import hashlib
 import io
@@ -27,8 +34,8 @@ import tomllib
 import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-CRATES = ["tor-circmgr", "tor-dirclient", "tor-dirmgr", "tor-hsservice", "tor-persist"]
-PATCHES = ["arti-expiry.patch", "arti-filter.patch", "arti-in-memory.patch", "arti-patience.patch"]
+CRATES = ["tor-circmgr", "tor-dirclient", "tor-dirmgr", "tor-hsservice", "tor-memquota", "tor-persist"]
+PATCHES = ["arti-expiry.patch", "arti-filter.patch", "arti-in-memory.patch", "arti-ios.patch", "arti-patience.patch", "arti-publish.patch"]
 
 
 def fetch(url):

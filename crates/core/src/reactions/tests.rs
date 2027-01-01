@@ -1,7 +1,7 @@
 use super::*;
 use crate::db::DbError;
 use crate::model::{Body, Checklist};
-use crate::testkit::{carry, friends, outbox as queue};
+use crate::testkit::{carry, change, friends, outbox as queue};
 
 fn seen(c: &Client) -> Vec<(String, usize, bool)> {
     let last = c.messages(1, 1).unwrap().remove(0);
@@ -81,6 +81,25 @@ fn clocks_do_not_revive_an_old_reaction() {
     .unwrap();
     b.react(1, seq, "👎").unwrap();
     assert_eq!(seen(&b), one("👎", true));
+}
+
+/// Two ticks by a clock that is ten minutes ahead, and the later one comes first.
+#[test]
+fn a_fast_clock_keeps_its_own_order() {
+    let (_dir, a, b) = friends("react-fast");
+    a.send_text(1, "едем?").unwrap();
+    meet(&a, &b);
+    let to = b.messages(1, 1).unwrap()[0].tag;
+    let send = |emoji: &str, time_ms| {
+        let mark = Mark { time_ms, ..b.mark(1).unwrap() };
+        let body = Wire::Reaction { to, emoji: emoji.into() };
+        b.db.write(|t| b.enqueue_as(t, 1, vec![body], &mark)).unwrap();
+        meet(&a, &b);
+    };
+    let ahead = now_ms() + 600_000;
+    send("🔥", ahead + 1);
+    send("👍", ahead);
+    assert_eq!(seen(&a), one("🔥", false));
 }
 
 /// Reactions overtake both each other and the letter itself.
@@ -192,6 +211,8 @@ fn both_tick_a_list_and_nobody_touches_the_ticks_of_the_other() {
     let typed = list(" Покупки\n", &["хлеб", " ", "вода\u{202e}", "чай"]);
     a.draft_list(1, Some(typed.clone())).unwrap();
     assert_eq!(a.draft(1).unwrap().list.as_ref(), Some(&typed), "as it was typed");
+    a.send_other_list(1, &list("", &["другой"])).unwrap();
+    assert_eq!(a.draft(1).unwrap().list.as_ref(), Some(&typed), "it is another one that has gone");
     a.send_list(1, None, &typed).unwrap();
     assert_eq!(a.draft(1).unwrap(), crate::model::Draft::default());
     meet(&a, &b);
@@ -218,6 +239,11 @@ fn both_tick_a_list_and_nobody_touches_the_ticks_of_the_other() {
     b.tick(1, seq(&b), 2, false).unwrap();
     meet(&a, &b);
     assert_eq!((ticked(&a), ticked(&b)), (vec![me(0b001)], vec![they("Анна", 0b001)]));
+    // Somebody without a name yet is not a stranger.
+    change(&b, |c| c.name.clear());
+    let tick = b.messages(1, 1).unwrap().remove(0).ticks.remove(0);
+    assert_eq!((tick.name.as_str(), tick.contact), ("? 1", Some(1)));
+    change(&b, |c| c.name = "Анна".into());
 
     assert_eq!(a.tick(1, seq(&a), 3, true), Err(ClientError::BadInput));
     assert_eq!(a.send_list(1, None, &list("пусто", &[" "])), Err(ClientError::BadInput));
@@ -306,8 +332,9 @@ fn a_clock_that_runs_ahead_does_not_keep_a_pin() {
     let now = now_ms();
     for (said, ahead, kept) in [
         (Said::Pin(true), 600_000, Some(600_000)),
-        (Said::Pin(true), PIN_AHEAD_MS + 1, None),
-        (Said::Ticks(1), 600_000, Some(AHEAD_MS)),
+        (Said::Pin(true), AHEAD_MS + 1, None),
+        (Said::Ticks(1), 600_000, Some(600_000)),
+        (Said::Ticks(1), AHEAD_MS + 1, Some(CUT_MS)),
     ] {
         assert_eq!(timely(&said, now + ahead, now), kept.map(|ahead| now + ahead));
     }

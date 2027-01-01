@@ -100,6 +100,14 @@ pub(crate) fn everyone(t: &Tx<'_>) -> Result<Vec<Contact>> {
     Ok(t.scan(&m::contacts())?.into_iter().map(|(_, c)| c).collect())
 }
 
+/// The contact with all the other numbers of the same person.
+pub(crate) fn numbers(t: &Tx<'_>, contact: u32) -> Result<Vec<Contact>> {
+    let mut all = everyone(t)?;
+    let peer = all.iter().find(|c| c.id == contact).and_then(|c| c.peer);
+    all.retain(|c| c.id == contact || c.peer.is_some() && c.peer == peer);
+    Ok(all)
+}
+
 fn all(t: &Tx<'_>) -> Result<Vec<Group>> {
     Ok(t.scan(&m::groups())?.into_iter().map(|(_, g)| g).collect())
 }
@@ -279,7 +287,11 @@ impl Client {
             self.leading(g)?;
             g.unsure = false;
             Ok(())
-        })
+        })?;
+        // Letters written before the copy have been waiting for this.
+        outbox::again(&mut self.live());
+        self.wake.notify_waiters();
+        Ok(())
     }
 
     pub(crate) fn set_group_timer(&self, group: u32, seconds: u32) -> Result<()> {
@@ -407,6 +419,13 @@ impl Client {
             let who = m::who(g.id, None);
             for key in [t.keys(&m::seen_by(&who))?, t.keys(&m::partials(&who))?].concat() {
                 t.del(&key)?;
+            }
+            // Letters that came before the list they wait for.
+            for (key, (_, raw)) in t.scan::<(u64, Zeroizing<Vec<u8>>)>(&m::held_all())? {
+                let body = Content::decode(&raw).map(|content| content.body);
+                if matches!(body, Ok(Wire::Group { group, .. }) if group == g.group) {
+                    t.del(&key)?;
+                }
             }
             (g.shown, g.unread) = (false, 0);
             (g.name, g.me) = (String::new(), String::new());
@@ -609,7 +628,7 @@ pub(crate) fn queued(
 /// A line in the chat saying that a person appeared or left: the membership does not change silently.
 fn note(t: &mut Tx<'_>, group: u32, body: Body, who: &Entry) -> Result<()> {
     let seq = t.next(m::COUNTER)?;
-    let from = Some((who.peer, who.name.clone()));
+    let from = Some((who.peer, member_name(&who.name)));
     let line = Message { from, ..Message::new(seq, now_ms(), body, None) };
     Ok(t.put(&m::message(group, seq), &line)?)
 }
@@ -889,10 +908,21 @@ pub(crate) fn hold(client: &Client, t: &mut Tx<'_>, c: &Contact, content: &Conte
         t.put(&key, &(now_ms(), content.encode()?))?;
     }
     match &content.body {
-        Wire::Group { group, .. } if leads(&client.fingerprint(), group) => match find(t, group)? {
-            Some(g) => remind(client, t, c, &g),
-            None => Ok(()),
-        },
+        Wire::Group { group, epoch, .. } if leads(&client.fingerprint(), group) => {
+            let Some(mut g) = find(t, group)? else { return Ok(()) };
+            // They were let in again after our copy was made: only a number above theirs takes them out.
+            let behind = |x: &&mut Guest| {
+                Some(x.peer) == c.peer
+                    && x.standing == Standing::Out
+                    && turn(&x.seat) < *epoch
+                    && *epoch < now_secs().saturating_add(MAX_AHEAD)
+            };
+            if let Some(x) = g.guests.iter_mut().find(behind) {
+                x.seat = next_seat(Some(x), *epoch)?;
+                g.save(t)?;
+            }
+            remind(client, t, c, &g)
+        }
         _ => Ok(()),
     }
 }
@@ -1516,9 +1546,6 @@ fn catch_up(
             msg.map_or(Ok(()), |msg| settle(t, &msg))?;
             continue;
         };
-        if g.unsure {
-            continue;
-        }
         // A one-time file does not come back from a backup.
         let load = match load(t, msg.seq, &msg.body, true) {
             Ok(load) if now.saturating_sub(msg.time_ms) <= GIVE_UP_MS => load,
@@ -1530,7 +1557,7 @@ fn catch_up(
             }
             Err(e) => return Err(e),
         };
-        if let Some(c) = partner(contacts, &peer) {
+        if let Some(c) = partner(contacts, &peer).filter(|_| !g.unsure) {
             t.del(&key)?;
             address(client, t, &load, msg, c.id, Some(&g))?;
         }
@@ -1579,15 +1606,7 @@ fn hand_over(client: &Client, t: &mut Tx<'_>, old: u32, new: u32, after: &mut Af
         msg.people += 1;
         t.put(&m::message(g.id, seq), &msg)?;
         address(client, t, &load(t, msg.seq, &msg.body, true)?, &msg, new, Some(&g))?;
-        if item.sealed_ms != 0 {
-            // It may have left already: if it is deleted now, they have to be told.
-            for (key, mut fresh) in outbox::of(client, t, new)? {
-                if fresh.message == Some(seq) {
-                    fresh.sealed_ms = item.sealed_ms;
-                    t.put(&m::out_item(key), &fresh)?;
-                }
-            }
-        }
+        outbox::heard(client, t, new, item.sealed_ms, |i| i.message == Some(seq))?;
     }
     after.gone.extend(cancel(client, t, old, |i| i.chat != old)?);
     // Nobody is waiting for chunks of a new attachment yet.

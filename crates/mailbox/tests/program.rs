@@ -100,8 +100,13 @@ fn mistakes_are_explained() {
         (&["link"], "", "ru_RU.UTF-8", "! Это не секрет ящика"),
         (&["link", "--days", "0"], &secret, "C", "a link for one owner"),
         (&["link", "--day", "3"], &secret, "C", "a link for one owner"),
+        (&["link", "365"], &secret, "C", "a link for one owner"),
+        (&["new", "more"], &secret, "C", "a new mailbox secret"),
+        (&["rnu"], &secret, "C", "a new mailbox secret"),
         (&["run", "--megabytes"], &secret, "C", "all mail stays in memory"),
         (&["run", "--megabytes", "15"], &secret, "C", "at least 16"),
+        // Without a secret too: a link that the service could not serve is never made.
+        (&["link", "--megabytes", "15"], "", "C", "at least 16"),
     ] {
         let (good, text) = say(dir, args, secret, language);
         assert!(!good && text.contains(answer), "{args:?}: {text}");

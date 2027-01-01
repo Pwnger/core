@@ -11,7 +11,7 @@ workspace = true
 [dependencies]
 msgr-net = { path = "../net" }
 msgr-pack = { path = "../pack" }
-argon2 = "0.6.0"
+argon2 = { version = "0.6.0", features = ["zeroize"] }
 bip39 = { version = "3.0.0", features = ["zeroize"] }
 unicode-normalization = "0.1.26"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
@@ -23,6 +23,7 @@ serde = { version = "1", features = ["derive"] }
 socket2 = { version = "0.6.7", features = ["all"] }
 url = "2.5.9"
 tokio = { version = "1.55.1", features = ["io-util", "macros", "net", "rt", "sync", "time"] }
+msgr-guard = { path = "../guard" }
 zeroize = { version = "1.9.2", features = ["derive", "serde"] }
 
 [target.'cfg(not(windows))'.dependencies]

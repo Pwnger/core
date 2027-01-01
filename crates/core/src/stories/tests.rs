@@ -430,6 +430,44 @@ fn a_story_taken_back_does_not_come() {
     carry(&a, &b);
     b.import_bundle(&late).unwrap();
     assert!(b.stories().unwrap().is_empty());
+    // It came under one number of a person, and the word that it is over under another.
+    publish(&a, &[3; 100]);
+    say(&a);
+    carry(&a, &b);
+    let id = theirs(&b).unwrap().id;
+    b.db.write(|t| {
+        Contact { id: 2, ..Contact::load(t, 1)?.unwrap() }.save(t)?;
+        crate::attachments::enough(&b, t, 2, &id, &mut After::default())
+    })
+    .unwrap();
+    assert!(b.stories().unwrap().is_empty());
+    let marked = |t: &mut Tx<'_>| t.has(&m::seen(&m::who(2, None), &t.name(&id)?));
+    assert!(b.db.write::<_, DbError>(marked).unwrap(), "nor does it come back under the other one");
+}
+
+/// The clock was ahead and has been put right: the parts of a film stand as they did.
+#[test]
+fn a_clock_put_right_does_not_mix_the_parts() {
+    let (_dir, a, _b) = friends("story-clock");
+    (1..=3).for_each(|n| publish(&a, &[n; 100]));
+    let order = || a.my_stories().unwrap().iter().map(|s| s.seq).collect::<Vec<_>>();
+    let before = order();
+    // All of them were ahead, or only the last one.
+    for first in [0, 2] {
+        let now = now_ms();
+        a.db.write::<_, DbError>(|t| {
+            for (n, (key, s)) in (0..).zip(t.scan::<Story>(&m::stories())?) {
+                let ahead = if n < first { 0 } else { 3 * DAY_MS };
+                t.put(&key, &Story { time_ms: now + n + ahead, ..s })?;
+            }
+            Ok(())
+        })
+        .unwrap();
+        sweep(&a).unwrap();
+        let times = a.my_stories().unwrap().iter().map(|s| s.time_ms).collect::<Vec<_>>();
+        assert!(times.windows(2).all(|t| t[0] < t[1]) && times.iter().all(|t| *t <= now_ms()));
+        assert_eq!((order(), before.len()), (before.clone(), 3));
+    }
 }
 
 /// Only those who were shown the story are counted, each of them once, at a time that could have been.
@@ -653,8 +691,21 @@ fn the_person_chooses_who_sees_the_stories() {
     a.unhide(1).unwrap();
     a.set_audience(true, &[], &[]).unwrap();
     let then = a.who_sees().unwrap();
+    // One that is out already goes on for the number that is left.
+    a.publish_all(&[file(a, &[1; 100], VIDEO)], None, &then).unwrap();
+    say(a);
+    assert_eq!(a.db.scan::<Story>(&m::stories()).unwrap().last().unwrap().1.to, [4]);
     a.set_audience(true, &[4], &[]).unwrap();
+    a.db.write(|t| outbox::heard(a, t, 4, 7, |_| true)).unwrap();
     a.remove_contact(4).unwrap();
+    let last = a.db.scan::<Story>(&m::stories()).unwrap().pop().unwrap().1;
+    assert_eq!(last.to, [1]);
+    let told = queue(a).into_iter().filter(|(_, i)| tells(i, &last.id));
+    assert_eq!(
+        told.map(|(_, i)| (i.contact, i.sealed_ms)).collect::<Vec<_>>(),
+        [(1, 7)],
+        "the letter about it may not have gone yet: it goes there, and so does the word that it is over"
+    );
     assert_eq!((a.audience().unwrap().people, a.readers().unwrap().contains(&1)), (vec![1], false));
     a.set_audience(true, &[], &[]).unwrap();
     a.publish_all(&[file(a, &[1; 100], VIDEO)], None, &then).unwrap();
@@ -683,6 +734,66 @@ fn a_removed_contact_leaves_no_story() {
     for prefix in [m::tales_all(), m::blobs(), m::downloads(), vec![b'a']] {
         assert!(b.db.keys(&prefix).unwrap().is_empty());
     }
+}
+
+/// A film as it is told of, with a name made of `n`.
+fn film(n: u8) -> Media {
+    Media {
+        kind: crate::content::MediaKind::Video,
+        once: false,
+        key: Zeroizing::new([n; 32]),
+        size: 100,
+        hash: msgr_net::crypto::Bytes([n; 48]),
+        duration_ms: 1000,
+        width: 9,
+        height: 9,
+        name: String::new(),
+    }
+}
+
+/// A film longer than a minute is published in parts, and the last of them may come first.
+#[test]
+fn parts_of_a_film_stand_in_their_order() {
+    let (_dir, _a, b) = friends("story-parts");
+    let (c, now) = (contact(&b), now_ms());
+    // The last one is told of once more, under another number of the same person.
+    let twin = Contact { id: 2, ..contact(&b) };
+    b.db.write::<_, DbError>(|t| twin.save(t)).unwrap();
+    for (n, c) in [(1_u8, &c), (0, &c), (0, &twin)] {
+        let media = film(n);
+        // By a clock that runs ahead, so that both are of the same moment here.
+        let content = (&[n; 16], now + 600_000 + u64::from(n));
+        b.db.write(|t| came(t, c, content, media, vec![], &mut After::default())).unwrap();
+    }
+    assert_eq!(b.stories().unwrap().iter().map(|s| s.id[0]).collect::<Vec<_>>(), [0, 1]);
+}
+
+/// Their author may have deleted the number of ours that the story came to, and tells of it under another one.
+#[test]
+fn a_story_told_of_twice_is_seen_once() {
+    let (_dir, _a, b) = friends("story-twice");
+    let c = contact(&b);
+    let twin = Contact { id: 2, hidden: true, ..contact(&b) };
+    b.db.write::<_, DbError>(|t| twin.save(t)).unwrap();
+    let tell = |c: &Contact| {
+        let content = (&[5; 16], now_ms());
+        b.db.write(|t| came(t, c, content, film(5), vec![], &mut After::default())).unwrap();
+        b.db.scan::<Tale>(&m::tales_all())
+            .unwrap()
+            .iter()
+            .map(|(_, s)| s.contact)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!((tell(&twin), theirs(&b).is_none()), (vec![2], true), "only a group needs this one");
+    assert_eq!(tell(&c), [1], "it comes out of the shade");
+    b.show_contact(2).unwrap();
+    assert_eq!(tell(&Contact { hidden: false, ..twin }), [1], "and stays");
+    let (key, s) = tale_row(&b);
+    let blob = Some(file(&b, &bytes(9), Kind::Photo { width: 9, height: 9 }).blob);
+    b.db.write::<_, DbError>(|t| t.put(&key, &Tale { blob, ..s.clone() })).unwrap();
+    b.watch_story(1, &s.id).unwrap();
+    b.watch_story(1, &s.id).unwrap();
+    assert_eq!(queue(&b).iter().map(|(_, i)| i.contact).collect::<Vec<_>>(), [1, 2]);
 }
 
 /// On a test stand the pauses are short; with the real one it is what §15 promises.

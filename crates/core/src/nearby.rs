@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use msgr_net::crypto::random;
 
-use crate::client::{Client, Event, Result};
+use crate::client::{Client, Event, Result, now_ms};
 use crate::files::SMALL;
 
 /// The name of a device. It changes, or it would be possible to follow a person through the crowd.
@@ -107,13 +107,15 @@ impl Neighbour {
 impl Client {
     pub fn nearby_name(&self) -> Result<PeerId> {
         let mut live = self.live();
-        if let Some((name, since)) = live.name
+        // By both clocks: one stands still while the computer sleeps, the other can be set.
+        if let Some((name, since, at)) = live.name
             && since.elapsed() < NAME_LIVES
+            && u128::from(now_ms().abs_diff(at)) < NAME_LIVES.as_millis()
         {
             return Ok(name);
         }
         let fresh = random()?;
-        live.name = Some((fresh, Instant::now()));
+        live.name = Some((fresh, Instant::now(), now_ms()));
         Ok(fresh)
     }
 
@@ -220,7 +222,7 @@ mod tests {
     #[test]
     fn either_side_may_begin() {
         let (_dir, a, _b) = friends("begin");
-        a.live().name = Some(([5; 8], Instant::now()));
+        a.live().name = Some(([5; 8], Instant::now(), now_ms()));
         let (less, more) = ([1; 8], [9; 8]);
         let ago = |peer: PeerId, secs: u64| {
             let at = Instant::now() - Duration::from_secs(secs);
@@ -332,7 +334,7 @@ mod tests {
         a.move_on();
         let second = a.nearby_name().unwrap();
         assert_ne!(second, first);
-        a.live().name = Some((second, Instant::now() - NAME_LIVES));
+        a.live().name = Some((second, Instant::now(), now_ms() - NAME_LIVES.as_millis() as u64));
         assert_ne!(a.nearby_name().unwrap(), second);
     }
 }

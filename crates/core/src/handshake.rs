@@ -221,7 +221,7 @@ mod tests {
     const NOW: u32 = 1_800_000_000;
 
     fn id(b: u8) -> Identity {
-        Identity::from_seed(&Seed::from_bytes([b; 32])).unwrap()
+        Identity::from_seed(&Seed::from_bytes(&[b; 32])).unwrap()
     }
 
     fn key(b: u8) -> Key {

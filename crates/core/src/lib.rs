@@ -25,6 +25,8 @@ mod keyring;
 pub mod lan;
 pub mod media;
 pub mod meeting;
+#[cfg(all(test, target_os = "linux"))]
+mod memory;
 pub mod model;
 pub mod nearby;
 mod network;

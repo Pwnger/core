@@ -18,18 +18,20 @@ pub const USUAL: [&str; 24] = [
 ];
 /// This many reactions to letters we do not have are kept in one chat.
 const MAX_LOST: usize = 64;
-/// How far the sender's clock may run ahead.
-const AHEAD_MS: u64 = 300_000;
-/// The same for a pin, where everybody has to keep one and the same number: 2^20 s, as for the lists of groups.
-const PIN_AHEAD_MS: u64 = 1000 << 20;
+/// How far the sender's clock may run ahead: 2^20 s, as for the lists of groups.
+const AHEAD_MS: u64 = 1000 << 20;
+/// What a time further ahead is replaced by, counted from now.
+const CUT_MS: u64 = 300_000;
 
 /// The time to keep for what somebody `said`. The order is set by the sender's clock, but nothing could beat a time from the
 /// far future. A person competes only with themselves, and theirs is cut. Pins of all people compete, and with a time cut
 /// here nobody could take off what was pinned by a clock that is ahead.
 pub(crate) fn timely(said: &Said, time_ms: u64, now: u64) -> Option<u64> {
+    let far = time_ms > now + AHEAD_MS;
     match said {
-        Said::Pin(_) => (time_ms <= now + PIN_AHEAD_MS).then_some(time_ms),
-        _ => Some(time_ms.min(now + AHEAD_MS)),
+        _ if !far => Some(time_ms),
+        Said::Pin(_) => None,
+        _ => Some(now + CUT_MS),
     }
 }
 
@@ -67,7 +69,7 @@ fn pin(row: &Reactions) -> Option<(Fingerprint, bool)> {
         Said::Pin(on) => Some((r.time_ms, r.id, r.peer, on)),
         _ => None,
     });
-    pins.max_by_key(|(time, id, ..)| (*time, *id)).map(|(_, _, peer, on)| (peer, on))
+    pins.max_by_key(|(time, id, peer, _)| (*time, *id, *peer)).map(|(_, _, peer, on)| (peer, on))
 }
 
 /// A line in the chat: who has pinned a letter or taken it off. It disappears like the letters of the chat, and one that says

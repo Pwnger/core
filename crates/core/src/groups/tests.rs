@@ -640,7 +640,7 @@ fn lost_introduction_is_asked_for_again() {
     let old = link(&all[small], &all[big]).unwrap().id;
     let (lost, name) = (link(&all[big], &all[small]).unwrap().id, format!("{big}-new"));
     // The older one restored from the words on a new device.
-    let seed = Seed::from_bytes(*all[big].settings().unwrap().seed);
+    let seed = Seed::stored(&all[big].db).unwrap();
     all[big] = Arc::new(Client::create(&dir.0.join(name), "x", &seed, options(&dir)).unwrap());
     assert!(lost > 0 && all[big].groups().unwrap().is_empty());
     all[small].send_text(view(&all[small]).id, "до встречи").unwrap();
@@ -1483,10 +1483,12 @@ fn everyone_in_the_group_ticks_the_same_list() {
     assert_eq!(ticks(0), [("я".into(), false, 3), (name(1), true, 2)]);
     assert_eq!(ticks(1), [("Анна".into(), true, 3), ("Вера".into(), false, 2)]);
     // Whoever has left does not take along what is done.
+    let list = last(&all[0]).seq;
     all[2].leave_group(view(&all[2]).id).unwrap();
     round(&all);
-    assert_eq!(all[1].letters(view(&all[1]).id, [1, 2, 3]).unwrap().len(), 0);
-    assert_eq!(id, view(&all[0]).id);
+    let kept = all[0].letters(id, [list]).unwrap().remove(0).ticks;
+    assert_eq!(kept.iter().map(|t| (t.mine, t.marks)).collect::<Vec<_>>(), [(true, 3), (false, 2)]);
+    assert!(!kept[1].name.is_empty());
 }
 
 /// The copy was made before the invitation, or after an earlier parting: the group is not there or is long over,

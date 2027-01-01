@@ -61,14 +61,20 @@ def read(po, whole):
     entries, head = {}, ""
     # An empty line stands between entries: the comments and the mark «fuzzy» belong to what follows them.
     for block in re.split(r"\n\s*\n", whole):
-        if len(re.findall("(?m)^msgid ", block)) > 1:
+        if len(re.findall(r"(?m)^msgid\s", block)) > 1:
             wrong.append(f"{po}: no empty line between entries: {block[:50]!r}")
+            continue
         lines = [l for l in block.splitlines() if l.startswith(("msg", '"'))]
-        m = re.match(r"msgid (.*)\nmsgstr (.*)$", "\n".join(lines), re.S)
+        if not lines:
+            continue
+        m = re.match(r"msgid\s+(.*)\nmsgstr\s+(.*)$", "\n".join(lines), re.S)
         if not m:
+            wrong.append(f"{po}: an entry that is not understood: {block[:50]!r}")
             continue
         key, text = (plain("".join(re.findall(STR, part))) for part in m.groups())
         if key:
+            if key in entries:
+                wrong.append(f"{po}: twice in the catalogue: {key[:50]!r}")
             entries[key] = (text, bool(re.search(r"(?m)^#,.*fuzzy", block)))
         else:
             head = block.rstrip("\n")
@@ -77,6 +83,12 @@ def read(po, whole):
 
 assert read("", 'msgid ""\nmsgstr "x"\n')[0] == 'msgid ""\nmsgstr "x"'
 assert read("", '#: a.rs\n#, fuzzy\nmsgid "a"\nmsgstr "b"\n\nmsgid "c"\nmsgstr "d"') == ("", {"a": ("b", True), "c": ("d", False)})
+
+assert read("", 'msgid\t"a"\nmsgstr\t"b"')[1] == {"a": ("b", False)} and not wrong
+read("", 'msgid "a"\nmsgstr "b"\n\nmsgid "a"\nmsgstr "c"\n\nmsgid "d"\nmsgstr[0] "e"')
+read("", 'msgid\t"a"\nmsgstr\t"b"\nmsgid\t"c"\nmsgstr\t"d"')
+assert len(wrong) == 3
+wrong.clear()
 
 
 def suspicious(text):

@@ -1065,8 +1065,8 @@ impl<R: Runtime> DirState for GetMicrodescsState<R> {
                         consensus_meta: &self.meta,
                     })
                 } else {
-                    collected_microdescs
-                        .is_empty()
+                    // msgr: it asked for the opposite, and what came late was never used.
+                    (!collected_microdescs.is_empty())
                         .then_some(NetDirChange::AddMicrodescs(collected_microdescs))
                 }
             }

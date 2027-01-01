@@ -19,7 +19,8 @@ use crate::db::{DbError, Tx};
 use crate::files::{self, Blob, PIECE, SMALL};
 use crate::media::is_face;
 use crate::model::{
-    self as m, Attached, Body, Contact, Download, Draft, Kind, MessageStatus, Settings, Upload,
+    self as m, Attached, Body, Contact, Download, Draft, Group, Kind, MessageStatus, Settings,
+    Upload,
 };
 use crate::network::To;
 pub use crate::places::{chunk_id, mailbox_chunk_id};
@@ -80,9 +81,21 @@ pub(crate) fn open_chunk(d: &Download, i: u16, data: &[u8]) -> Option<Zeroizing<
     open(&key, ZERO_NONCE, &aad(i, count(d.size)), data).ok().map(Zeroizing::new)
 }
 
+/// Our group has come back from a copy, and whoever was removed since then is in it again: nobody gets its files before we
+/// have looked through the list.
+fn unsure(client: &Client, u: &Upload) -> bool {
+    let group = || client.db.get::<Group>(&m::group(u.chat));
+    // A group that cannot be read may be such a one. In a channel there is none.
+    u.chat != u.contact && !group().is_ok_and(|g| g.is_none_or(|g| !g.unsure))
+}
+
 /// A chunk for a recipient who came for it directly.
 pub(crate) fn serve(client: &Client, upload: u64, i: u16) -> Option<Vec<u8>> {
     let u: Upload = client.db.get(&m::upload(upload)).ok()??;
+    // A group that was given up meanwhile is not unsure any more, but its files have gone with it.
+    if unsure(client, &u) || !client.db.has(&m::upload(upload)).ok()? {
+        return None;
+    }
     let chunk = chunk(client, &u, i).ok()?;
     // Chunks are asked for in order: the one he wants now says what he already has.
     given(client, &u, i);
@@ -478,7 +491,7 @@ fn due(client: &Client) -> Result<Duration> {
     let goes = client.connected() || client.alone();
     let downs = client.db.scan::<Download>(&m::downloads())?.into_iter().map(|(_, d)| d);
     let ups = client.db.scan::<Upload>(&m::uploads())?.into_iter().map(|(_, u)| u);
-    let ups = ups.filter(|u| goes && !u.left.is_empty()).map(|u| u.next_ms);
+    let ups = ups.filter(|u| goes && !u.left.is_empty() && !unsure(client, u)).map(|u| u.next_ms);
     let downs = downs.filter(|d| !d.held && goes && fits(client, d)).map(|d| d.next_ms);
     let left = |next: u64| Duration::from_millis(next.saturating_sub(now_ms()));
     Ok(ups.chain(downs).min().map_or(PAUSES.1, left).clamp(PAUSES.0, PAUSES.1))
@@ -492,7 +505,7 @@ fn uploads(client: &Client, now: u64) -> Result<Vec<Upload>> {
     let mut first: HashMap<u32, Upload> = HashMap::new();
     let turn = |u: &Upload| (u.left.len() == usize::from(count(u.size)), u.id);
     for (_, u) in client.db.scan::<Upload>(&m::uploads())? {
-        if u.left.is_empty() || u.next_ms > now {
+        if u.left.is_empty() || u.next_ms > now || unsure(client, &u) {
             continue;
         }
         let route = book.routes.get(&u.contact);
@@ -512,13 +525,22 @@ fn uploads(client: &Client, now: u64) -> Result<Vec<Upload>> {
 }
 
 /// The mailbox answers again, or the network is back: what waited for that goes on.
-pub(crate) fn upload_again(client: &Client) {
+pub(crate) fn upload_again(client: &Client, anew: bool) {
     let now = now_ms();
     let _ = client.db.write(|t| {
         for (key, mut u) in t.scan::<Upload>(&m::uploads())? {
             if !u.left.is_empty() && u.next_ms > now {
                 u.next_ms = now;
                 t.put(&key, &u)?;
+            }
+        }
+        if anew {
+            // Stories the person has asked for and that were looked for in vain: now they may be found.
+            for (key, mut d) in t.scan::<Download>(&m::downloads())? {
+                if d.story && d.held && d.next_ms > now {
+                    d.next_ms = now;
+                    t.put(&key, &d)?;
+                }
             }
         }
         stories::again(t)
@@ -724,7 +746,14 @@ async fn upload(client: &Client, mut u: Upload) -> Result<bool> {
     let most = if u.tries > 0 { 1 } else { PARALLEL };
     let batch: Vec<u16> = u.left.iter().take(most).copied().collect();
     let alone = client.alone();
-    let results = join_all(batch.iter().map(|i| put(client, &to, &u, *i))).await;
+    let stands = |now: &Upload| now.round == u.round;
+    let now = || client.db.get::<Upload>(&m::upload(u.id));
+    let results = tokio::select! {
+        biased;
+        // Cancelled, or begun anew: what waits for its turn is of no use to anybody.
+        () = client.until(|| now().is_ok_and(|now| !now.as_ref().is_some_and(stands))) => return Ok(true),
+        results = join_all(batch.iter().map(|i| put(client, &to, &u, *i))) => results,
+    };
     let failed: Vec<_> =
         batch.iter().zip(&results).filter(|(_, ok)| !**ok).map(|(b, _)| *b).collect();
     // Cut short because our own internet is back: that is no failure.
@@ -1191,9 +1220,12 @@ pub(crate) fn enough(
 ) -> Result<()> {
     let mut found = false;
     // In a group the same person may write through another contact by now.
-    let mut same = crate::groups::everyone(t)?;
-    let peer = same.iter().find(|c| c.id == contact).and_then(|c| c.peer);
-    same.retain(|c| c.id == contact || c.peer.is_some() && c.peer == peer);
+    let same = crate::groups::numbers(t, contact)?;
+    for c in &same {
+        if crate::stories::withdrawn(t, c.id, id)? {
+            after.events.push(Event::Stories);
+        }
+    }
     // He was sending it to us.
     for (_, d) in t.scan::<Download>(&m::downloads())? {
         if d.id == *id && same.iter().any(|c| c.id == d.contact) {
@@ -1215,7 +1247,8 @@ pub(crate) fn enough(
         chats.extend(shown);
     }
     if !found && gone.is_empty() {
-        // It has overtaken the letter about the file, which will then start nothing, whichever way it comes.
+        // It has overtaken the letter about the file, which will then start nothing, whichever way it comes. The one about a
+        // story may come once more under another number.
         for c in &same {
             let seen = m::seen(&m::who(c.id, None), &t.name(id)?);
             if !t.has(&seen)? {

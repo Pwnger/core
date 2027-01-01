@@ -1,14 +1,13 @@
 //! §3.1: verification in person. People cannot be confirmed to each other over the same link: whoever replaced the link would
 //! replace the confirmation too. But a code captured by the camera straight from the screen cannot be replaced.
 
-use msgr_net::crypto::{expand, same};
+use msgr_net::crypto::same;
 use msgr_net::text::{decode_link, encode_link};
 use zeroize::Zeroizing;
 
 use crate::client::{Client, ClientError, Result, now_secs};
 use crate::content::{Body, Glimpse};
-use crate::db::{DbError, Tx};
-use crate::model::{self as m, Settings};
+use crate::identity::Identity;
 
 /// The mark on the screen changes with this step, in seconds.
 pub const STEP: u32 = 30;
@@ -19,22 +18,21 @@ const FRESH: u32 = 120 / STEP;
 const ANSWER: u32 = 600 / STEP;
 const SEE: &str = "msgrsee:1:";
 
-fn glimpse(s: &Settings, contact: u32, slot: u32) -> Result<Glimpse> {
+fn glimpse(me: &Identity, contact: u32, slot: u32) -> Result<Glimpse> {
     let label = [&b"msgr/v1/screen"[..], &contact.to_be_bytes(), &slot.to_be_bytes()];
-    Ok(Glimpse { slot, tag: *expand(&s.seed[..], &label)? })
+    Ok(Glimpse { slot, tag: *me.derive(&label)? })
 }
 
 /// Whether this person has seen our screen recently.
-pub(crate) fn seen(t: &Tx<'_>, contact: u32, g: &Glimpse) -> Result<bool> {
-    let s: Settings = t.get(m::SETTINGS)?.ok_or(DbError::Damaged)?;
+pub(crate) fn seen(me: &Identity, contact: u32, g: &Glimpse) -> Result<bool> {
     let fresh = (now_secs() / STEP).abs_diff(g.slot) <= ANSWER;
-    Ok(fresh && same(&glimpse(&s, contact, g.slot)?.tag, &g.tag))
+    Ok(fresh && same(&glimpse(me, contact, g.slot)?.tag, &g.tag))
 }
 
 impl Client {
     /// An invitation to show on the screen. The mark in it lives for half a minute and is not part of a copy of the link.
     pub fn live_code(&self, contact: u32, link: &str) -> Result<Zeroizing<String>> {
-        let Glimpse { slot, tag } = glimpse(&self.settings()?, contact, now_secs() / STEP)?;
+        let Glimpse { slot, tag } = glimpse(&self.identity, contact, now_secs() / STEP)?;
         let raw = Zeroizing::new([&slot.to_be_bytes()[..], &tag].concat());
         Ok(Zeroizing::new(format!("{link}#{}", *encode_link("", raw))))
     }
@@ -106,7 +104,7 @@ mod tests {
         assert!(a.safety_code(twin).unwrap().is_some());
         a.set_verified(id, false).unwrap();
         assert!(!verified(a, twin));
-        let mark = glimpse(&a.settings().unwrap(), id, now_secs() / STEP).unwrap();
+        let mark = glimpse(&a.identity, id, now_secs() / STEP).unwrap();
         b.db.write(|t| b.enqueue(t, 1, vec![Body::Met(mark)])).unwrap();
         talk(b);
         assert!(verified(a, id) && verified(a, twin));
@@ -131,8 +129,8 @@ mod tests {
         c.meet(&format!("{}#{}", *link, forged(now, [0; 16])), "Анна").unwrap();
         talk(c);
         assert!(!verified(a, id), "it did not see the code on our screen");
-        let old = glimpse(&a.settings().unwrap(), id, now - ANSWER - 1).unwrap();
-        assert!(!a.db.write(|t| seen(t, id, &old)).unwrap());
+        let old = glimpse(&a.identity, id, now - ANSWER - 1).unwrap();
+        assert!(!seen(&a.identity, id, &old).unwrap());
 
         // With an acquaintance the safety code is compared.
         let mine = a.safety_mark(id).unwrap().unwrap();

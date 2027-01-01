@@ -242,7 +242,7 @@ pub fn file_name(name: &str) -> String {
     let edge = |c: char| c.is_whitespace() || c == '.';
     let name = name.trim_matches(edge);
     let (stem, ext) = match name.rsplit_once('.') {
-        Some((stem, ext)) if ext.len() <= 16 => (stem, format!(".{ext}")),
+        Some((stem, ext)) if ext.len() <= NAME / 2 => (stem, format!(".{ext}")),
         _ => (name, String::new()),
     };
     let cut = |room| {
@@ -264,7 +264,7 @@ pub fn file_name(name: &str) -> String {
     }
 }
 
-fn disk(e: std::io::Error) -> ClientError {
+pub(crate) fn disk(e: std::io::Error) -> ClientError {
     match e.kind() {
         std::io::ErrorKind::NotFound => ClientError::NotFound,
         _ => DbError::from(e).into(),
@@ -280,6 +280,11 @@ pub(crate) fn open_file(path: &Path) -> Result<File> {
 }
 
 impl Client {
+    /// Whether this is the database itself or one of its files of keys: nothing else may be written there.
+    pub fn is_own(&self, path: &Path) -> bool {
+        self.db.is_at(path)
+    }
+
     /// Writes a file outside the database: beside it first, so that whatever has this name stays whole until the
     /// new one is on the disk.
     pub(crate) fn write_out(&self, to: &Path, fill: impl FnOnce(File) -> Result<()>) -> Result<()> {
@@ -943,11 +948,13 @@ mod tests {
         assert!(long.len() <= NAME && long.ends_with("ы.docx"));
         assert_eq!(file_name(&long), long);
         // It becomes a device only when the end is cut off.
-        let far = format!("CON{}{}", " .".repeat(NAME / 2), "X".repeat(20));
+        let far = format!("CON{}{}", " .".repeat(NAME / 2), "X".repeat(NAME));
         assert_eq!(file_name(&far), "_CON");
         let device = file_name(&format!("con.{}.pdf", "a".repeat(NAME)));
         assert!(device.len() == NAME && device.starts_with("_con.") && device.ends_with(".pdf"));
-        let cut = file_name(&format!("{}. {}", "a".repeat(NAME - 2), "b".repeat(40)));
+        let long = file_name(&format!("{}.{}", "a".repeat(110), "b".repeat(17)));
+        assert!(long.len() == NAME && long.ends_with(&format!("a.{}", "b".repeat(17))));
+        let cut = file_name(&format!("{}. {}", "a".repeat(NAME - 2), "b".repeat(NAME)));
         assert_eq!(cut, "a".repeat(NAME - 2));
         // A space that is not of ASCII is one too.
         assert_eq!(file_name(&format!("{}\u{a0}b", "a".repeat(NAME - 1))), "a".repeat(NAME - 1));

@@ -2,6 +2,7 @@
 //! on this device and taken from a letter or a file. Single stickers of others are kept here as well.
 
 use std::path::Path;
+use std::sync::atomic::{AtomicU32, Ordering};
 
 use msgr_net::crypto::{Digest, h384};
 use msgr_pack::{Player, Set, Shape, check};
@@ -24,6 +25,8 @@ pub struct Pack {
     pub full: String,
     hash: Digest,
     raw: Vec<u8>,
+    /// A bit for each sticker whose every frame has been decoded: it takes a while, so once is enough.
+    proved: AtomicU32,
 }
 
 /// Where a file is kept: all of its kind and the one with a number.
@@ -52,7 +55,8 @@ impl Pack {
         if name.is_some_and(|name| !msgr_pack::fits(name, &hash[..])) {
             return Err(ClientError::BadSet);
         }
-        Ok(Self { full: msgr_pack::full_name(&set.name, &hash[..]), set, hash, raw })
+        let full = msgr_pack::full_name(&set.name, &hash[..]);
+        Ok(Self { full, set, hash, raw, proved: AtomicU32::new(0) })
     }
 
     /// The file of the device at `path`.
@@ -69,7 +73,17 @@ impl Pack {
     /// One of its stickers, decoded to the last frame.
     pub fn sticker(&self, number: usize) -> Option<Player> {
         let picture = self.raw.get(self.set.place(number)?)?;
-        Player::open(picture.to_vec(), check(picture)?, false)
+        let bit = 1 << number;
+        let known = self.proved.load(Ordering::Relaxed) & bit != 0;
+        let player = Player::open(picture.to_vec(), check(picture)?, known)?;
+        self.proved.fetch_or(bit, Ordering::Relaxed);
+        Some(player)
+    }
+
+    /// Decodes every frame of every sticker: takes a while. Nothing of a set with one damaged sticker is added or sent.
+    pub fn check(&self) -> Result<()> {
+        let whole = (0..self.set.stickers.len()).all(|n| self.sticker(n).is_some());
+        whole.then_some(()).ok_or(ClientError::BadSet)
     }
 
     /// For a file: the whole of it and how it is called.
@@ -104,6 +118,7 @@ impl Client {
 
     /// Sends a set, in answer to the letter `to` if there is one.
     pub fn send_set(&self, chat: u32, to: Option<u64>, pack: &Pack) -> Result<()> {
+        pack.check()?;
         let blob = self.store(&pack.raw)?;
         let (kind, name) = (pack.kind(), pack.set.name.clone());
         let sent = self.send_file(chat, to, Attached { kind, blob, name, once: false });
@@ -125,10 +140,7 @@ impl Client {
     /// Adds a set to those that are kept, and tells its number. The same one is not added twice. Decodes every frame of it: takes a
     /// while.
     pub fn add_set(&self, pack: &Pack) -> Result<u64> {
-        self.add(SETS, (&pack.raw, pack.hash), pack.kind(), || {
-            let all = (0..pack.set.stickers.len()).all(|n| pack.sticker(n).is_some());
-            all.then_some(()).ok_or(ClientError::BadSet)
-        })
+        self.add(SETS, (&pack.raw, pack.hash), pack.kind(), || pack.check())
     }
 
     /// Adds the sticker of a letter to the person's own ones, and tells its number. The same one is not added twice.

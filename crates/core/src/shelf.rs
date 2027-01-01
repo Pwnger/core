@@ -5,11 +5,13 @@
 
 use std::collections::{HashMap, HashSet};
 
-use msgr_net::crypto::{Key, expand};
+use msgr_guard::Secret;
+use msgr_net::crypto::Key;
+use zeroize::Zeroizing;
 
 use crate::client::{Client, ClientError, Event, Result, chats, now_ms};
 use crate::db::{DbError, argon2id};
-use crate::model::{self as m, Body, Channel, Corner, Fading, Group, Kind, Message, Settings};
+use crate::model::{self as m, Body, Channel, Corner, Fading, Group, Kind, Message};
 use crate::stories::Loaded;
 
 /// Anything shorter, and an ordinary search would keep opening what is hidden.
@@ -44,15 +46,16 @@ pub struct Found {
     pub excerpt: String,
 }
 
-/// An excerpt around what was found, by whole words: a long letter must not take up the whole list.
-fn excerpt(text: &str, words: &str) -> String {
+/// An excerpt around what was found, by whole words: a long letter must not take up the whole list. `shown` is the same text
+/// with its hidden words covered: they are found and not told.
+fn excerpt(text: &str, shown: &str, words: &str) -> String {
     const BEFORE: usize = 24;
     const WHOLE: usize = 80;
     let line = |t: &str| t.split_whitespace().collect::<Vec<_>>().join(" ");
-    let (text, words) = (line(text), line(words));
+    let (text, shown, words) = (line(text), line(shown), line(words));
     let all: Vec<char> = text.chars().collect();
     if all.len() <= WHOLE {
-        return text;
+        return shown;
     }
     // One capital may give several lowercase letters, so each remembers its own.
     let low: Vec<(char, usize)> =
@@ -73,7 +76,7 @@ fn excerpt(text: &str, words: &str) -> String {
     if to < all.len() {
         to = space(end, to).rposition(|c| *c == ' ').map_or(to, |n| end + n);
     }
-    let part: String = space(from, to).collect();
+    let part: String = shown.chars().skip(from).take(to - from).collect();
     let dots = |cut: bool| if cut { "…" } else { "" };
     format!("{}{part}{}", dots(from > 0), dots(to < all.len()))
 }
@@ -125,10 +128,9 @@ impl Client {
 
     /// The password mark. One salt per database: otherwise the response time would show how many chats are hidden.
     fn hidden_mark(&self, password: &str) -> Result<Key> {
-        let s: Settings = self.db.get(m::SETTINGS)?.ok_or(DbError::Damaged)?;
-        let salt = expand::<16>(&s.seed[..], &[b"msgr/v1/hidden"]).map_err(ClientError::from)?;
+        let salt = self.identity.derive::<16>(&[b"msgr/v1/hidden"])?;
         // Computed for every search query, so cheaper than unlocking: the mark lies in the encrypted database.
-        Ok(argon2id(password, &salt[..], 19 * 1024, 2)?)
+        Ok(argon2id(password, &salt[..], 19 * 1024, 2)?.with(|mark| Zeroizing::new(*mark)))
     }
 
     /// Hides a chat under a password. Letters keep arriving.
@@ -279,8 +281,11 @@ impl Client {
         newest(&mut all);
         for found in &mut all {
             match &found.message.body {
-                Body::Text(text) => found.excerpt = excerpt(&text.veiled(), &words),
-                Body::List(list) => found.excerpt = excerpt(&list.lines(), &words),
+                Body::Text(text) => found.excerpt = excerpt(&text.plain(), &text.veiled(), &words),
+                Body::List(list) => {
+                    let lines = list.lines();
+                    found.excerpt = excerpt(&lines, &lines, &words);
+                }
                 _ => {}
             }
         }
@@ -359,6 +364,7 @@ mod tests {
 
     #[test]
     fn long_letters_are_found_by_an_excerpt() {
+        let excerpt = |text: &str, words: &str| excerpt(text, text, words);
         assert_eq!(excerpt("был и Митя\n и другие", "митя"), "был и Митя и другие");
         let long =
             format!("{}был там и Митя и другие {}", "начало ".repeat(30), "конец ".repeat(30));
@@ -375,6 +381,10 @@ mod tests {
         assert_eq!(excerpt(&"слово ".repeat(40), "нет такого").chars().count(), 78);
         let wide = "а".repeat(75);
         assert!(excerpt(&format!("{long}{wide} конец"), &wide).contains(&wide));
+        // Hidden words are found where they are, and stay covered.
+        let covered = long.replace("Митя", "▒▒▒▒");
+        let short = super::excerpt(&long, &covered, "митя");
+        assert!(short.contains("был там и ▒▒▒▒ и другие"), "{short}");
     }
 
     #[test]

@@ -1,10 +1,11 @@
 //! §15: who is shown our stories. The lists of contacts are ours alone: nothing of them ever leaves the device.
 
+use std::cmp::Reverse;
 use std::collections::HashSet;
 
 use crate::client::{Client, ClientError, Event, Result, clean_name};
 use crate::db::Tx;
-use crate::model::{self as m, Audience, Contact, List, Stage};
+use crate::model::{self as m, Audience, Contact, Corner, List, Stage};
 
 const MAX_LISTS: usize = 100;
 
@@ -37,32 +38,41 @@ pub(crate) fn readers(t: &Tx<'_>) -> Result<Vec<Contact>> {
     for id in &audience.lists {
         named.extend(t.get::<List>(&m::list(*id))?.into_iter().flat_map(|l| l.people));
     }
-    let (mut all, named) = numbers(t, &named)?;
-    let mut there = HashSet::new();
-    all.reverse();
-    all.retain(|c| {
+    let (all, named) = numbers(t, &named)?;
+    let mut out = Vec::new();
+    for c in all {
         let is_named = named.contains(&c.id);
-        let gets = if audience.all { !is_named && known(c) } else { is_named && met(c) };
-        gets && there.insert(c.peer)
-    });
-    Ok(all)
+        if if audience.all { !is_named && known(&c) } else { is_named && met(&c) } {
+            let corner = t.get::<Corner>(&m::corner(c.id))?;
+            let hidden = corner.is_some_and(|corner| corner.hidden.is_some());
+            out.push(((!matches!(c.stage, Stage::Active), hidden, Reverse(c.id)), c));
+        }
+    }
+    // One person may be here under several numbers: the one that works, then one in sight, then the newest.
+    out.sort_by_key(|(order, _)| *order);
+    let mut there = HashSet::new();
+    Ok(out.into_iter().map(|(_, c)| c).filter(|c| there.insert(c.peer)).collect())
+}
+
+/// Another number of the same person, not one of those that are `gone` or that only a group needs: the one that works, then
+/// the newest.
+pub(crate) fn same<K>(all: &[(K, Contact)], gone: &[Contact], who: &Contact) -> Option<u32> {
+    let left = |c: &&Contact| !c.hidden && gone.iter().all(|g| g.id != c.id);
+    let all = all.iter().map(|(_, c)| c).filter(left);
+    let same = all.filter(|c| c.peer.is_some() && c.peer == who.peer);
+    same.max_by_key(|c| (matches!(c.stage, Stage::Active), c.id)).map(|c| c.id)
 }
 
 /// The contacts are gone, or only a group needs them now.
 pub(crate) fn forget(t: &mut Tx<'_>, gone: &[Contact]) -> Result<()> {
-    let all: Vec<Contact> = t.scan(&m::contacts())?.into_iter().map(|(_, c)| c).collect();
-    let left = |c: &&Contact| !c.hidden && gone.iter().all(|g| g.id != c.id);
+    let all = t.scan::<Contact>(&m::contacts())?;
     let without = |people: Vec<u32>| {
         let mut out: Vec<u32> = Vec::new();
         for id in people {
             let id = match gone.iter().find(|g| g.id == id) {
                 None => Some(id),
                 // The same person under another number: what was chosen about them stays.
-                Some(g) => all
-                    .iter()
-                    .filter(left)
-                    .find(|c| c.peer.is_some() && c.peer == g.peer)
-                    .map(|c| c.id),
+                Some(g) => same(&all, gone, g),
             };
             out.extend(id.filter(|id| !out.contains(id)));
         }

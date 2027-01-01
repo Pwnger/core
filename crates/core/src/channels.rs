@@ -178,7 +178,7 @@ pub fn open_page(
 /// From one seed: the channel identity, the key of its service and the read key. It is not connected to our identity.
 pub fn owner(seed: &Key) -> Result<Identity> {
     let seed = expand(&seed[..], &[b"msgr/v1/channel/id"])?;
-    Ok(Identity::from_seed(&Seed::from_bytes(*seed))?)
+    Ok(Identity::from_seed(&Seed::from_bytes(&seed))?)
 }
 
 pub fn service(seed: &Key) -> Result<Key> {
@@ -241,7 +241,8 @@ impl Client {
 
     /// A channel link differs from an invitation from the very first letters.
     pub fn is_channel(link: &str) -> bool {
-        link.trim_start().starts_with(PREFIX)
+        // Wrapped by a mail program, it may be broken anywhere.
+        link.chars().filter(|c| !c.is_whitespace()).take(PREFIX.len()).eq(PREFIX.chars())
     }
 
     pub fn channels(&self) -> Result<Vec<ChannelView>> {

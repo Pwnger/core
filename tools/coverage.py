@@ -42,7 +42,7 @@ for place in places:
 rows = []
 for record in report.read_text().split("end_of_record"):
     name = next((l[3:] for l in record.splitlines() if l.startswith("SF:")), None)
-    if not name or not any(pathlib.Path(name).is_relative_to(p) for p in places) or name.endswith(("/tests.rs", "/testkit.rs")):
+    if not name or not any(pathlib.Path(name).is_relative_to(p) for p in places) or name.endswith(("/tests.rs", "_tests.rs", "/testkit.rs")):
         continue
     path = pathlib.Path(name).relative_to(ROOT)
     crate = path.parts[1] if path.parts[0] == "crates" else ROOT.name

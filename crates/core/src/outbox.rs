@@ -10,13 +10,13 @@ use msgr_net::store::{RecordId, Token, record_id};
 use crate::attachments::MAX_SEARCH_MS;
 use crate::client::{Client, ClientError, Event, Live, Result, now_ms, today};
 use crate::content::{
-    Body, Content, MAX_ACKS, PLACE, PROFILE, QUEUE, ROSTER, STORY, TIMER, WATCHED,
+    Body, Content, GROUP, MAX_ACKS, PLACE, PROFILE, QUEUE, ROSTER, STORY, TIMER, WATCHED,
 };
 use crate::db::Tx;
 use crate::envelope::{Queue, new_salt};
 use crate::files::SMALL;
 use crate::invite::Invite;
-use crate::model::{self as m, Contact, Download, Message, Outgoing, Payload, Upload};
+use crate::model::{self as m, Contact, Download, Group, Message, Outgoing, Payload, Upload};
 use crate::{attachments, cards, groups, offline, places};
 
 const RETRY_MS: u64 = 600_000;
@@ -117,6 +117,21 @@ pub(crate) fn of(client: &Client, t: &Tx<'_>, contact: u32) -> Result<Vec<(u64, 
     };
     let read = |seq| Ok(t.get::<Outgoing>(&m::out_item(seq))?.map(|item| (seq, item)));
     ours.into_iter().filter_map(|seq| read(seq).transpose()).collect()
+}
+
+/// These take the place of one that was sealed at `sealed_ms` and may have left: if they are deleted now, the other side has
+/// to be told.
+pub(crate) fn heard(
+    client: &Client,
+    t: &mut Tx<'_>,
+    contact: u32,
+    sealed_ms: u64,
+    these: impl Fn(&Outgoing) -> bool,
+) -> Result<()> {
+    for (key, item) in of(client, t, contact)?.into_iter().filter(|(_, i)| these(i)) {
+        t.put(&m::out_item(key), &Outgoing { sealed_ms, ..item })?;
+    }
+    Ok(())
 }
 
 /// How many letters are due to be sent to the contact and how soon the next one will be due.
@@ -295,6 +310,11 @@ pub(crate) fn seal(t: &mut Tx<'_>, seq: u64) -> Result<Option<(Outgoing, Queue)>
     let Some(to) = item.to.clone().or_else(|| contact.send.clone()) else {
         return Err(ClientError::NotFound);
     };
+    // After a return from a copy the leader looks through the list first: whoever was removed since then is in it again.
+    let unsure = |g: Group| g.unsure && kind(&item) == Some(GROUP);
+    if item.chat != item.contact && t.get::<Group>(&m::group(item.chat))?.is_some_and(unsure) {
+        return Err(ClientError::NotFound);
+    }
     if item.envelope.is_none() {
         let salt = new_salt()?;
         let plain = match &item.payload {

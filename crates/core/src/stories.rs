@@ -17,13 +17,13 @@ use crate::files::{self, Blob};
 use crate::identity::Fingerprint;
 use crate::inbox::After;
 use crate::model::{
-    self as m, About, Attached, Body, Contact, Download, Draft, Kind, Leaving, Mailbox, Outgoing,
-    Payload, Scene, Settings, Story, Tale,
+    self as m, About, Attached, Body, Contact, Corner, Download, Draft, Kind, Leaving, Mailbox,
+    Outgoing, Payload, Scene, Settings, Stage, Story, Tale,
 };
 use crate::network::To;
 
 use crate::styled::Styled;
-use crate::{audience, outbox};
+use crate::{audience, groups, outbox};
 
 pub const DAY_MS: u64 = 86_400_000;
 /// Where a recording for a story waits like a draft of a chat: chats are counted from one.
@@ -157,7 +157,7 @@ impl Client {
             if whole.size as usize > MAX_STORY {
                 return Err(ClientError::TooLarge);
             }
-            ready.push((file, whole, self.mark(0)?));
+            ready.push((file, whole));
         }
         let shelf = self.shelf()?;
         self.db.write(|t| {
@@ -174,7 +174,9 @@ impl Client {
             if now.iter().all(|id| shelf.veiled(*id)) {
                 return Err(ClientError::NoReaders);
             }
-            for (file, whole, mark) in ready {
+            for (file, whole) in ready {
+                // One right after the other, whatever becomes of the clock: the hashing took its time.
+                let mark = self.mark(0)?;
                 // Written to meanwhile: the hash is already wrong.
                 let draft = t.get::<Draft>(&m::draft(OURS))?.unwrap_or_default();
                 if files::keep(t, file.blob, &draft)?.changes != whole.changes {
@@ -247,9 +249,20 @@ impl Client {
     }
 }
 
+/// The letter that tells of this story.
+fn tells(i: &Outgoing, story: &MessageId) -> bool {
+    matches!(&i.payload, Payload::Content { id, raw } if id == story && raw.first() == Some(&STORY))
+}
+
+fn announce(client: &Client, t: &mut Tx<'_>, contact: u32, s: &Story) -> Result<()> {
+    let mark = Mark { chat: contact, message: None, upload: None, id: s.id, time_ms: s.time_ms };
+    client.enqueue_as(t, contact, vec![Wire::Story(m::media_content(&s.file))], &mark)?;
+    Ok(())
+}
+
 /// The story is over. `early`: its author has taken it back, and those who have heard of it are told so.
 fn finish(client: &Client, t: &mut Tx<'_>, s: Story, early: bool, after: &mut After) -> Result<()> {
-    let ours = |i: &Outgoing| matches!(&i.payload, Payload::Content { id, raw } if *id == s.id && raw.first() == Some(&STORY));
+    let ours = |i: &Outgoing| tells(i, &s.id);
     for contact in s.to.iter().copied() {
         if Contact::load(t, contact)?.is_none() {
             continue;
@@ -283,10 +296,7 @@ fn tell(client: &Client, seq: u64) -> Result<()> {
         };
         for contact in s.to.iter().copied() {
             if Contact::load(t, contact)?.is_some_and(|c| !c.hidden) {
-                let (id, time_ms) = (s.id, s.time_ms);
-                let mark = Mark { chat: contact, message: None, upload: None, id, time_ms };
-                let body = Wire::Story(m::media_content(&s.file));
-                client.enqueue_as(t, contact, vec![body], &mark)?;
+                announce(client, t, contact, &s)?;
             }
         }
         s.told = true;
@@ -508,13 +518,29 @@ pub(crate) fn came(
     mark: Vec<u8>,
     after: &mut After,
 ) -> Result<()> {
-    let ((id, time_ms), now) = (content, now_ms());
-    let time_ms = time_ms.min(now);
+    let ((id, made_ms), now) = (content, now_ms());
+    let time_ms = made_ms.min(now);
     let fits = (1..=MAX_STORY).contains(&(media.size as usize)) && media.duration_ms <= MAX_MS;
-    let key = m::tale(c.id, &t.name(id)?);
+    let name = t.name(id)?;
+    let key = m::tale(c.id, &name);
     // Somebody whom only a group needs may have written to us: the letter comes after this one, and then the story is shown.
     if !fits || over(time_ms, now) || t.has(&key)? {
         return Ok(());
+    }
+    // Nobody sees what comes under a number that only a group needs, or whose chat is hidden.
+    let aside = |t: &Tx<'_>, c: &Contact| -> Result<bool> {
+        let corner = t.get::<Corner>(&m::corner(c.id))?;
+        Ok(c.hidden || corner.is_some_and(|corner| corner.hidden.is_some()))
+    };
+    // Told of once more under another number of theirs, it stays where it is, with what has been seen and loaded of it. Only
+    // out of the shade it moves here.
+    for other in groups::numbers(t, c.id)? {
+        let there = m::tale(other.id, &name);
+        let Some(old) = t.get::<Tale>(&there)? else { continue };
+        if aside(t, c)? || !aside(t, &other)? {
+            return Ok(());
+        }
+        erase(t, &there, &old)?;
     }
     let all = t.scan::<Tale>(&m::tales(c.id))?;
     // Twice as many as anybody can publish: that some have been taken back may be told later than of those in their place.
@@ -522,9 +548,9 @@ pub(crate) fn came(
         return Ok(());
     }
     let (kind, Media { key: secret, size, hash, .. }) = (m::media_kind(&media), media);
-    let (contact, id) = (c.id, *id);
+    let (contact, id, blob, seen) = (c.id, *id, None, false);
     let tale =
-        Tale { contact, id, time_ms, kind, key: secret, size, hash, mark, blob: None, seen: false };
+        Tale { contact, id, time_ms, made_ms, kind, key: secret, size, hash, mark, blob, seen };
     t.put(&key, &tale)?;
     after.events.push(Event::Stories);
     Ok(())
@@ -545,15 +571,31 @@ pub(crate) fn withdrawn(t: &mut Tx<'_>, contact: u32, id: &MessageId) -> Result<
     Ok(true)
 }
 
-/// The contact is gone: with their stories, and with the traces of them in ours.
-pub(crate) fn forget(t: &mut Tx<'_>, contact: u32) -> Result<()> {
-    for (key, s) in t.scan::<Tale>(&m::tales(contact))? {
+/// The contact is gone: with their stories, and with the traces of them in ours. Under another number the same person stays.
+/// Called while the letters to them still wait.
+pub(crate) fn forget(client: &Client, t: &mut Tx<'_>, gone: &Contact) -> Result<()> {
+    for (key, s) in t.scan::<Tale>(&m::tales(gone.id))? {
         erase(t, &key, &s)?;
     }
+    let other = audience::same(&t.scan(&m::contacts())?, std::slice::from_ref(gone), gone);
     for (key, mut s) in t.scan::<Story>(&m::stories())? {
-        if s.to.contains(&contact) {
-            s.to.retain(|id| *id != contact);
-            s.seen.retain(|(id, _)| *id != contact);
+        if s.to.contains(&gone.id) {
+            let seen = s.seen.iter().find(|(id, _)| *id == gone.id).map(|(_, at)| *at);
+            s.to.retain(|id| *id != gone.id);
+            s.seen.retain(|(id, _)| *id != gone.id);
+            if let Some(id) = other {
+                if !s.to.contains(&id) {
+                    s.to.push(id);
+                    let ours = |i: &Outgoing| tells(i, &s.id);
+                    let waits = outbox::of(client, t, gone.id)?.into_iter().find(|(_, i)| ours(i));
+                    if let Some((_, old)) = waits.filter(|_| s.told) {
+                        announce(client, t, id, &s)?;
+                        outbox::heard(client, t, id, old.sealed_ms, ours)?;
+                    }
+                }
+                let known = s.seen.iter().any(|(who, _)| *who == id);
+                s.seen.extend(seen.filter(|_| !known).map(|at| (id, at)));
+            }
             t.put(&key, &s)?;
         }
     }
@@ -586,11 +628,16 @@ pub(crate) fn sweep(client: &Client) -> Result<Option<u64>> {
     if times().any(due) {
         let mut after = After::default();
         let done = client.db.write(|t| {
-            for (key, _) in mine.iter().filter(|(_, s)| due(s.time_ms)) {
+            // The parts of a film stay in their order, also if only the last ones were ahead.
+            let mut next = now.saturating_add(1);
+            for (key, _) in mine.iter().rev() {
                 match t.get::<Story>(key)? {
                     Some(s) if over(s.time_ms, now) => finish(client, t, s, false, &mut after)?,
-                    Some(s) => t.put(key, &Story { time_ms: now, ..s })?,
-                    None => {}
+                    Some(s) if s.time_ms >= next => {
+                        next = next.saturating_sub(1);
+                        t.put(key, &Story { time_ms: next, ..s })?;
+                    }
+                    _ => {}
                 }
             }
             for (key, _) in theirs.iter().filter(|(_, s)| due(s.time_ms)) {
@@ -646,11 +693,11 @@ impl Client {
                     None => Loaded::Ready(blob),
                 },
             };
-            let Tale { contact, id, kind, size, time_ms, seen, .. } = s;
-            out.push(Theirs { contact, id, kind, size, time_ms, seen, state });
+            let Tale { contact, id, kind, size, time_ms, seen, made_ms, .. } = s;
+            out.push((made_ms, Theirs { contact, id, kind, size, time_ms, seen, state }));
         }
-        out.sort_by_key(|s| s.time_ms);
-        Ok(out)
+        out.sort_by_key(|(made, _)| *made);
+        Ok(out.into_iter().map(|(_, s)| s).collect())
     }
 
     /// The person wants to see this story: only now is it loaded. Once more, if it could not be found before.
@@ -696,11 +743,16 @@ impl Client {
             }
             s.seen = true;
             t.put(&key, &s)?;
-            let Mark { id, time_ms, .. } = self.mark(contact)?;
-            let raw = Content { id, time_ms, body: Wire::Watched(s.id) }.encode()?;
-            let mut item = Outgoing::new(contact, Payload::Content { id, raw }, time_ms);
-            item.next_ms = time_ms.saturating_add(linger(self.options.pause)?);
-            self.add_item(t, &item)?;
+            let next_ms = now_ms().saturating_add(linger(self.options.pause)?);
+            // Its author may have deleted this number of ours and told of it under another one: they count only that.
+            for c in groups::numbers(t, contact)? {
+                if c.id == contact || !c.hidden && matches!(c.stage, Stage::Active) {
+                    let Mark { id, time_ms, .. } = self.mark(c.id)?;
+                    let raw = Content { id, time_ms, body: Wire::Watched(s.id) }.encode()?;
+                    let item = Outgoing::new(c.id, Payload::Content { id, raw }, time_ms);
+                    self.add_item(t, &Outgoing { next_ms, ..item })?;
+                }
+            }
             Ok::<_, ClientError>(())
         })?;
         self.wake.notify_waiters();

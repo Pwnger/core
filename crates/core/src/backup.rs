@@ -9,6 +9,7 @@ use std::fs::File;
 use std::io::{Read, Write};
 use std::path::Path;
 
+use msgr_guard::Secret;
 use msgr_net::crypto::{Key, ZERO_NONCE, expand, h384, open, random, seal};
 use zeroize::Zeroizing;
 
@@ -245,7 +246,9 @@ fn strip(t: &mut Tx<'_>) -> Result<()> {
         c.save(t)?;
     }
     for (key, row) in t.scan::<Reactions>(&m::reactions_all())? {
-        if row.lost.is_some() {
+        // What has come before its letter was acknowledged already, and nobody sends it once more.
+        let chat = key.get(1..5).and_then(|c| c.try_into().ok()).map_or(0, u32::from_be_bytes);
+        if row.lost.is_some() && (row.gone || fading::seconds(t, chat)? != 0) {
             t.del(&key)?;
         }
     }
@@ -432,7 +435,7 @@ impl Client {
     /// intact until the new one is on disk.
     pub fn export_backup(&self, to: &Path) -> Result<()> {
         self.write_out(to, |file| {
-            let mut out = Writer::new(file, &self.settings()?.seed[..])?;
+            let mut out = self.identity.root(|seed| Writer::new(file, seed))?;
             let stop = self.db.write(|t| {
                 strip(t)?;
                 t.each(|key, value| out.record(key, value).map_err(Stop::from))?;
@@ -466,7 +469,8 @@ pub(crate) fn read(
         &mut dyn FnMut(&mut Tx<'_>) -> std::result::Result<(), DbError>,
     ) -> std::result::Result<Db, DbError>,
 ) -> Result<Db> {
-    let mut input = Reader::new(files::open_file(from)?, seed.as_bytes())?;
+    let from = files::open_file(from)?;
+    let mut input = seed.with(|seed| Reader::new(from, seed))?;
     let own = Identity::from_seed(seed)?;
     let mut fault = None;
     let made = create(&mut |t| {
@@ -492,7 +496,7 @@ fn fill(t: &mut Tx<'_>, input: &mut Reader, own: &Identity, seed: &Seed) -> Resu
         return Err(ClientError::BadBackup);
     }
     let mut s: Settings = t.get(m::SETTINGS)?.ok_or(ClientError::BadBackup)?;
-    if s.seed[..] != seed.as_bytes()[..] {
+    if t.get::<Key>(m::SEED)?.is_none_or(|own| seed.with(|seed| *own != *seed)) {
         return Err(ClientError::BadBackup);
     }
     s.addresses.look_ahead();
@@ -535,7 +539,7 @@ mod tests {
     use std::sync::Arc;
 
     use super::*;
-    use crate::model::{Body, Group, MessageStatus, Standing};
+    use crate::model::{Body, Group, MessageStatus, Standing, Upload};
     use crate::offline::Record;
     use crate::testkit::{Dir, bundle, carry, friends, options, outbox, people, texts};
 
@@ -1075,8 +1079,8 @@ mod tests {
         let (dir, a, _b) = friends("backup-tail");
         let copy = dir.0.join("copy");
         let write = |extra: &[u8], long: u32| {
-            let mut out =
-                Writer::new(File::create(&copy).unwrap(), &a.settings().unwrap().seed[..]).unwrap();
+            let file = File::create(&copy).unwrap();
+            let mut out = seed(&a).with(|seed| Writer::new(file, seed)).unwrap();
             a.db.write(|t| {
                 t.each(|key, value| out.record(key, value).map_err(Stop::from))?;
                 Err::<(), Stop>(Stop::Done)
@@ -1198,36 +1202,57 @@ mod tests {
         let theirs = b.groups().unwrap()[0].id;
         b.join_group(theirs, "Борис").unwrap();
         talk(a, b);
-        // A list that nobody has taken yet does not go out from the copy by itself.
+        // Neither a letter nor a list that nobody has taken yet goes out from the copy by itself: whoever was removed since
+        // then would get it.
+        let blob = a.new_file().unwrap();
+        a.write_file(blob, 0, &[7; 100_000]).unwrap();
+        let (kind, name) = (crate::model::Kind::File, "план".into());
+        a.send_file(g, None, crate::model::Attached { kind, blob, name, once: false }).unwrap();
+        let given = |c: &Client| {
+            let all = c.db.scan::<Upload>(&m::uploads()).unwrap();
+            all.first().map(|(_, u)| crate::attachments::serve(c, u.id, 0).is_some())
+        };
+        assert_eq!(given(a), Some(true));
+        a.send_text(g, "ещё до копии").unwrap();
         a.set_timer(g, 7200).unwrap();
         a.export_backup(&dir.0.join("copy")).unwrap();
         let epoch = |c: &Client, id| c.db.get::<Group>(&m::group(id)).unwrap().unwrap().epoch;
         let before = epoch(b, theirs);
+        let letter = a.messages(g, 9).unwrap().into_iter().rfind(|m| m.body.is_letter()).unwrap();
+        a.remove_message(g, letter.seq).unwrap();
         a.set_timer(g, 3600).unwrap();
         a.set_timer(g, 0).unwrap();
         talk(a, b);
         assert!(epoch(b, theirs) > before);
         let own = seed(a);
+        let heard = |c: &Client, id| {
+            let text = |m: &Message| !m.outgoing && matches!(m.body, Body::Text(_));
+            c.messages(id, 9).unwrap().into_iter().rfind(text).map(|m| m.body)
+        };
         let (now, a) = (epoch(b, theirs), back(&dir, "again", &own));
+        assert_eq!(given(&a), Some(false), "nor does a file go to whoever was removed");
+        let group: Group = a.db.get(&m::group(g)).unwrap().unwrap();
+        a.db.write::<_, DbError>(|t| t.put(&m::group(g), &"damaged")).unwrap();
+        assert_eq!(given(&a), Some(false), "nor while nobody knows");
+        a.db.write::<_, DbError>(|t| t.put(&m::group(g), &group)).unwrap();
         talk(&a, b);
         assert!(a.groups().unwrap()[0].unsure);
         assert_eq!(b.timer(theirs).unwrap(), 0);
         assert!(a.groups().unwrap()[0].members.iter().all(|m| m.me || m.contact == Some(1)));
         assert_eq!(a.send_text(g, "рано"), Err(ClientError::Unsure));
         assert_eq!(epoch(b, theirs), now, "whoever was removed after the copy would be back");
+        assert_eq!(heard(b, theirs), None);
         let given_up = back(&dir, "given-up", &own);
         given_up.leave_group(g).unwrap();
         assert!(!given_up.groups().unwrap()[0].unsure, "nobody is left to get the list");
         a.confirm_group(g).unwrap();
         talk(&a, b);
         assert_eq!(epoch(b, theirs), epoch(&a, g));
+        talk(&a, b);
+        assert_eq!(heard(b, theirs), Some(Body::Text("ещё до копии".into())));
         a.send_text(g, "идём дальше").unwrap();
         b.send_text(theirs, "идём").unwrap();
         talk(&a, b);
-        let heard = |c: &Client, id| {
-            let last = c.messages(id, 9).unwrap().into_iter().rfind(|m| !m.outgoing);
-            last.map(|m| m.body)
-        };
         assert_eq!(heard(b, theirs), Some(Body::Text("идём дальше".into())));
         assert_eq!(heard(&a, g), Some(Body::Text("идём".into())));
 

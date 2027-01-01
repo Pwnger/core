@@ -14,6 +14,7 @@ use crate::client::{Client, ClientError, Result, now_ms, today};
 use crate::content::{Body, PLACE, QUEUE};
 use crate::db::{DbError, Tx};
 use crate::envelope::Queue;
+use crate::identity::Identity;
 use crate::inbox::{KEEP_DAYS, expired};
 use crate::invite::{Invite, InviteQueues};
 use crate::model::{
@@ -98,13 +99,13 @@ impl Addresses {
 }
 
 impl Settings {
-    fn secret(&self, index: u32) -> Result<Key> {
+    fn secret(&self, me: &Identity, index: u32) -> Result<Key> {
         let label = [&b"msgr/v2/onion"[..], &self.addresses.device, &index.to_be_bytes()];
-        Ok(expand(&self.seed[..], &label)?)
+        Ok(me.derive(&label)?)
     }
 
     /// Where one who writes into our mailbox under this number should write to us.
-    fn place(&self, service: u32, number: u32, writer: u64) -> Result<Place> {
+    fn place(&self, me: &Identity, service: u32, number: u32, writer: u64) -> Result<Place> {
         let mail = |b: &Mailbox| {
             Ok::<_, ClientError>(MailTo {
                 at: b.at,
@@ -113,22 +114,22 @@ impl Settings {
         };
         Ok(Place {
             number,
-            service: if self.direct { Some(onion(&self.secret(service)?)) } else { None },
+            service: if self.direct { Some(onion(&self.secret(me, service)?)) } else { None },
             mailbox: self.mailbox.as_ref().map(mail).transpose()?,
         })
     }
 
     /// The place for a link: the main address does not go into it.
-    pub(crate) fn invite_place(&mut self, writer: u64) -> Result<Place> {
+    pub(crate) fn invite_place(&mut self, me: &Identity, writer: u64) -> Result<Place> {
         if !self.direct {
-            return self.place(0, 0, writer);
+            return self.place(me, 0, 0, writer);
         }
         let door = match self.addresses.door {
             Some(door) => door,
             None => *self.addresses.door.insert(self.addresses.next),
         };
         self.addresses.next = self.addresses.next.max(door + 1);
-        self.place(door, 0, writer)
+        self.place(me, door, 0, writer)
     }
 }
 
@@ -206,11 +207,14 @@ pub(crate) fn renew(client: &Client, today: u32) -> Result<()> {
         }
         let told = told(a.number);
         a.old.retain(|(_, until)| !told && *until >= today);
-        let awaited = contacts.iter().any(|c| c.by_door && !expired(c));
+        let links = || contacts.iter().filter(|c| c.by_door && !expired(c));
+        let awaited = links().next().is_some();
+        // An address is kept only for a link that names it, and not for one that names the mailbox alone.
+        let named = |door: u32| links().any(|c| c.door == Some(door));
         // A link that nobody has answered yet names it too.
         s.former.retain(|old| (!told || awaited) && old.until >= today);
-        a.door = a.door.filter(|_| awaited);
-        a.shut.retain(|(_, until)| awaited && *until >= today);
+        a.door = a.door.filter(|door| named(*door));
+        a.shut.retain(|(door, until)| named(*door) && *until >= today);
         t.put(m::SETTINGS, &s)?;
         for mut c in contacts {
             if c.restored && today >= c.created_day + backup::KNOCK_DAYS {
@@ -222,7 +226,7 @@ pub(crate) fn renew(client: &Client, today: u32) -> Result<()> {
             if c.recv.len() != queues {
                 c.save(t)?;
             }
-            tell(client, t, &c)?;
+            tell(client, t, &mut c)?;
             gone.extend(cards::tell(client, t, &c)?);
             if due(&c, today) {
                 renew_queue(client, t, &mut c, today)?;
@@ -246,7 +250,7 @@ pub(crate) fn pending(
 }
 
 /// Tells the contact where to look for us, if they have not confirmed it yet.
-pub(crate) fn tell(client: &Client, t: &mut Tx<'_>, c: &Contact) -> Result<()> {
+pub(crate) fn tell(client: &Client, t: &mut Tx<'_>, c: &mut Contact) -> Result<()> {
     let s: Settings = t.get(m::SETTINGS)?.ok_or(DbError::Damaged)?;
     let number = s.addresses.number;
     let ready =
@@ -255,7 +259,12 @@ pub(crate) fn tell(client: &Client, t: &mut Tx<'_>, c: &Contact) -> Result<()> {
     if !ready || c.told >= number || pending(client, t, c.id, same)? {
         return Ok(());
     }
-    let place = s.place(s.addresses.main, number, c.writer)?;
+    if c.knows.is_none() {
+        // This is the first they hear of our mailbox. Should it be another one before they have confirmed this, they look here.
+        c.knows = Some(number);
+        c.save(t)?;
+    }
+    let place = s.place(&client.identity, s.addresses.main, number, c.writer)?;
     client.enqueue(t, c.id, vec![Body::Place(place)])
 }
 
@@ -404,7 +413,7 @@ impl Book {
         let downloads = client.db.scan::<Download>(&m::downloads())?.into_iter();
         let mut own = Vec::new();
         for index in s.addresses.all(s.direct) {
-            let secret = s.secret(index)?;
+            let secret = s.secret(&client.identity, index)?;
             let at = onion(&secret);
             own.push((secret, at));
         }

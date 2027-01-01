@@ -104,7 +104,13 @@ fn homes() -> Vec<Home> {
 #[cfg(not(windows))]
 fn addresses() -> Vec<Home> {
     let all = if_addrs::get_if_addrs().unwrap_or_default().into_iter();
+    // A VPN may look like an Ethernet card and have any name, but the system knows that a program stands behind it.
+    let made_up = |name: &str| {
+        cfg!(target_os = "linux")
+            && std::path::Path::new("/sys/class/net").join(name).join("tun_flags").exists()
+    };
     all.filter(|i| !i.is_p2p() && local(&i.name, cfg!(target_os = "android")))
+        .filter(|i| !made_up(&i.name))
         .filter_map(|i| match i.addr {
             if_addrs::IfAddr::V4(own) => Some(Home {
                 ip: own.ip,

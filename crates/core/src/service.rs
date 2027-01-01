@@ -154,7 +154,9 @@ async fn handle(
             let Some(Owner::Wants(blob)) = owner(id) else { return Some(Response::Refused) };
             match attachments::take(client, blob, *index, chunk) {
                 Ok(true) => Response::Empty,
-                _ => Response::Refused,
+                Ok(false) => Response::Refused,
+                // As with a letter.
+                Err(_) => return None,
             }
         }
         // Only a mailbox can do this.

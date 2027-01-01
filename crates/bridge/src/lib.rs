@@ -232,6 +232,11 @@ impl StickerPack {
         self.0.set.stickers.iter().cloned().map(Into::into).collect()
     }
 
+    /// Decodes all of them, and only then the set may be passed on. May take many seconds.
+    pub fn check(&self) -> Result<()> {
+        Ok(self.0.check()?)
+    }
+
     /// One of them, decoded to the last frame. `None`: its pixels are damaged.
     pub fn open(&self, number: i32) -> Option<Arc<Moving>> {
         let player = self.0.sticker(number.try_into().ok()?)?;
@@ -411,7 +416,8 @@ pub trait Listener: Send + Sync {
 
 #[uniffi::export(with_foreign)]
 pub trait Watched: Send + Sync {
-    fn open(&self) -> bool;
+    /// Whether the page is still there. Not `open`: with a word of Swift the header made for it does not compile.
+    fn is_shown(&self) -> bool;
 }
 
 #[derive(uniffi::Record)]
@@ -1061,7 +1067,10 @@ impl Session {
     /// Opens an attachment for one viewing. After this it cannot be opened again, and `drop_file` ends
     /// the viewing. Returns the number of the file. While we wait for the database, the person may close it.
     pub fn open_once(&self, chat: i64, seq: i64, page: Arc<dyn Watched>) -> Result<i64> {
-        Ok(self.client.open_once_for(id(chat)?, seq.cast_unsigned(), || page.open())?.cast_signed())
+        Ok(self
+            .client
+            .open_once_for(id(chat)?, seq.cast_unsigned(), || page.is_shown())?
+            .cast_signed())
     }
 
     /// Bytes that reach everyone in the chat within about five minutes.
@@ -1072,6 +1081,11 @@ impl Session {
     /// Deletes a letter on this phone. If it has not arrived yet, it never will.
     pub fn remove_letter(&self, chat: i64, seq: i64) -> Result<()> {
         Ok(self.client.remove_message(id(chat)?, seq.cast_unsigned())?)
+    }
+
+    /// Deletes a letter that is still on its way. One that has arrived meanwhile stays.
+    pub fn cancel_sending(&self, chat: i64, seq: i64) -> Result<()> {
+        Ok(self.client.cancel_sending(id(chat)?, seq.cast_unsigned())?)
     }
 
     /// Pauses a file that is coming or lets it come.
@@ -1304,8 +1318,8 @@ impl Session {
         Ok(self.client.export_bundle()?)
     }
 
-    pub fn import_letters(&self, file: Vec<u8>) -> Result<Exchanged> {
-        let done = self.client.import_bundle(&file)?;
+    pub fn import_letters(&self, file: &str) -> Result<Exchanged> {
+        let done = self.client.import_file(Path::new(file))?;
         Ok(exchanged(done.own, done.carried, done.given))
     }
 

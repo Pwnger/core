@@ -74,7 +74,7 @@ fn key(b: u8) -> Zeroizing<[u8; 32]> {
 }
 
 fn identity(b: u8) -> Identity {
-    Identity::from_seed(&Seed::from_bytes([b; 32])).unwrap()
+    Identity::from_seed(&Seed::from_bytes(&[b; 32])).unwrap()
 }
 
 /// The channel log: the beginning, a text and a voice.
@@ -437,7 +437,7 @@ fn fixed() -> Value {
     json!({
         "identity": {
             "seed": hex(&[1; 32]),
-            "words": *Seed::from_bytes([1; 32]).words().unwrap(),
+            "words": *Seed::from_bytes(&[1; 32]).words().unwrap(),
             "public": hex(a.public()),
             "fingerprint": hex(&a.fingerprint()[..]),
         },

@@ -163,7 +163,7 @@ fn roster(d: &[u8]) {
 /// A channel record: by itself and on a page closed with the right key but without a right signature.
 fn post(d: &[u8]) {
     static OWNER: LazyLock<Identity> =
-        LazyLock::new(|| Identity::from_seed(&Seed::from_bytes([1; 32])).unwrap());
+        LazyLock::new(|| Identity::from_seed(&Seed::from_bytes(&[1; 32])).unwrap());
     if let Ok((post, len)) = Post::decode(d)
         && post.body != Body::Unknown
     {
@@ -329,7 +329,7 @@ fn nearby(d: &[u8]) {
         let dir = std::env::temp_dir().join(format!("msgr-fuzz-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        let seed = Seed::from_bytes([1; 32]);
+        let seed = Seed::from_bytes(&[1; 32]);
         Client::create(&dir.join("db"), "password", &seed, Options::default()).unwrap()
     });
     offline::overhear(&US, d);

@@ -1,0 +1,347 @@
+--- a/tor-dirmgr/src/state.rs
++++ b/tor-dirmgr/src/state.rs
+@@ -1065,8 +1065,8 @@
+                         consensus_meta: &self.meta,
+                     })
+                 } else {
+-                    collected_microdescs
+-                        .is_empty()
++                    // msgr: it asked for the opposite, and what came late was never used.
++                    (!collected_microdescs.is_empty())
+                         .then_some(NetDirChange::AddMicrodescs(collected_microdescs))
+                 }
+             }
+--- a/tor-hsservice/src/publish.rs
++++ b/tor-hsservice/src/publish.rs
+@@ -567,8 +567,8 @@
+                 assert_eq!(State::Bootstrapping, status.state());
+             } else {
+                 // The test network doesn't have an SRV for the previous TP,
+-                // so we are "unreachable".
+-                assert_eq!(State::DegradedUnreachable, status.state());
++                // and everybody finds us in the current one.
++                assert_eq!(State::DegradedReachable, status.state());
+             }
+             assert!(status.current_problem().is_none());
+ 
+--- a/tor-hsservice/src/publish/reactor.rs
++++ b/tor-hsservice/src/publish/reactor.rs
+@@ -424,6 +424,8 @@
+     /// used for retrying failed uploads (these are handled internally by
+     /// [`Reactor::upload_descriptor_with_retries`]).
+     last_uploaded: Option<Instant>,
++    /// msgr: how many times what is published has changed.
++    changes: u64,
+     /// A max-heap containing the time periods for which we need to reupload the descriptor.
+     // TODO: we are currently reuploading more than nececessary.
+     // Ideally, this shouldn't contain contain duplicate TimePeriods,
+@@ -469,7 +471,7 @@
+         params: HsDirParams,
+         blind_id: HsBlindId,
+         netdir: &Arc<NetDir>,
+-        old_hsdirs: impl Iterator<Item = &'r (RelayIds, DescriptorStatus)>,
++        old_hsdirs: impl Iterator<Item = &'r (RelayIds, DescriptorStatus)> + Clone,
+         old_upload_results: Vec<HsDirUploadStatus>,
+     ) -> Result<Self, FatalError> {
+         let period = params.time_period();
+@@ -496,7 +498,7 @@
+         period: TimePeriod,
+         blind_id: HsBlindId,
+         netdir: &Arc<NetDir>,
+-        mut old_hsdirs: impl Iterator<Item = &'r (RelayIds, DescriptorStatus)>,
++        old_hsdirs: impl Iterator<Item = &'r (RelayIds, DescriptorStatus)> + Clone,
+     ) -> Result<Vec<(RelayIds, DescriptorStatus)>, FatalError> {
+         let hs_dirs = netdir.hs_dirs_upload(blind_id, period)?;
+ 
+@@ -515,7 +517,7 @@
+ 
+                 // Have we uploaded the descriptor to thiw relay before? If so, we don't need to
+                 // reupload it unless it was already dirty and due for a reupload.
+-                let status = match old_hsdirs.find(|(id, _)| *id == relay_id) {
++                let status = match old_hsdirs.clone().find(|(id, _)| *id == relay_id) {
+                     Some((_, status)) => *status,
+                     None => DescriptorStatus::Dirty,
+                 };
+@@ -630,6 +632,7 @@
+             file_watcher: None,
+             netdir: None,
+             last_uploaded: None,
++            changes: 0,
+             reupload_timers: Default::default(),
+             authorized_clients,
+         };
+@@ -661,6 +664,9 @@
+     pub(super) async fn run(mut self) -> Result<(), FatalError> {
+         debug!(nickname=%self.imm.nickname, "starting descriptor publisher reactor");
+ 
++        // msgr: one for the whole life: a new one does not tell what has happened before it.
++        let mut netdir_events = self.dir_provider.events();
++
+         {
+             let netdir = self
+                 .dir_provider
+@@ -678,7 +684,7 @@
+         self.update_file_watcher();
+ 
+         loop {
+-            match self.run_once().await {
++            match self.run_once(&mut netdir_events).await {
+                 Ok(ShutdownStatus::Continue) => continue,
+                 Ok(ShutdownStatus::Terminate) => {
+                     debug!(nickname=%self.imm.nickname, "descriptor publisher is shutting down!");
+@@ -702,14 +708,16 @@
+     }
+ 
+     /// Run one iteration of the reactor loop.
+-    async fn run_once(&mut self) -> Result<ShutdownStatus, FatalError> {
+-        let mut netdir_events = self.dir_provider.events();
+-
++    async fn run_once(
++        &mut self,
++        netdir_events: &mut BoxStream<'static, DirEvent>,
++    ) -> Result<ShutdownStatus, FatalError> {
+         // Note: TrackingNow tracks the values it is compared with.
+         // This is equivalent to sleeping for (until - now) units of time,
+         let upload_rate_lim: TrackingNow = TrackingNow::now(&self.imm.runtime);
+         if let PublishStatus::RateLimited(until) = self.status() {
+-            if upload_rate_lim > until {
++            // msgr: exactly then too, or nobody would be woken for it.
++            if upload_rate_lim >= until {
+                 // We are no longer rate-limited
+                 self.expire_rate_limit().await?;
+             }
+@@ -773,7 +781,8 @@
+                     return Ok(ShutdownStatus::Terminate);
+                 };
+ 
+-                if !matches!(netdir_event, DirEvent::NewConsensus) {
++                // msgr: relays whose descriptions come late change who keeps our descriptor.
++                if !matches!(netdir_event, DirEvent::NewConsensus | DirEvent::NewDescriptors) {
+                     return Ok(ShutdownStatus::Continue);
+                 };
+ 
+@@ -846,6 +855,7 @@
+                     return Ok(ShutdownStatus::Terminate);
+                 };
+                 self.mark_dirty(&time_period);
++                self.inner.lock().expect("poisoned lock").changes += 1;
+                 self.upload_all().await?;
+             }
+         }
+@@ -863,6 +873,7 @@
+     fn handle_upload_results(&self, results: TimePeriodUploadResult) {
+         let mut inner = self.inner.lock().expect("poisoned lock");
+         let inner = &mut *inner;
++        let changes = inner.changes;
+ 
+         // Check which time period these uploads pertain to.
+         let period = inner
+@@ -893,10 +904,13 @@
+             humantime::format_duration(duration),
+         );
+ 
+-        inner.reupload_timers.push(ReuploadTimer {
+-            period: time_period,
+-            when: reupload_when,
+-        });
++        // msgr: one for each period, and the earliest: every upload would start a series of its own.
++        if !inner.reupload_timers.iter().any(|timer| timer.period == time_period) {
++            inner.reupload_timers.push(ReuploadTimer {
++                period: time_period,
++                when: reupload_when,
++            });
++        }
+ 
+         let mut upload_results = vec![];
+         for upload_res in results.hsdir_result {
+@@ -930,6 +944,10 @@
+                     // complete (updating the status involves locking the inner mutex, and I wanted
+                     // to minimize the locking/unlocking overheads). I'm not sure handling the
+                     // updates in batches was the correct decision here.
++                }
++                // msgr: what changed while this was on its way is not published yet. And another relay may have taken a
++                // later one by now: that says nothing about this one.
++                if results.changes == changes {
+                     *status = DescriptorStatus::Clean;
+                 }
+             }
+@@ -937,7 +955,8 @@
+             upload_results.push(upload_res);
+         }
+ 
+-        period.set_upload_results(upload_results);
++        let old = std::mem::take(&mut period.upload_results);
++        period.set_upload_results(merge_upload_results(old, upload_results));
+     }
+ 
+     /// Maybe update our list of HsDirs.
+@@ -1293,9 +1312,9 @@
+     fn mark_all_dirty(&self) {
+         trace!("marking the descriptor dirty for all time periods");
+ 
+-        self.inner
+-            .lock()
+-            .expect("poisoned lock")
++        let mut inner = self.inner.lock().expect("poisoned lock");
++        inner.changes += 1;
++        inner
+             .time_periods
+             .iter_mut()
+             .for_each(|tp| tp.mark_all_dirty());
+@@ -1361,6 +1380,15 @@
+             }
+         };
+ 
++        // msgr: with nothing to upload no result would come to take back `Bootstrapping`.
++        let clean = |tp: &TimePeriodContext| {
++            let mut all = tp.hs_dirs.iter();
++            !tp.upload_results.is_empty() && all.all(|(_, s)| *s == DescriptorStatus::Clean)
++        };
++        if self.inner.lock().expect("poisoned lock").time_periods.iter().all(clean) {
++            return self.upload_result_to_svc_status();
++        }
++
+         let last_uploaded = self.inner.lock().expect("poisoned lock").last_uploaded;
+         let now = self.imm.runtime.now();
+         // Check if we should rate-limit this upload.
+@@ -1368,7 +1396,9 @@
+             let duration_since_upload = now.duration_since(ts);
+ 
+             if duration_since_upload < UPLOAD_RATE_LIM_THRESHOLD {
+-                return Ok(self.start_rate_limit(UPLOAD_RATE_LIM_THRESHOLD).await?);
++                // msgr: only the rest of it, or every change in the directory would put the upload off anew.
++                let rest = UPLOAD_RATE_LIM_THRESHOLD.saturating_sub(duration_since_upload);
++                return Ok(self.start_rate_limit(rest).await?);
+             }
+         }
+ 
+@@ -1376,6 +1406,7 @@
+         let inner = &mut *inner;
+ 
+         let _ = inner.last_uploaded.insert(now);
++        let changes = inner.changes;
+ 
+         for period_ctx in inner.time_periods.iter_mut() {
+             let upload_task_complete_tx = self.upload_task_complete_tx.clone();
+@@ -1396,7 +1427,8 @@
+ 
+             if hs_dirs.is_empty() {
+                 trace!("the descriptor is clean for all HSDirs. Nothing to do");
+-                return Ok(());
++                // msgr: the other time period may have some.
++                continue;
+             }
+ 
+             let time_period = period_ctx.params.time_period();
+@@ -1439,6 +1471,7 @@
+                         authorized_clients.clone(),
+                         upload_task_complete_tx,
+                         shutdown_rx,
++                        changes,
+                     )
+                     .await
+                     {
+@@ -1471,6 +1504,7 @@
+         authorized_clients: Option<Arc<RestrictedDiscoveryKeys>>,
+         mut upload_task_complete_tx: mpsc::Sender<TimePeriodUploadResult>,
+         shutdown_rx: broadcast::Receiver<Void>,
++        changes: u64,
+     ) -> Result<(), FatalError> {
+         let time_period = params.time_period();
+         trace!(time_period=?time_period, "uploading descriptor to all HSDirs for this time period");
+@@ -1711,6 +1745,7 @@
+             .send(TimePeriodUploadResult {
+                 time_period,
+                 hsdir_result: upload_results,
++                changes,
+             })
+             .await
+             .is_err()
+@@ -2104,6 +2139,23 @@
+     }
+ }
+ 
++/// msgr: only what was dirty has been uploaded: the others keep what they had. So does one that a later descriptor has reached
++/// meanwhile, as an upload may take longer than the next one.
++fn merge_upload_results(
++    old: Vec<HsDirUploadStatus>,
++    mut new: Vec<HsDirUploadStatus>,
++) -> Vec<HsDirUploadStatus> {
++    let rank = |res: &HsDirUploadStatus| (res.revision_counter, res.upload_res.is_ok());
++    for old in old {
++        match new.iter_mut().find(|new| new.relay_ids == old.relay_ids) {
++            Some(new) if rank(new) < rank(&old) => *new = old,
++            Some(_) => {}
++            None => new.push(old),
++        }
++    }
++    new
++}
++
+ /// Determine the [`State`] of the publisher based on the upload results
+ /// from the current `time_periods`.
+ fn upload_result_state(
+@@ -2153,7 +2205,14 @@
+         // and another for the secondary one).
+         //
+         // If either is missing, we are unreachable for some or all clients.
+-        return (State::DegradedUnreachable, err);
++        //
++        // Without one of the shared random values there is no secondary one for hours, and all
++        // clients look in the current one.
++        let state = match succeeded_current_tp.as_slice() {
++            [] => State::DegradedUnreachable,
++            [..] => State::DegradedReachable,
++        };
++        return (state, err);
+     }
+ 
+     let state = match (
+@@ -2259,6 +2318,8 @@
+     time_period: TimePeriod,
+     /// The upload results.
+     hsdir_result: Vec<HsDirUploadStatus>,
++    /// msgr: `Inner::changes` when the upload began.
++    changes: u64,
+ }
+ 
+ /// The outcome of uploading a descriptor to a particular HsDir.
+@@ -2367,6 +2428,26 @@
+     }
+ 
+     #[test]
++    fn upload_results_of_an_earlier_batch_come_late() {
++        let result = |counter: u64, ok: bool| {
++            let res = if ok { Ok(()) } else { Err(DescUploadRetryError::Bug(internal!("test"))) };
++            let revision_counter = RevisionCounter::from(counter);
++            vec![HsDirUploadStatus { revision_counter, ..create_upload_status(res) }]
++        };
++        for (old, new, counter, ok) in [
++            (result(2, true), result(1, false), 2, true),
++            (result(2, true), result(2, false), 2, true),
++            (result(1, true), result(2, false), 2, false),
++            (result(2, false), result(2, true), 2, true),
++        ] {
++            let merged = merge_upload_results(old, new);
++            assert_eq!(merged.len(), 1);
++            assert_eq!(merged[0].revision_counter, RevisionCounter::from(counter));
++            assert_eq!(merged[0].upload_res.is_ok(), ok);
++        }
++    }
++
++    #[test]
+     fn upload_result_status_bootstrapping() {
+         let netdir = construct_netdir();
+         let all_params = netdir.hs_all_time_periods();
+@@ -2470,9 +2551,8 @@
+         primary_result.push(create_upload_status(Ok(())));
+         let primary_ctx = create_time_period_ctx(primary_params, primary_result.clone());
+         let (status, err) = upload_result_state(&netdir, &[primary_ctx]);
+-        // Still degraded, and unreachable (because we don't have a TimePeriodContext
+-        // for the secondary TP)
+-        assert_eq!(status, State::DegradedUnreachable);
++        // Still degraded (because we don't have a TimePeriodContext for the secondary TP)
++        assert_eq!(status, State::DegradedReachable);
+         assert!(matches!(err, Some(Problem::DescriptorUpload(_))));
+ 
+         // If we add another time period where none of the uploads were successful,

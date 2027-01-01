@@ -37,7 +37,7 @@ SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
 export ARCH VERSION SOURCE_DATE_EPOCH
 out=$PWD/target/dist
 app=$PWD/target/AppDir
-tools=$PWD/target/package-tools
+tools=$PWD/target/package-tools/$arch
 rm -rf "$out" "$app"
 mkdir -p "$out" "$app" "$tools"
 

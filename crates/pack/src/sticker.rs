@@ -258,8 +258,10 @@ const QUICK_MS: usize = 100;
 /// How good a photograph looks, out of a hundred, and a frame of a film: there it is worth more to be larger.
 const PHOTO: u8 = 75;
 const FILM: u8 = 50;
-/// The largest side of a moving source.
+/// The largest side of a moving source: a larger one becomes a still sticker.
 const SOURCE: u32 = 2048;
+/// A still one with more points is made smaller before anything else.
+const MANY_POINTS: u64 = 25_000_000;
 
 /// Makes a sticker of any picture: PNG, JPEG, WebP, GIF, also of moving ones. Only the pixels of it get into the file.
 pub fn prepare(raw: &[u8]) -> Result<(Vec<u8>, Shape), Bad> {
@@ -268,13 +270,21 @@ pub fn prepare(raw: &[u8]) -> Result<(Vec<u8>, Shape), Bad> {
 
 /// The frames of any picture, no larger than a sticker needs them. The time of the only one is nothing.
 pub fn shots(raw: &[u8]) -> Result<Vec<Shot>, Bad> {
-    let mut shots = match catch_unwind(AssertUnwindSafe(|| moving(raw))) {
-        Ok(Some(shots)) => shots,
-        Ok(None) => {
-            let image = multiplied(decode(raw).ok_or(Bad::Input)?.into_rgba8());
-            vec![(fitted(image, STILL[0]), 0)]
+    let moved = catch_unwind(AssertUnwindSafe(|| moving(raw))).map_err(|_| Bad::Input)??;
+    let mut shots = match moved {
+        Some(shots) => shots,
+        None => {
+            let mut image = decode(raw).ok_or(Bad::Input)?;
+            // With four bytes for every point a large grey picture would take all the memory. But in one with transparent
+            // places the colours of what nobody sees would get into what is seen.
+            let points = u64::from(image.width()) * u64::from(image.height());
+            if points > MANY_POINTS && !image.color().has_alpha() {
+                image = image.thumbnail(SOURCE, SOURCE);
+            } else if points * 4 > crate::MAX_DECODE {
+                return Err(Bad::Input);
+            }
+            vec![(fitted(multiplied(image.into_rgba8()), STILL[0]), 0)]
         }
-        Err(_) => return Err(Bad::Input),
     };
     for (image, _) in &mut shots {
         *image = divided(std::mem::take(image));
@@ -304,7 +314,9 @@ pub fn film(shots: Vec<Shot>, most: usize) -> Result<(Vec<u8>, Shape), Bad> {
     loop {
         let quick = shots.len() > 1 && (ms as usize) < QUICK_MS * shots.len();
         let sides = if shots.len() > 1 { LIVELY } else { STILL };
-        for side in sides.into_iter().take(if quick { 2 } else { sides.len() }) {
+        // With fewer than four there is nothing to leave out.
+        let first = if quick && shots.len() >= 4 { 2 } else { sides.len() };
+        for side in sides.into_iter().take(first) {
             let fit = |(image, ms): &Shot| (divided(framed(fitted(image.clone(), side))), *ms);
             let shots: Vec<Shot> = shots.iter().map(fit).collect();
             if let Some(file) = write(&shots, most) {
@@ -324,8 +336,8 @@ pub fn film(shots: Vec<Shot>, most: usize) -> Result<(Vec<u8>, Shape), Bad> {
     }
 }
 
-/// Puts a frame together with the one before it where `into` says so. It gets the number of the frame, the time of the one
-/// before and the frame.
+/// Puts a frame together with the one before it where `into` says so: the picture that is there for longer stays. `into` gets
+/// the number of the frame, the time of the one before and the frame.
 fn join(
     shots: impl IntoIterator<Item = Shot>,
     mut into: impl FnMut(usize, u32, &RgbaImage) -> bool,
@@ -334,20 +346,25 @@ fn join(
     for (n, (image, ms)) in shots.into_iter().enumerate() {
         let joins = into(n, all.last().map_or(0, |(_, ms)| *ms), &image);
         match all.last_mut() {
-            Some((_, last)) if joins && *last + ms <= *FRAME_MS.end() => *last += ms,
+            Some((before, last)) if joins && *last + ms <= *FRAME_MS.end() => {
+                if ms > *last {
+                    *before = image;
+                }
+                *last += ms;
+            }
             _ => all.push((image, ms)),
         }
     }
     all
 }
 
-/// The frames of a picture that moves, already small.
-fn moving(raw: &[u8]) -> Option<Vec<Shot>> {
+/// The frames of a picture of a kind that can move.
+fn source(raw: &[u8]) -> Option<Frames<'_>> {
     let (cursor, mut limits) = (Cursor::new(raw), Limits::default());
     limits.max_image_width = Some(SOURCE);
     limits.max_image_height = Some(SOURCE);
     limits.max_alloc = Some(64 << 20);
-    let frames: Frames<'_> = match image::guess_format(raw).ok()? {
+    Some(match image::guess_format(raw).ok()? {
         ImageFormat::Gif => {
             let mut gif = GifDecoder::new(cursor).ok()?;
             gif.set_limits(limits).ok()?;
@@ -364,26 +381,60 @@ fn moving(raw: &[u8]) -> Option<Vec<Shot>> {
             webp.has_animation().then_some(webp)?.into_frames()
         }
         _ => return None,
-    };
-    let mut left = LENGTH_MS;
-    let shots = frames.map_while(|frame| {
-        let frame = frame.ok()?;
+    })
+}
+
+/// A picture that moves, already small. Nothing: it is a still one, and may be larger.
+fn moving(raw: &[u8]) -> Result<Option<Vec<Shot>>, Bad> {
+    let Some(mut frames) = source(raw) else { return Ok(None) };
+    let (least, most) = (*FRAME_MS.start(), *FRAME_MS.end());
+    let (mut left, mut all, mut read) = (LENGTH_MS, Vec::<Shot>::new(), 0);
+    while left >= least
+        && let Some(frame) = frames.next()
+    {
+        // A damaged one is not passed off as a shorter one.
+        let frame = frame.map_err(|_| Bad::Input)?;
+        read += 1;
         let (num, den) = frame.delay().numer_denom_ms();
-        // As browsers do: such a time in a GIF means that nobody has thought of it.
         let ms = match num / den.max(1) {
-            ..20 => 100,
-            ms => ms.min(*FRAME_MS.end()),
+            // As browsers do: such a time means that nobody has thought of it.
+            ..=10 => 100,
+            ms => ms,
         };
-        (left >= *FRAME_MS.start()).then_some(())?;
         let ms = ms.min(left);
         left -= ms;
-        Some((fitted(multiplied(frame.into_buffer()), LIVELY[0]), ms))
-    });
-    let mut all = join(shots, |_, last, _| last < SOON_MS);
-    if let [(_, ms)] = all.as_mut_slice() {
-        *ms = 0;
+        let image = fitted(multiplied(frame.into_buffer()), LIVELY[0]);
+        match all.last_mut() {
+            // Of two short ones the picture that is there for longer stays.
+            Some((before, last)) if ms.max(*last) < SOON_MS => {
+                if ms > *last {
+                    *before = image;
+                }
+                *last += ms;
+            }
+            // Too short for a frame: its time goes to the next one, which is there for longer.
+            Some(last) if last.1 < least => *last = (image, last.1 + ms),
+            _ => all.push((image, ms)),
+        }
     }
-    (!all.is_empty()).then_some(all)
+    // What is left at the end of a quick one may be too short as well.
+    if all.last().is_some_and(|(_, ms)| *ms < least) {
+        all.pop();
+    }
+    if read < 2 {
+        return Ok(None);
+    }
+    // Of several only one is there for long enough to be seen.
+    if let [(_, ms)] = &mut all[..] {
+        *ms = 0;
+        return Ok(Some(all));
+    }
+    // No frame lasts over a second, so a longer one is several.
+    let parts = |(image, ms): Shot| {
+        let count = ms.div_ceil(most);
+        (0..count).map(move |n| (image.clone(), ms / count + u32::from(n < ms % count)))
+    };
+    Ok(Some(all.into_iter().flat_map(parts).collect()))
 }
 
 /// Transparent places around a picture that is too narrow.
@@ -401,6 +452,7 @@ fn framed(image: RgbaImage) -> RgbaImage {
 
 /// The file, unless there is too much in it.
 fn write(shots: &[Shot], most: usize) -> Option<Vec<u8>> {
+    (shots.len() <= FRAMES).then_some(())?;
     let (first, _) = shots.first()?;
     let (width, height) = first.dimensions();
     // Drawings are lighter without loss, photographs with it. A single picture loses nothing if that makes no other weight.

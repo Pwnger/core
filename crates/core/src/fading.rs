@@ -186,7 +186,7 @@ fn sweep(client: &Client) -> Result<Option<u64>> {
         all.into_iter().partition(|(_, f)| f.due().is_some_and(|due| due <= now));
     if !late.is_empty() {
         let mut after = After::default();
-        client.db.write(|t| {
+        let done = client.db.write(|t| {
             let mut chats = Vec::new();
             for (key, f) in &late {
                 let chat = chat_of(key)?;
@@ -213,7 +213,14 @@ fn sweep(client: &Client) -> Result<Option<u64>> {
                 .events
                 .extend(chats.into_iter().flat_map(|c| [Event::Messages(c), Event::Contacts]));
             Ok::<_, ClientError>(())
-        })?;
+        });
+        if let Err(e) = done {
+            // Not erased yet, but not to be read any more either: an open chat has to look again.
+            let chats: HashSet<u32> =
+                late.iter().filter_map(|(key, _)| chat_of(key).ok()).collect();
+            chats.into_iter().for_each(|chat| client.emit(Event::Messages(chat)));
+            return Err(e);
+        }
         after.done(client);
     }
     Ok(later.iter().filter_map(|(_, f)| f.due()).min())

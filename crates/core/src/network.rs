@@ -361,7 +361,7 @@ impl Client {
                 // The letters have been waiting for this one.
                 outbox::again(&mut live);
                 drop(live);
-                attachments::upload_again(self);
+                attachments::upload_again(self, false);
                 self.wake.notify_waiters();
             }
             return;
@@ -480,7 +480,8 @@ impl Client {
                 None => None,
             };
             // It kept silent while others were calling it: a second wave of calls would take the time from the next source.
-            if to.is_apart() && !self.rests(to).is_zero() {
+            let waited = to.is_apart() || to.is_mailbox() && places.is_some();
+            if waited && !self.rests(to).is_zero() {
                 return Err(Failure::Unreachable);
             }
             link::dial(&self.net, &to.at, to.whose).await?
@@ -506,6 +507,17 @@ impl Client {
 
     pub(crate) async fn rest(&self, woken: impl Future<Output = ()>, at_most: Duration) {
         let _ = tokio::time::timeout(at_most.max(Duration::from_millis(1)), woken).await;
+    }
+
+    /// Waits until this is so. Whatever can make it so wakes us.
+    pub(crate) async fn until(&self, so: impl Fn() -> bool) {
+        loop {
+            let woken = self.wake.notified();
+            if so() {
+                return;
+            }
+            self.rest(woken, MAX_PAUSE).await;
+        }
     }
 }
 
@@ -571,7 +583,7 @@ async fn watch(client: &Client) {
             }
         }
         if now == State::Ready {
-            attachments::upload_again(client);
+            attachments::upload_again(client, true);
             client.errands.online();
         }
         client.emit(Event::Status);
@@ -627,7 +639,7 @@ async fn send(client: &Client, id: u32) {
         let (room, wait) = plan(client, id, due);
         let free = due > 0 && wait.is_zero() && flights.len() < room;
         if free && let Some(seq) = outbox::choose(client, id, FLIGHT, outbox::Taker::Call) {
-            flights.push(deliver(client, id, seq));
+            flights.push(carry(client, id, seq));
             continue;
         }
         // A stranger could have just taken the letter: its time is different now.
@@ -683,6 +695,15 @@ impl Drop for Flight<'_> {
         if let Some(meta) = self.0.live().outbox.get_mut(&self.1).filter(|meta| meta.calling()) {
             meta.release();
         }
+    }
+}
+
+/// What is deleted on the way goes no further: neither to the next mailbox nor to people nearby.
+async fn carry(client: &Client, id: u32, seq: u64) {
+    tokio::select! {
+        biased;
+        () = client.until(|| !client.live().outbox.contains_key(&seq)) => {}
+        () = deliver(client, id, seq) => {}
     }
 }
 
@@ -1134,6 +1155,10 @@ async fn check_mailbox(client: &Client, id: u32, route: Route) -> bool {
             }
             (ack, found) = (record_id(&data), true);
         }
+    }
+    if route.place.service.is_none() {
+        // That was the only place to ask, and it has answered.
+        client.live().peer(id).unknown = false;
     }
     found
 }

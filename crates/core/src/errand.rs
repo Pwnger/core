@@ -92,6 +92,11 @@ impl Errand {
         Self { ask, spent: false, replies: Vec::new(), given: 0, at, fresh: at, own }
     }
 
+    /// Ours, and made since the conversation with this neighbour `began`.
+    fn newer(&self, began: Option<Instant>) -> bool {
+        self.own.is_some() && began.is_some_and(|began| self.at > began)
+    }
+
     fn bytes(&self) -> usize {
         self.ask.data.len() + self.replies.iter().map(|(_, r)| r.data.len()).sum::<usize>()
     }
@@ -239,19 +244,26 @@ impl Errands {
     }
 
     /// What we have already seen: the neighbor will not send it, and will give the replies to it.
-    pub(crate) fn seen(&self) -> Vec<Hash> {
+    /// Of our own only those from before `began`: one that appears right after a letter would tell whose that letter is.
+    pub(crate) fn seen(&self, began: Option<Instant>) -> Vec<Hash> {
         let all = self.all();
         all.iter()
+            .filter(|(_, e)| !e.newer(began))
             .flat_map(|(h, e)| std::iter::once(*h).chain(e.replies.iter().map(|(h, _)| *h)))
             .collect()
     }
 
     /// What to give a neighbour who has seen `theirs`. What does not fit into `room` they would refuse.
-    pub(crate) fn offer(&self, theirs: &HashSet<Hash>, room: &mut Room) -> Vec<Record> {
+    pub(crate) fn offer(
+        &self,
+        theirs: &HashSet<Hash>,
+        room: &mut Room,
+        began: Option<Instant>,
+    ) -> Vec<Record> {
         let few = few(self.nearby.load(Ordering::Relaxed));
         let all = self.all();
         let mut out = Vec::new();
-        for (hash, e) in all.iter() {
+        for (hash, e) in all.iter().filter(|(_, e)| !e.newer(began)) {
             if theirs.contains(hash) {
                 // A reply is needed only by the one who carried the errand: along this trail it reaches the author.
                 let ready =
@@ -416,13 +428,31 @@ mod tests {
 
     fn meet(a: &Errands, b: &Errands) {
         let (to_b, to_a) = {
-            let (a_saw, b_saw) = (a.seen().into_iter().collect(), b.seen().into_iter().collect());
-            (a.offer(&b_saw, &mut Room::default()), b.offer(&a_saw, &mut Room::default()))
+            let (a_saw, b_saw) =
+                (a.seen(None).into_iter().collect(), b.seen(None).into_iter().collect());
+            (
+                a.offer(&b_saw, &mut Room::default(), None),
+                b.offer(&a_saw, &mut Room::default(), None),
+            )
         };
         a.gave(to_b.iter().map(Record::hash));
         b.gave(to_a.iter().map(Record::hash));
         b.accept(to_b, &mut Room::default());
         a.accept(to_a, &mut Room::default());
+    }
+
+    /// What appears in the middle of a conversation is not told in it: it would say who has written the letter before it.
+    #[test]
+    fn ours_waits_for_the_next_conversation() {
+        let (own, _, _rx) = author();
+        let (before, later) = (Instant::now().checked_sub(Duration::from_secs(9)), Instant::now());
+        let told = |began| {
+            (own.seen(began).len(), own.offer(&HashSet::new(), &mut Room::default(), began).len())
+        };
+        assert_eq!((told(before), told(Some(later))), ((0, 0), (1, 1)));
+        let carrier = Errands::default();
+        carrier.accept(vec![ask()], &mut Room::default());
+        assert_eq!(carrier.seen(before).len(), 1, "somebody else's is no secret");
     }
 
     fn given(e: &Errands) -> usize {
@@ -442,9 +472,9 @@ mod tests {
             assert!(last.waiting(9).is_empty(), "we do not run it twice");
             row.windows(2).rev().for_each(|p| meet(p[0], p[1]));
             assert_eq!(mailbox.try_recv().unwrap(), (record.hash(), vec![9; REPLY_SMALL]));
-            let known = author.seen().into_iter().collect();
+            let known = author.seen(None).into_iter().collect();
             assert!(
-                line[0].offer(&known, &mut Room::default()).is_empty(),
+                line[0].offer(&known, &mut Room::default(), None).is_empty(),
                 "what was received is not carried again"
             );
         }
@@ -490,20 +520,23 @@ mod tests {
         );
         assert!(
             carrier.waiting(9).len() == 1
-                && carrier.offer(&HashSet::new(), &mut Room::default()).len() == 1,
+                && carrier.offer(&HashSet::new(), &mut Room::default(), None).len() == 1,
             "stray garbage does not stop an errand"
         );
         // A neighbor who has not seen the errand will not get the reply.
         meet(&carrier, &next);
-        assert_eq!(next.seen(), [known.hash()], "an errand without an answer");
+        assert_eq!(next.seen(None), [known.hash()], "an errand without an answer");
         let flood = || (0..200).map(|_| ask()).collect();
         let (busy, own, _mailbox) = author();
         for _ in 0..9 {
             busy.accept(flood(), &mut Room::default());
         }
         let (none, mut may) = (HashSet::new(), Room::default());
-        let out: Vec<_> = busy.offer(&none, &mut may).iter().map(Record::hash).collect();
-        assert!(busy.offer(&none, &mut may).is_empty(), "the neighbour would refuse the rest");
+        let out: Vec<_> = busy.offer(&none, &mut may, None).iter().map(Record::hash).collect();
+        assert!(
+            busy.offer(&none, &mut may, None).is_empty(),
+            "the neighbour would refuse the rest"
+        );
         assert!(
             out.len() == MAX_ASKS && out.contains(&own.hash()),
             "our own is not lost among others"
@@ -523,7 +556,7 @@ mod tests {
         // There is no memory left, but the neighbor will see that the errand was already given to us.
         let late = ask();
         assert_eq!(carrier.accept(vec![late.clone()], &mut Room::default()), (0, 0));
-        assert!(carrier.seen().contains(&late.hash()));
+        assert!(carrier.seen(None).contains(&late.hash()));
         for _ in 0..60 {
             carrier.accept(flood(), &mut Room::default());
         }
@@ -546,7 +579,7 @@ mod tests {
         assert_eq!(kept[0].1.data, reply(&known, 0xee).data);
         assert!(
             carrier
-                .offer(&HashSet::new(), &mut Room::default())
+                .offer(&HashSet::new(), &mut Room::default(), None)
                 .iter()
                 .map(|r| r.data.len())
                 .sum::<usize>()
@@ -620,7 +653,7 @@ mod tests {
         meet(&own, &honest);
         assert_eq!(asking.await.unwrap(), Ok(Response::Empty));
         assert!(
-            own.alive() && own.offer(&HashSet::new(), &mut Room::default()).is_empty(),
+            own.alive() && own.offer(&HashSet::new(), &mut Room::default(), None).is_empty(),
             "nothing left to hand out"
         );
     }
@@ -631,6 +664,6 @@ mod tests {
         let own = Errands::default();
         assert_eq!(own.ask(&to(), &poll(), &|| true).await, Err(Failure::Unreachable));
         assert_eq!(own.all().len(), PACKETS);
-        assert!(own.offer(&HashSet::new(), &mut Room::default()).is_empty());
+        assert!(own.offer(&HashSet::new(), &mut Room::default(), None).is_empty());
     }
 }

@@ -567,8 +567,8 @@ mod test {
                 assert_eq!(State::Bootstrapping, status.state());
             } else {
                 // The test network doesn't have an SRV for the previous TP,
-                // so we are "unreachable".
-                assert_eq!(State::DegradedUnreachable, status.state());
+                // and everybody finds us in the current one.
+                assert_eq!(State::DegradedReachable, status.state());
             }
             assert!(status.current_problem().is_none());
 
