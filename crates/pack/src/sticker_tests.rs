@@ -124,6 +124,16 @@ fn frames_of_a_film_become_a_sticker_of_the_asked_weight() {
         sides.push(shape.width);
     }
     assert!(sides.is_sorted(), "{sides:?}");
+    // An empty beginning does not decide for all the rest.
+    let grain = |n: u32, x: u32, y: u32| {
+        let k = (x ^ (y << 8) ^ (n << 16)).wrapping_mul(2_654_435_761);
+        let k = (k ^ (k >> 15)).wrapping_mul(2_246_822_519) >> 24;
+        Rgba([(60 + x / 2 + k / 16) as u8, (60 + y / 2 + k % 16) as u8, 90, 255])
+    };
+    let street = (0..8).map(|n| (RgbaImage::from_fn(200, 200, |x, y| grain(n, x, y)), 100));
+    let clear = [(RgbaImage::new(200, 200), 100)].into_iter().chain(street);
+    let shape = film(clear.collect(), HEAVIEST).unwrap().1;
+    assert_eq!((shape.width, shape.ms), (200, 900));
     let slow = film((0..8).map(|n| (ball(64, n / 4, false), 50)).collect(), HEAVIEST).unwrap().0;
     assert_eq!(frames(&slow).iter().map(|f| f.ms).collect::<Vec<_>>(), [200, 200]);
     // More frames than there may be: of two the one that is there for longer stays.

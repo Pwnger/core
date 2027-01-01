@@ -68,14 +68,15 @@ pub struct Identity {
     fp: Fingerprint,
 }
 
-fn signer(seed: &Vault) -> Result<Signer> {
-    seed.with(|seed| Signer::derive(seed, "msgr/v1/id"))
+/// All of it inside `with`: what signing leaves on the stack is wiped there.
+fn signing<T>(seed: &Vault, f: impl FnOnce(&Signer) -> Result<T>) -> Result<T> {
+    seed.with(|seed| f(&Signer::derive(seed, "msgr/v1/id")?))
 }
 
 impl Identity {
     pub fn from_seed(seed: &Seed) -> Result<Self> {
         let seed = seed.with(Vault::of);
-        let public = Box::new(*signer(&seed)?.public());
+        let public = signing(&seed, |signer| Ok(Box::new(*signer.public())))?;
         let fp = fingerprint(&public);
         Ok(Self { seed, public, fp })
     }
@@ -98,7 +99,7 @@ impl Identity {
     }
 
     pub(crate) fn sign(&self, ctx: &str, msg: &[u8]) -> Result<Vec<u8>> {
-        signer(&self.seed)?.sign(ctx, msg)
+        signing(&self.seed, |signer| signer.sign(ctx, msg))
     }
 }
 

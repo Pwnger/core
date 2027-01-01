@@ -1294,17 +1294,21 @@ fn transport(line: &str) -> Option<&str> {
     (name.parse::<SocketAddr>().is_err()).then_some(name)
 }
 
-fn find(program: &str) -> Option<PathBuf> {
+/// The first of these programs, and any of those that came with us before any of those that lie elsewhere.
+fn find(programs: &[&str]) -> Option<PathBuf> {
     let path = std::env::var_os("PATH").unwrap_or_default();
-    // Android lets only what came in the package as a library be run.
-    let names = [format!("{program}{}", std::env::consts::EXE_SUFFIX), format!("lib{program}.so")];
+    let name = |program: &&str| match std::env::consts::OS {
+        // Android lets only what came in the package as a library be run.
+        "android" => format!("lib{program}.so"),
+        _ => format!("{program}{}", std::env::consts::EXE_SUFFIX),
+    };
     // On Windows and macOS it lies beside our own program.
     let ours = std::env::current_exe().ok().and_then(|exe| Some(exe.parent()?.to_owned()));
     ours.into_iter()
         .chain(std::env::split_paths(&path))
         // An empty entry would mean the folder we were started in, and anybody may have put a file there.
         .filter(|dir| dir.is_absolute())
-        .flat_map(|dir| names.clone().map(|name| dir.join(name)))
+        .flat_map(|dir| programs.iter().map(move |program| dir.join(name(program))))
         .find(|file| runs(file))
 }
 
@@ -1323,7 +1327,7 @@ fn runs(file: &Path) -> bool {
 pub fn missing(bridges: &[String]) -> Vec<String> {
     let known = |name: &str| {
         let programs = PROGRAMS.iter().find(|(n, _)| *n == name);
-        programs.is_some_and(|(_, p)| p.iter().any(|p| find(p).is_some()))
+        programs.is_some_and(|(_, p)| find(p).is_some())
     };
     let mut names: Vec<String> =
         bridges.iter().filter_map(|l| transport(l)).map(str::to_owned).collect();
@@ -1339,7 +1343,7 @@ fn transports(bridges: &[String]) -> Vec<(Vec<&'static str>, PathBuf)> {
         if !bridges.iter().any(|l| transport(l) == Some(name)) {
             continue;
         }
-        let Some(program) = programs.iter().find_map(|p| find(p)) else { continue };
+        let Some(program) = find(programs) else { continue };
         match out.iter_mut().find(|(_, p)| *p == program) {
             Some((names, _)) => names.push(name),
             None => out.push((vec![name], program)),

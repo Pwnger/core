@@ -11,7 +11,7 @@ use std::path::Path;
 
 use msgr_guard::Secret;
 use msgr_net::crypto::{Key, ZERO_NONCE, expand, h384, open, random, seal};
-use zeroize::Zeroizing;
+use zeroize::{Zeroize, Zeroizing};
 
 use crate::client::{Client, ClientError, Options, Result, now_ms, now_secs, stand_in, today};
 use crate::content::{Body as Wire, Content, PLACE, PROFILE, QUEUE, ROSTER, STORY, WATCHED};
@@ -87,7 +87,8 @@ impl Writer {
         self.plain.resize(PART, 0);
         let (key, aad) = part_key(&self.key, &self.head, self.index, last)?;
         self.file.write_all(&seal(&key, ZERO_NONCE, &aad, self.plain.to_vec())?).map_err(disk)?;
-        self.plain.clear();
+        // `clear` would leave the records, the seed among them, in memory.
+        self.plain.zeroize();
         self.index = self.index.checked_add(1).ok_or(ClientError::TooLarge)?;
         Ok(())
     }

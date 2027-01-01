@@ -454,12 +454,20 @@ fn framed(image: RgbaImage) -> RgbaImage {
 fn write(shots: &[Shot], most: usize) -> Option<Vec<u8>> {
     (shots.len() <= FRAMES).then_some(())?;
     let (first, _) = shots.first()?;
-    let (width, height) = first.dimensions();
     // Drawings are lighter without loss, photographs with it. A single picture loses nothing if that makes no other weight.
     let unit = if shots.len() > 1 { 1 } else { WEIGHTS[0] };
     let lossy = Some(if shots.len() > 1 { FILM } else { PHOTO });
-    let weight = |quality| Some(encoded(first, quality)?.len().div_ceil(unit));
+    let weight = |quality| Some((AROUND + encoded(first, quality)?.len()).div_ceil(unit));
     let exact = weight(None)? <= weight(lossy)?;
+    // A film may begin with an empty picture, which says nothing about the rest.
+    exact.then(|| packed(shots, most, None)).flatten().or_else(|| packed(shots, most, lossy))
+}
+
+/// What a file of one picture has besides it.
+const AROUND: usize = 68;
+
+fn packed(shots: &[Shot], most: usize, quality: Option<u8>) -> Option<Vec<u8>> {
+    let (width, height) = shots.first()?.0.dimensions();
     let (mut frames, mut before, mut pixels) = (Vec::new(), None, 0);
     for (image, ms) in shots {
         let (x, y, w, h) = match before.replace(image) {
@@ -467,7 +475,7 @@ fn write(shots: &[Shot], most: usize) -> Option<Vec<u8>> {
             None => (0, 0, width, height),
         };
         pixels += w * h;
-        let picture = encoded(&crop_imm(image, x, y, w, h).to_image(), lossy.filter(|_| !exact))?;
+        let picture = encoded(&crop_imm(image, x, y, w, h).to_image(), quality)?;
         let numbers = [x / 2, y / 2, w - 1, h - 1, *ms];
         let head = numbers.iter().flat_map(|n| n.to_le_bytes().into_iter().take(3));
         let frame: Vec<u8> = head.chain([2]).chain(picture).collect();

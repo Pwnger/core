@@ -204,7 +204,8 @@ impl Speech {
         let mut packet = [0; 255];
         for frame in ready.as_chunks::<VOICE_FRAME>().0 {
             if self.frames == MAX_VOICE_FRAMES {
-                return Err(ClientError::TooLarge);
+                // The end of what fits is not lost: the next call says that it is over.
+                return if out.is_empty() { Err(ClientError::TooLarge) } else { Ok(out) };
             }
             self.frames += 1;
             let n = self.encoder.encode(frame, &mut packet).map_err(|_| ClientError::Internal)?;
@@ -472,9 +473,11 @@ mod tests {
         }
         let minute = vec![0; VOICE_RATE as usize * 60];
         let mut speech = Speech::new().unwrap();
-        for _ in 0..5 {
+        for _ in 0..4 {
             speech.add(&minute).unwrap();
         }
+        let long = speech.add(&[&minute[..], &minute[..VOICE_FRAME * 7]].concat()).unwrap();
+        assert_eq!(long.len(), 50 * 60 * 41);
         assert_eq!(speech.add(&minute).err(), Some(ClientError::TooLarge));
     }
 }
