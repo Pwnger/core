@@ -201,4 +201,11 @@ fn main() {
     }
     save("voice", "tone", &encode_voice(&[1000; 1600]).unwrap().0);
     save("beacon", "one", b"MSGRL1abcdefgh\x12\x34");
+    for (name, text) in [
+        ("cs", "Zítra mám volno. Pojedeme do hor?"),
+        ("ru", "Завтра я свободен. Поедем в горы?"),
+        ("mixed", "ok, díky 👍 你好"),
+    ] {
+        save("guess", name, text.as_bytes());
+    }
 }

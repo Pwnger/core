@@ -55,7 +55,7 @@ What Pwnger does not protect from, and what does not work the way people may exp
 - A machine translates, and it makes mistakes. The original is one press away.
 - One language for a chat. In a group where people write in several, the others are translated only if they are on the device and the guess is sure. A short message may be taken for another language.
 - Bold and the like inside a sentence are lost in the translation.
-- The site of Mozilla sees that somebody in the Tor network takes a language, and which one, but not who.
+- The site of Mozilla sees that somebody takes a language, and which one. Through Tor it does not see who; directly it sees the network address.
 - While a message is translated, one core and about 124 MB of memory are busy: about 4 s for 1 KB on a server, longer on a phone. Messages over 2048 bytes are translated only by hand.
 
 ## Features that are missing

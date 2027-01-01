@@ -1,6 +1,8 @@
 //! The bridge to Kotlin and Swift: the core's calls in a form UniFFI understands. There is no logic of its own here.
 //! The calls wait for an answer, so they are not made from the UI thread.
 
+#[cfg(target_os = "ios")]
+mod disguise;
 mod text;
 mod views;
 
@@ -701,12 +703,12 @@ impl Session {
     }
 
     /// The language letters are turned into. Its files are asked for, and those of the former one go.
-    pub fn set_tongue(&self, code: Option<String>) -> Result<()> {
-        Ok(self.client.set_tongue(code.as_deref())?)
+    pub fn set_tongue(&self, code: Option<String>, direct: bool) -> Result<()> {
+        Ok(self.client.set_tongue(code.as_deref(), direct)?)
     }
 
-    pub fn add_tongue(&self, code: &str) -> Result<()> {
-        Ok(self.client.add_tongue(code)?)
+    pub fn add_tongue(&self, code: &str, direct: bool) -> Result<()> {
+        Ok(self.client.add_tongue(code, direct)?)
     }
 
     pub fn remove_tongue(&self, code: &str) -> Result<()> {
@@ -1473,6 +1475,8 @@ impl Session {
 }
 
 fn options() -> Options {
+    #[cfg(target_os = "ios")]
+    disguise::take();
     let own = Options { nameless: msgr_words::nameless, ..Options::default() };
     // Our own tests never go out to the real network, whatever they were started with.
     #[cfg(all(test, feature = "testnet"))]
@@ -1591,9 +1595,9 @@ mod tests {
             }
         };
         assert!(ours.tongue_offers().iter().any(|o| o.code == "cs" && o.read == Some(600_000)));
-        assert!(ours.add_tongue("xx").is_err());
-        ours.set_tongue(Some("ru".into())).unwrap();
-        ours.add_tongue("cs").unwrap();
+        assert!(ours.add_tongue("xx", false).is_err());
+        ours.set_tongue(Some("ru".into()), false).unwrap();
+        ours.add_tongue("cs", true).unwrap();
         until("the languages", &|| ours.tongues().unwrap().all.iter().all(|t| t.ready));
         let here = ours.tongues().unwrap();
         assert!(here.own.as_deref() == Some("ru") && here.all.len() == 2 && here.trouble.is_none());

@@ -41,7 +41,7 @@ flowchart LR
 - **No accounts and no servers of the project.** Nobody holds a list of who talks to whom; what can still be guessed from the time of traffic is in [Limits](docs/limits.md). A mailbox for the time you are offline is optional and runs on a Linux computer of yours.
 - **Works without the internet.** Messages pass through other people's phones, which cannot read them but do see the address each one goes to.
 - **Text, voice, photos, video, files up to 256 MB, places, stories, checklists, stickers and sets of them, groups up to 32 people, channels.**
-- **Translation on the device.** Messages in 59 languages are translated by the models of Firefox Translations. Nothing leaves the device; the files of a language are downloaded through Tor when you ask for it.
+- **Translation on the device.** Messages in 59 languages are translated by the models of Firefox Translations. Nothing leaves the device; the files of a language are downloaded when you ask for it, through Tor or directly, as you choose.
 - **View once, disappearing messages, hidden chats, a duress password, an encrypted backup.**
 
 ## Clients

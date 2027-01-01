@@ -150,7 +150,7 @@ async fn built_in_snowflake_leads_into_tor() {
     bridges_lead_into_tor("snowflake").await;
 }
 
-/// The first byte of a file that everybody takes: the way out of Tor works, and the site talks to us.
+/// A file that everybody takes: the way out of Tor works, and the one past it, and the site talks to us.
 #[ignore = "needs the Tor network"]
 #[tokio::test(flavor = "multi_thread")]
 async fn a_site_is_reached_through_an_exit() {
@@ -159,11 +159,11 @@ async fn a_site_is_reached_through_an_exit() {
     let line = list.lines().find(|line| line.starts_with("cs en lex ")).unwrap();
     let [_, _, _, size, hash, path] = line.split(' ').collect::<Vec<_>>()[..] else { panic!() };
     let size: u32 = size.parse().unwrap();
-    for from in [0, size - 100_000] {
+    for (from, direct) in [(0, false), (size - 100_000, false), (0, true), (size - 100_000, true)] {
         let at = Instant::now();
         let got = loop {
             let host = "firefox-settings-attachments.cdn.mozilla.net";
-            match msgr_net::web::rest(&net, host, path, from, size).await {
+            match msgr_net::web::rest(&net, (host, direct), path, from, size).await {
                 Ok(mut rest) => {
                     let mut got = Vec::new();
                     tokio::io::AsyncReadExt::read_to_end(&mut rest, &mut got).await.unwrap();

@@ -834,6 +834,8 @@ pub struct TongueHere {
     pub size: i64,
     pub got: i64,
     pub ready: bool,
+    /// Its files come past Tor.
+    pub direct: bool,
 }
 
 #[derive(uniffi::Record)]
@@ -859,6 +861,6 @@ impl From<Offer> for TongueOffer {
 impl From<Had> for TongueHere {
     fn from(h: Had) -> Self {
         let (size, got) = (h.size.into(), h.got.into());
-        Self { code: h.code, name: h.name, own: h.own, size, got, ready: h.ready }
+        Self { code: h.code, name: h.name, own: h.own, size, got, ready: h.ready, direct: h.direct }
     }
 }

@@ -18,6 +18,7 @@ libfuzzer-sys = "0.4"
 msgr-core = { path = "../crates/core" }
 msgr-net = { path = "../crates/net" }
 msgr-pack = { path = "../crates/pack" }
+msgr-translate = { path = "../crates/translate" }
 image = { version = "0.25.10", default-features = false, features = ["gif", "jpeg", "png", "webp"] }
 zeroize = "1.9.2"
 
@@ -167,6 +168,13 @@ bench = false
 
 [[bin]]
 name = "styled"
+path = "src/target.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "guess"
 path = "src/target.rs"
 test = false
 doc = false

@@ -39,6 +39,18 @@ impl Engine {
         Some(Self(Inner::Real(Box::new(real))))
     }
 
+    /// How much work a line is, in pieces of words: a letter of nonsense has several times as many as one of the same size
+    /// that says something. Costs nothing itself.
+    pub fn cost(&self, line: &str) -> usize {
+        match &self.0 {
+            Inner::Real(real) => {
+                catch_unwind(AssertUnwindSafe(|| real.src_ids(line).len())).unwrap_or(usize::MAX)
+            }
+            #[cfg(any(test, feature = "toy"))]
+            Inner::Toy(_) => line.split_whitespace().count(),
+        }
+    }
+
     /// One line of words. After a `None` the engine is good for nothing.
     pub fn translate(&self, line: &str) -> Option<String> {
         match &self.0 {
@@ -122,7 +134,26 @@ mod tests {
             let (text, began) = (story.repeat(times), std::time::Instant::now());
             let middle = first.translate(&text).unwrap();
             second.translate(&middle).unwrap();
-            println!("{} bytes: {} ms", text.len(), began.elapsed().as_millis());
+            let (ms, cost) = (began.elapsed().as_millis(), first.cost(&text));
+            println!("{} bytes, {cost} pieces and {}: {ms} ms", text.len(), second.cost(&middle));
+        }
+        // What nobody would write: signs the model does not know, no blanks, no ends of sentences.
+        let mut seed = 7_u32;
+        let mut odd = |from: u32, many: u32| {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            char::from_u32(from + (seed >> 8) % many).unwrap_or(' ')
+        };
+        for (from, many) in [(0x20, 0x5f), (0x20, 0x2000), (0x4e00, 0x5000), (0x1_2000, 0x400)] {
+            let mut text = String::new();
+            while text.len() < 2040 {
+                text.push(odd(from, many));
+            }
+            let began = std::time::Instant::now();
+            let middle = first.translate(&text).unwrap();
+            let end = second.translate(&middle).unwrap();
+            let (ms, sizes) = (began.elapsed().as_millis(), (middle.len(), end.len()));
+            let cost = (first.cost(&text), second.cost(&middle));
+            println!("from {from:x}: {ms} ms, {sizes:?} bytes, {cost:?} pieces");
         }
     }
 }

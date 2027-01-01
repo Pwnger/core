@@ -1,5 +1,5 @@
 //! Translation of letters on the device. The person names a language of their own and downloads those of the others;
-//! the files come through Tor and lie in the database. What was made of a letter lies in the letter itself.
+//! the files come through Tor, or directly if the person wants it so, and lie in the database. What was made of a letter lies in the letter itself.
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
@@ -29,6 +29,9 @@ const PAUSES: (Duration, Duration) = (Duration::from_secs(5), Duration::from_sec
 const IDLE: Duration = Duration::from_secs(30);
 /// A longer letter is translated only when the person asks: it would keep the processor busy for too long.
 const AUTO: usize = 2048;
+/// The same in pieces of words: a letter of `AUTO` bytes has about 540 of them, and one of nonsense 1900 that would take a
+/// minute and a half. Nobody is to spend another's battery with such letters.
+const WORK: usize = 800;
 /// So many of the last letters are translated at once when a chat is given a language.
 const RECENT: usize = 20;
 
@@ -82,6 +85,8 @@ pub struct Had {
     pub size: u32,
     pub got: u32,
     pub ready: bool,
+    /// Its files come past Tor.
+    pub direct: bool,
 }
 
 impl Client {
@@ -123,6 +128,7 @@ impl Client {
                 size: tongue.files.iter().map(|part| part.file.size).sum(),
                 got: tongue.files.iter().filter_map(got).sum(),
                 ready: tongue.ready(),
+                direct: tongue.direct,
                 code: code.to_owned(),
                 name: name.to_owned(),
             })
@@ -152,20 +158,17 @@ impl Client {
         *lock(&self.translator.trouble)
     }
 
-    /// The language letters are turned into. Its files are asked for, and those of the former one go.
-    pub fn set_tongue(&self, code: Option<&str>) -> Result<()> {
+    /// The language letters are turned into. Its files are asked for, through Tor or `direct`, and those of the former one go.
+    pub fn set_tongue(&self, code: Option<&str>, direct: bool) -> Result<()> {
         let all = self.catalogue();
         self.db.write(|t| {
             let mut s: Settings = t.get(m::SETTINGS)?.ok_or(DbError::Damaged)?;
             let before = std::mem::replace(&mut s.tongue, code.map(str::to_owned));
-            if before == s.tongue {
-                return Ok(());
-            }
-            if let Some(before) = before {
+            if let Some(before) = before.filter(|before| Some(&**before) != code) {
                 drop_way(t, &way(MIDDLE, &before))?;
             }
             if let Some(code) = code.filter(|code| *code != MIDDLE) {
-                want(t, &all, &way(MIDDLE, code))?;
+                want(t, &all, &way(MIDDLE, code), direct)?;
             }
             Ok::<_, ClientError>(t.put(m::SETTINGS, &s)?)
         })?;
@@ -173,12 +176,10 @@ impl Client {
         Ok(())
     }
 
-    /// Asks for a language of others.
-    pub fn add_tongue(&self, code: &str) -> Result<()> {
-        let (all, way) = (self.catalogue(), way(code, MIDDLE));
-        self.db.write(|t| {
-            if t.has(&m::tongue(way.as_bytes()))? { Ok(()) } else { want(t, &all, &way) }
-        })?;
+    /// Asks for a language of others, through Tor or `direct`.
+    pub fn add_tongue(&self, code: &str, direct: bool) -> Result<()> {
+        let all = self.catalogue();
+        self.db.write(|t| want(t, &all, &way(code, MIDDLE), direct))?;
         self.retongue();
         Ok(())
     }
@@ -278,7 +279,7 @@ impl Client {
         }
         let still = || asked || lock(&self.translator.queue).0 == chat;
         let made = match from {
-            Some(from) => match self.render(&parts, from, &own, still)? {
+            Some(from) => match self.render(&parts, from, &own, asked, still)? {
                 Some(made) => Some(made).filter(|made| made.plain() != text.plain()),
                 None => return Ok(()),
             },
@@ -303,12 +304,13 @@ impl Client {
         Ok(())
     }
 
-    /// `None`: nobody waits for it any more.
+    /// `None`: nobody waits for it any more. What is too much work and was not asked for comes back as it is.
     fn render(
         &self,
         parts: &[Piece],
         from: &str,
         own: &str,
+        asked: bool,
         still: impl Fn() -> bool,
     ) -> Result<Option<Styled>> {
         let ways = [(from, MIDDLE), (MIDDLE, own)].into_iter().filter(|(from, to)| from != to);
@@ -325,7 +327,7 @@ impl Client {
                 engines.push((way.clone(), engine));
             }
         }
-        let mut out = Vec::new();
+        let (mut out, mut work) = (Vec::new(), vec![0; ways.len()]);
         for part in parts {
             if !part.words {
                 out.extend(&part.letters);
@@ -333,11 +335,15 @@ impl Client {
             }
             let plain = part.plain();
             let mut line = plain.trim().to_owned();
-            for way in &ways {
+            for (way, work) in ways.iter().zip(&mut work) {
                 if !still() {
                     return Ok(None);
                 }
                 let engine = engines.iter().find(|engine| engine.0 == *way);
+                *work += engine.map_or(0, |(_, engine)| engine.cost(&line));
+                if !asked && *work > WORK {
+                    return Ok(Some(parts.iter().flat_map(|part| part.letters.clone()).collect()));
+                }
                 let Some(next) = engine.and_then(|(_, engine)| engine.translate(&line)) else {
                     engines.clear();
                     return Err(ClientError::Internal);
@@ -384,8 +390,12 @@ impl Tongue {
     }
 }
 
-/// Asks for the files of a way.
-fn want(t: &mut Tx<'_>, all: &Catalogue, way: &str) -> Result<()> {
+/// Asks for the files of a way. What is here already stays, and the rest comes as it was said last.
+fn want(t: &mut Tx<'_>, all: &Catalogue, way: &str, direct: bool) -> Result<()> {
+    let key = m::tongue(way.as_bytes());
+    if let Some(tongue) = t.get::<Tongue>(&key)? {
+        return Ok(t.put(&key, &Tongue { direct, ..tongue })?);
+    }
     let mut files = Vec::new();
     for file in all.files(way) {
         let blob = t.next(m::COUNTER)?;
@@ -395,7 +405,7 @@ fn want(t: &mut Tx<'_>, all: &Catalogue, way: &str) -> Result<()> {
     if files.is_empty() {
         return Err(ClientError::BadInput);
     }
-    Ok(t.put(&m::tongue(way.as_bytes()), &Tongue { files })?)
+    Ok(t.put(&key, &Tongue { files, direct })?)
 }
 
 fn drop_way(t: &mut Tx<'_>, way: &str) -> Result<()> {
@@ -507,25 +517,42 @@ async fn work(client: &Arc<Client>) {
 async fn download(client: &Arc<Client>) {
     let mut state = client.net.state();
     let mut pause = PAUSES.0;
+    // The way that has just failed: a file that comes the other way need not wait for it.
+    let mut failed = None;
     let translator = &client.translator;
     let _ = renew(client);
     loop {
-        let next = client.db.scan::<Tongue>(&m::tongues()).unwrap_or_default();
-        let next = next.into_iter().find_map(|(key, tongue)| {
-            Some((key, tongue.files.into_iter().find(|part| !part.whole)?))
+        let all = client.db.scan::<Tongue>(&m::tongues()).unwrap_or_default();
+        let mut all: Vec<_> = all.into_iter().filter(|(_, tongue)| !tongue.ready()).collect();
+        all.sort_by_key(|(_, tongue)| Some(tongue.direct) == failed);
+        let now = *state.borrow_and_update();
+        let next = all.into_iter().find_map(|(key, tongue)| {
+            let open = match now {
+                State::Ready => true,
+                State::Off | State::Offline => false,
+                State::Starting(_) | State::Blocked => tongue.direct,
+            };
+            let part = tongue.files.into_iter().find(|part| open && !part.whole)?;
+            Some((key, part, tongue.direct))
         });
-        let Some((key, part)) = next else {
-            translator.asked.notified().await;
+        let Some((key, part, direct)) = next else {
+            tokio::select! {
+                () = translator.asked.notified() => {}
+                changed = state.changed() => if changed.is_err() { return },
+            }
             continue;
         };
-        if state.wait_for(|state| *state == State::Ready).await.is_err() {
-            return;
-        }
-        let Err(e) = take(client, &key, &part).await else {
-            (*lock(&translator.trouble), pause) = (None, PAUSES.0);
+        let done = tokio::select! {
+            done = take(client, &key, &part, direct) => done,
+            // It may have to come another way now, and goes on from where it is.
+            () = translator.asked.notified() => continue,
+        };
+        let Err(e) = done else {
+            (*lock(&translator.trouble), pause, failed) = (None, PAUSES.0, None);
             client.emit(Event::Languages);
             continue;
         };
+        failed = Some(direct);
         if e != ClientError::NoNetwork {
             *lock(&translator.trouble) = Some(e);
             client.emit(Event::Languages);
@@ -548,7 +575,7 @@ fn renew(client: &Client) -> Result<()> {
             if !tongue.ready() && !same {
                 drop_way(t, &way)?;
                 if !now.is_empty() {
-                    want(t, &all, &way)?;
+                    want(t, &all, &way, tongue.direct)?;
                 }
             }
         }
@@ -557,12 +584,12 @@ fn renew(client: &Client) -> Result<()> {
 }
 
 /// The rest of one file.
-async fn take(client: &Client, key: &[u8], part: &Part) -> Result<()> {
+async fn take(client: &Client, key: &[u8], part: &Part, direct: bool) -> Result<()> {
     let (blob, size) = (part.blob, part.file.size);
     let begun = client.db.get::<Blob>(&m::blob(blob))?.ok_or(ClientError::NotFound)?;
     let mut at = begun.size;
     if at < size {
-        let rest = web::rest(&client.net, SITE, &part.file.path, at, size).await;
+        let rest = web::rest(&client.net, (SITE, direct), &part.file.path, at, size).await;
         let mut rest = rest.map_err(|_| ClientError::NoNetwork)?;
         while at < size {
             let most = PORTION.min((size - at) as usize);
@@ -630,9 +657,9 @@ mod tests {
     /// Two who know each other. The first one speaks Russian and has Czech and German.
     async fn learned(name: &str) -> (Dir, Arc<Client>, Arc<Client>, tokio::task::JoinHandle<()>) {
         let (dir, a, b) = friends(name);
-        a.set_tongue(Some("ru")).unwrap();
-        a.add_tongue("cs").unwrap();
-        a.add_tongue("de").unwrap();
+        a.set_tongue(Some("ru"), false).unwrap();
+        a.add_tongue("cs", false).unwrap();
+        a.add_tongue("de", false).unwrap();
         let running = a.clone();
         let run = tokio::spawn(async move { running.run().await });
         until("the languages", || here(&a)).await;
@@ -657,33 +684,44 @@ mod tests {
         assert_eq!(offer("cs").name, "Čeština");
         assert!(offer("cs").read > Some(500_000) && offers.len() == 4);
         assert_eq!(a.tongues().unwrap(), (None, vec![]));
-        assert_eq!(a.add_tongue("xx").err(), Some(ClientError::BadInput));
-        assert_eq!(a.set_tongue(Some("xx")).err(), Some(ClientError::BadInput));
+        assert_eq!(a.add_tongue("xx", false).err(), Some(ClientError::BadInput));
+        assert_eq!(a.set_tongue(Some("xx"), false).err(), Some(ClientError::BadInput));
 
         // The site breaks off halfway each time, and what has come stays.
         std::fs::write(dir.0.join("net/broken"), "").unwrap();
-        a.set_tongue(Some("ru")).unwrap();
+        a.set_tongue(Some("ru"), false).unwrap();
         let running = a.clone();
         let run = tokio::spawn(async move { running.run().await });
         let half = until("a half", || a.tongues().unwrap().1.pop().filter(|had| had.got > 0)).await;
         assert!(half.own && !half.ready && half.got < half.size && half.size == 600_000);
         assert_eq!(a.tongue_trouble(), None, "no network is no trouble");
         std::fs::remove_file(dir.0.join("net/broken")).unwrap();
-        a.add_tongue("cs").unwrap();
+        a.add_tongue("cs", false).unwrap();
         let had = until("both", || here(&a)).await;
         let known = |had: &Had| (had.code.clone(), had.own, had.got == had.size);
         let known: Vec<_> = had.iter().map(known).collect();
         assert_eq!(known, [("ru".into(), true, true), ("cs".into(), false, true)]);
 
+        // Nobody gets to the site through Tor. What had been asked for so comes directly as soon as the person wants it.
+        std::fs::write(dir.0.join("net/walled"), "").unwrap();
+        a.add_tongue("de", false).unwrap();
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        let german = || a.tongues().unwrap().1.into_iter().find(|had| had.code == "de").unwrap();
+        assert!(german().got == 0 && !german().direct);
+        a.add_tongue("de", true).unwrap();
+        until("past Tor", || german().ready.then_some(())).await;
+        assert!(german().direct);
+        std::fs::remove_file(dir.0.join("net/walled")).unwrap();
+        a.remove_tongue("de").unwrap();
+
         // Something else came in place of the file: it is never used.
         std::fs::write(dir.0.join("net/spoiled"), "").unwrap();
-        a.add_tongue("de").unwrap();
+        a.add_tongue("de", false).unwrap();
         until("the trouble", || a.tongue_trouble().filter(|e| *e == ClientError::BadLanguage))
             .await;
-        let german = || a.tongues().unwrap().1.into_iter().find(|had| had.code == "de").unwrap();
         assert!(german().got == 0 && !german().ready);
         std::fs::remove_file(dir.0.join("net/spoiled")).unwrap();
-        a.add_tongue("de").unwrap();
+        a.add_tongue("de", false).unwrap();
         until("German", || here(&a)).await;
         assert_eq!(a.tongue_trouble(), None);
 
@@ -691,11 +729,11 @@ mod tests {
         let copy = dir.0.join("copy");
         a.export_backup(&copy).unwrap();
         assert!(std::fs::metadata(&copy).unwrap().len() < 300_000);
-        a.set_tongue(Some("en")).unwrap();
+        a.set_tongue(Some("en"), false).unwrap();
         a.remove_tongue("cs").unwrap();
         a.remove_tongue("de").unwrap();
         assert_eq!(a.tongues().unwrap(), (Some("en".into()), vec![]));
-        a.set_tongue(None).unwrap();
+        a.set_tongue(None, false).unwrap();
         for left in [m::tongues(), m::blobs(), vec![b'a']] {
             assert!(a.db.write(|t| t.keys(&left)).unwrap().is_empty());
         }
@@ -786,6 +824,14 @@ mod tests {
         a.translate(1, last(&a).seq).unwrap();
         assert!(shown(&a).is_some());
 
+        // So does a shorter one that would take as long.
+        say(&"a ".repeat(WORK + 1).into());
+        read(&a, 1, u64::MAX);
+        let done = until("given up", || last(&a).translation).await;
+        assert_eq!(done.text, None);
+        a.translate(1, last(&a).seq).unwrap();
+        assert!(shown(&a).is_some());
+
         // Without the language the chat goes on as before.
         a.remove_tongue("cs").unwrap();
         assert_eq!(a.chat_tongue(1).unwrap(), None);
@@ -819,7 +865,7 @@ mod tests {
     #[tokio::test]
     async fn a_file_is_compared_each_time_it_is_read() {
         let (_dir, a, _) = setup("compared");
-        a.set_tongue(Some("ru")).unwrap();
+        a.set_tongue(Some("ru"), false).unwrap();
         let key = m::tongue(b"en ru");
         let change = |f: &dyn Fn(&mut Part)| {
             let mut tongue: Tongue = a.db.get(&key).unwrap().unwrap();

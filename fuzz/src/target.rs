@@ -50,11 +50,26 @@ static TARGET: LazyLock<Target> = LazyLock::new(|| {
         "hpke" => hpke,
         "nearby" => nearby,
         "styled" => styled,
+        "guess" => guess,
         other => panic!("no target {other}"),
     }
 });
 
 fuzz_target!(|data: &[u8]| TARGET(data));
+
+/// The language of a letter: one of those asked about, never the person's own.
+fn guess(d: &[u8]) {
+    let text = String::from_utf8_lossy(d);
+    for (own, usual, others) in [
+        ("ru", Some("cs"), &["de", "zh-Hans"][..]),
+        ("en", None, &["gl", "sr", "ar"]),
+        ("cs", Some("en"), &[]),
+    ] {
+        let found = msgr_translate::guess(&text, own, usual, others);
+        let known = |code| code == "en" || usual == Some(code) || others.contains(&code);
+        assert!(found.is_none_or(|code| code != own && known(code)));
+    }
+}
 
 /// A text and the links in it: every client cuts the text at these places.
 fn styled(d: &[u8]) {

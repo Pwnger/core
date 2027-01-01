@@ -158,12 +158,13 @@ impl Net {
         }
     }
 
-    /// A safe connection to an ordinary site, from a place that nobody can tie to our other ones.
-    pub(crate) async fn site(&self, host: &str) -> io::Result<Stream> {
+    /// A safe connection to an ordinary site, from a place that nobody can tie to our other ones, or `direct`, past Tor.
+    pub(crate) async fn site(&self, host: &str, direct: bool) -> io::Result<Stream> {
         match self {
+            Self::Tor(_) if direct => crate::tor::straight(host).await,
             Self::Tor(tor) => tor.site(host).await,
             #[cfg(any(test, feature = "testnet"))]
-            Self::Local(local) => local.site(),
+            Self::Local(local) => local.site(direct),
         }
     }
 

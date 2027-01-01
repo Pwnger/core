@@ -1,5 +1,5 @@
-//! The one thing we take from an ordinary site: files with languages for translation. They go through a Tor exit and only
-//! from the places named in the program; what has come is believed only by its hash.
+//! The one thing we take from an ordinary site: files with languages for translation. They go through a Tor exit, or
+//! past Tor if the person wants it so, and only from the places named in the program; what has come is believed only by its hash.
 
 use std::io::{Error, ErrorKind};
 
@@ -13,12 +13,12 @@ const MAX_HEAD: u64 = 16 << 10;
 /// The rest of a file of `size` bytes from byte `from`. The same words for everybody: nothing tells which system or language asks.
 pub async fn rest(
     net: &Net,
-    host: &str,
+    (host, direct): (&str, bool),
     path: &str,
     from: u32,
     size: u32,
 ) -> std::io::Result<BufReader<Stream>> {
-    let mut stream = net.site(host).await?;
+    let mut stream = net.site(host, direct).await?;
     let ask = format!(
         "GET {path} HTTP/1.1\r\nHost: {host}\r\nAccept-Encoding: identity\r\nRange: bytes={from}-\r\nConnection: close\r\n\r\n"
     );

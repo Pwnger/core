@@ -981,6 +981,8 @@ pub struct Translation {
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Tongue {
     pub files: Vec<Part>,
+    /// They come past Tor: the person has said so.
+    pub direct: bool,
 }
 
 /// Its file lies like those of letters and belongs to none of them.

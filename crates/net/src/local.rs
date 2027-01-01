@@ -156,13 +156,13 @@ impl Local {
     }
 
     /// The only site there is: dictionaries of a few phrases in place of models. While there is a file `broken`, it stops
-    /// halfway, and with a file `spoiled` it gives something else.
-    pub(crate) fn site(&self) -> io::Result<Stream> {
-        if *self.state.borrow() != State::Ready {
+    /// halfway, with a file `spoiled` it gives something else, and with a file `walled` it turns away whoever comes through Tor.
+    pub(crate) fn site(&self, direct: bool) -> io::Result<Stream> {
+        let there = |name: &str| self.dir.join(name).exists();
+        if *self.state.borrow() != State::Ready || !direct && there("walled") {
             return Err(io::ErrorKind::NetworkUnreachable.into());
         }
         let (near, mut far) = tokio::io::duplex(64 << 10);
-        let there = |name: &str| self.dir.join(name).exists();
         let (broken, spoiled) = (there("broken"), there("spoiled"));
         tokio::spawn(async move {
             let mut head = Vec::new();

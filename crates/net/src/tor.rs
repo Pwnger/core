@@ -1,14 +1,14 @@
 //! §7.1: the Tor network through `arti`. Its state, the list of relays and the service keys live
 //! only in the memory of the process: `patches/arti-in-memory.patch`.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fs::File;
 use std::io;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use arti_client::config::dir::{FallbackDir, FallbackDirBuilder, NetworkConfig};
@@ -23,7 +23,7 @@ use rustls::client::Resumption;
 use rustls::{ClientConfig, RootCertStore};
 use safelog::DisplayRedacted;
 use serde::{Deserialize, Serialize};
-use tokio::io::{AsyncBufReadExt, BufReader};
+use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWrite, BufReader};
 use tokio::sync::{Notify, mpsc, watch};
 use tokio::task::JoinSet;
 use tokio_rustls::TlsConnector;
@@ -246,6 +246,31 @@ impl Ways {
     }
 }
 
+/// Past Tor, as any browser: the person has said so for this file. The site sees the address of the device, and the provider sees
+/// which site it is.
+pub(crate) async fn straight(host: &str) -> io::Result<Stream> {
+    let way = tokio::net::TcpStream::connect((host, 443));
+    safe(host, tokio::time::timeout(MEETING, way).await??).await
+}
+
+async fn safe(
+    host: &str,
+    way: impl AsyncRead + AsyncWrite + Unpin + Send + 'static,
+) -> io::Result<Stream> {
+    let roots = RootCertStore { roots: webpki_roots::TLS_SERVER_ROOTS.to_vec() };
+    let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
+    let mut safe = ClientConfig::builder_with_provider(provider)
+        .with_protocol_versions(&[&rustls::version::TLS13])
+        .map_err(io::Error::other)?
+        .with_root_certificates(roots)
+        .with_no_client_auth();
+    // Nothing that would show the next time that it is us again.
+    safe.resumption = Resumption::disabled();
+    let name = host.to_owned().try_into().map_err(io::Error::other)?;
+    let safe = TlsConnector::from(Arc::new(safe)).connect(name, way);
+    Ok(Box::new(tokio::time::timeout(MEETING, safe).await??))
+}
+
 impl Tor {
     /// `dir` is a directory that does not survive a power off. It is created when the network starts. With none there
     /// is no network either: we write nothing to the disk. `entries` is what `entries()` returned last time.
@@ -334,19 +359,7 @@ impl Tor {
         let mut prefs = StreamPrefs::new();
         prefs.set_isolation(IsolationToken::new());
         let way = client.connect_with_prefs((host, 443), &prefs);
-        let way = tokio::time::timeout(MEETING, way).await?.map_err(io::Error::other)?;
-        let roots = RootCertStore { roots: webpki_roots::TLS_SERVER_ROOTS.to_vec() };
-        let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
-        let mut safe = ClientConfig::builder_with_provider(provider)
-            .with_protocol_versions(&[&rustls::version::TLS13])
-            .map_err(io::Error::other)?
-            .with_root_certificates(roots)
-            .with_no_client_auth();
-        // Nothing that would show the next time that it is us again.
-        safe.resumption = Resumption::disabled();
-        let name = host.to_owned().try_into().map_err(io::Error::other)?;
-        let safe = TlsConnector::from(Arc::new(safe)).connect(name, way);
-        Ok(Box::new(tokio::time::timeout(MEETING, safe).await??))
+        safe(host, tokio::time::timeout(MEETING, way).await?.map_err(io::Error::other)?).await
     }
 
     pub async fn dial(&self, to: &Onion, whose: Whose) -> io::Result<Stream> {
@@ -638,8 +651,15 @@ impl Tor {
         let dir = Temporary::new(common.join(name))?;
         let (mut disguises, mut bridges) = (Vec::new(), bridges.to_vec());
         let bridged = !bridges.is_empty();
-        for (names, program) in transports(&bridges) {
-            disguises.extend(Disguise::start(&names, &program, &dir.0).await);
+        if let Some(inside) = INSIDE.get() {
+            let names: BTreeSet<&str> = bridges.iter().filter_map(|l| transport(l)).collect();
+            if !names.is_empty() {
+                disguises.push(Disguise::inside(*inside, &names.into_iter().collect::<Vec<_>>()));
+            }
+        } else {
+            for (names, program) in transports(&bridges) {
+                disguises.extend(Disguise::start(&names, &program, &dir.0).await);
+            }
         }
         // The other bridges do not need a program that is not here or has not started.
         let all = bridges.len();
@@ -1074,18 +1094,53 @@ fn first_nodes(avoid: &[Country]) -> Vec<FallbackDirBuilder> {
     known.collect()
 }
 
+/// Disguises inside the program itself, for a system that lets it start no others (iOS). `open` gets names, `obfs4 snowflake`,
+/// and gives the number to close them by and a line `obfs4 127.0.0.1:4321` for each that has opened.
+#[derive(Clone, Copy)]
+pub struct Inside {
+    pub open: fn(&str) -> (i64, String),
+    pub close: fn(i64),
+}
+
+static INSIDE: OnceLock<Inside> = OnceLock::new();
+
+/// From now on they take the place of programs. Once for the whole process.
+pub fn disguise_inside(with: Inside) {
+    _ = INSIDE.set(with);
+}
+
+/// Closes what was opened inside.
+struct Opened(Inside, i64);
+
+impl Drop for Opened {
+    fn drop(&mut self) {
+        (self.0.close)(self.1);
+    }
+}
+
 /// The program that disguises bridges. We start it ourselves: `arti` closes its own only when it writes one more
 /// line, and `lyrebird` is silent after the start, so every new session would leave an extra process.
 struct Disguise {
     /// Which bridge is hidden at which address.
     methods: Vec<(String, SocketAddr)>,
-    /// Closes together with us.
-    program: tokio::process::Child,
+    /// Closes together with us. None for one inside.
+    program: Option<tokio::process::Child>,
+    _inside: Option<Opened>,
     /// The end of input tells the program to exit, and `Child::wait` would close it itself.
     _input: Option<tokio::process::ChildStdin>,
 }
 
 impl Disguise {
+    fn inside(with: Inside, names: &[&str]) -> Self {
+        let (number, doors) = (with.open)(&names.join(" "));
+        let door = |line: &str| {
+            let (name, at) = line.split_once(' ')?;
+            Some((name.to_owned(), at.parse().ok()?))
+        };
+        let methods = doors.lines().filter_map(door).collect();
+        Self { methods, program: None, _inside: Some(Opened(with, number)), _input: None }
+    }
+
     /// The contract with the program is the pt-spec of the Tor project.
     async fn start(names: &[&str], program: &Path, dir: &Path) -> io::Result<Self> {
         let mut command = tokio::process::Command::new(program);
@@ -1126,14 +1181,15 @@ impl Disguise {
         }
         // We read on and throw it away: a closed or full pipe would stop the program.
         tokio::spawn(async move { while let Ok(Some(_)) = lines.next_line().await {} });
-        Ok(Self { methods, _input: child.stdin.take(), program: child })
+        Ok(Self { methods, _input: child.stdin.take(), program: Some(child), _inside: None })
     }
 }
 
 /// Waits until at least one program closes. With none it never returns. One that closes right after the start (`since`)
 /// would do so each time: while there are others or `plain` bridges, we go on without it.
 async fn gone(disguises: &mut [Disguise], plain: bool, since: Instant) {
-    let mut ends: FuturesUnordered<_> = disguises.iter_mut().map(|d| d.program.wait()).collect();
+    let mut ends: FuturesUnordered<_> =
+        disguises.iter_mut().filter_map(|d| Some(d.program.as_mut()?.wait())).collect();
     while ends.next().await.is_some() {
         if since.elapsed() >= STUCK || ends.is_empty() && !plain {
             return;
@@ -1327,7 +1383,7 @@ fn runs(file: &Path) -> bool {
 pub fn missing(bridges: &[String]) -> Vec<String> {
     let known = |name: &str| {
         let programs = PROGRAMS.iter().find(|(n, _)| *n == name);
-        programs.is_some_and(|(_, p)| find(p).is_some())
+        programs.is_some_and(|(_, p)| INSIDE.get().is_some() || find(p).is_some())
     };
     let mut names: Vec<String> =
         bridges.iter().filter_map(|l| transport(l)).map(str::to_owned).collect();

@@ -1,6 +1,6 @@
 # Privacy policy
 
-31 December 2026. Test build.
+1 January 2027. Test build.
 
 ## In short
 
@@ -49,6 +49,8 @@ The system sees the text of notifications if you have allowed names and messages
 The camera, for photos, videos and QR codes. The microphone, for recording. The location, when you send it yourself, once and only to the chat you have chosen; the system of the device finds it. For exchange nearby Android demands the same permission: over Bluetooth on Android 11 and earlier, over Wi-Fi on Android 12 and earlier, although the app does not need your location for it. Notifications and running in the background, so that messages arrive without delay. Bluetooth and Wi-Fi, for exchange nearby. Without a permission only what needs it does not work.
 
 If you open a location you were sent in a map app or a browser, the app or site you choose learns the coordinates and your network address: this no longer goes through Tor. The same goes for a link in a message: the browser opens it directly, and the site learns your network address.
+
+If you download a language for translation, you choose the way each time. Through Tor the site that keeps the files sees that somebody takes this language, but not who. Directly it learns your network address too, and your provider sees that you turn to this site. The messages themselves are translated on the device and are sent nowhere.
 
 ## Access and deletion
 
