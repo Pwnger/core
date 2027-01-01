@@ -81,7 +81,7 @@ features = ["full"]
 version = "1.0.20"
 
 [dependencies.educe]
-version = "0.4.23"
+version = "0.8.2"
 
 [dependencies.extend]
 version = "1.2.0"
@@ -90,7 +90,7 @@ version = "1.2.0"
 version = "0.3.34"
 
 [dependencies.itertools]
-version = "0.15.0"
+version = "0.16.0"
 
 [dependencies.paste]
 version = "1.0.15"
@@ -109,7 +109,7 @@ version = "0.9.0"
 version = "1"
 
 [dependencies.sysinfo]
-version = "0.39.6"
+version = "0.40.5"
 features = ["system"]
 default-features = false
 
