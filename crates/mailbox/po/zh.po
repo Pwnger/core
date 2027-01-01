@@ -1,0 +1,59 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: zh\n"
+"X-Name: 中文（简体）\n"
+
+#: main.rs
+msgid ""
+"pwnger-mailbox new                                a new mailbox secret: write it down\n"
+"pwnger-mailbox link [--days 365] [--megabytes 50] a link for one owner and its QR code\n"
+"pwnger-mailbox run [--megabytes 512]              keep the mailbox, all mail stays in memory\n"
+"The link works for that many days after today, by UTC.\n"
+"link and run ask for the secret or read it from the standard input."
+msgstr ""
+"pwnger-mailbox new                                生成新的消息暂存箱密钥，请记下来\n"
+"pwnger-mailbox link [--days 365] [--megabytes 50] 生成供一位所有者使用的链接及其二维码\n"
+"pwnger-mailbox run [--megabytes 512]              运行消息暂存箱，所有消息都保存在内存中\n"
+"链接从明天起在指定天数内有效，按 UTC 计算。\n"
+"link 和 run 会提示你输入密钥，或从标准输入读取密钥。"
+
+#: main.rs
+msgid "This is not a mailbox secret"
+msgstr "这不是消息暂存箱密钥"
+
+#: main.rs
+msgid "Mailbox secret: "
+msgstr "消息暂存箱密钥： "
+
+#: main.rs
+msgid "--megabytes: at least 16, otherwise files do not fit"
+msgstr "--megabytes：至少为 16，否则存不下文件"
+
+#: main.rs
+msgid "the folder for temporary files cannot be written to"
+msgstr "无法写入临时文件夹"
+
+#: main.rs
+msgid "online through Tor"
+msgstr "在线（通过 Tor）"
+
+#: main.rs
+msgid "there is no internet, waiting for it"
+msgstr "没有互联网连接，正在等待网络恢复"
+
+#: main.rs
+msgid "cannot reach Tor, trying again"
+msgstr "无法连接 Tor，正在重试"
+
+#: main.rs
+msgid "the clock is wrong: set the right date, time and time zone"
+msgstr "系统时间有误，请设置正确的日期、时间和时区"
+
+#: main.rs
+msgid "something on the way does not let Tor through"
+msgstr "网络连接途中有环节阻止了 Tor 通信"
+
+#: main.rs
+msgid "used: {size} MiB, owners with mail: {owners}"
+msgstr "已用空间：{size} MiB，有暂存消息的所有者人数：{owners}"

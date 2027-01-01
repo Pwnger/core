@@ -16,7 +16,7 @@ use crate::{Error, Result};
 const SIGNED: usize = 1 + 1 + 4 + IDPK + POINT + EK;
 const PREKEY: usize = SIGNED + SIG;
 const MAX_AGE: u32 = 8 * 86400;
-const MAX_SKEW: u32 = 86400;
+pub(crate) const MAX_SKEW: u32 = 86400;
 
 pub struct Session {
     pub peer: Fingerprint,

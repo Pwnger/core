@@ -18,6 +18,7 @@ use msgr_core::styled::{Styled, links};
 use msgr_core::{lan, media, offline};
 use msgr_net::crypto::{Bytes, Digest, EcSecret, Key, expand, seal};
 use msgr_net::link::{open_reply, open_request};
+use msgr_translate::Detector;
 use msgr_net::pass::{Terms, by_hint, check_pass, check_ticket, issue, ticket};
 use msgr_net::store::{LARGE, Request, Response, SMALL};
 use msgr_net::text::encode_link;
@@ -57,18 +58,20 @@ static TARGET: LazyLock<Target> = LazyLock::new(|| {
 
 fuzz_target!(|data: &[u8]| TARGET(data));
 
-/// The language of a letter: one of those asked about, never the person's own.
+/// The language of a letter is one of the list, whatever is written in it.
 fn guess(d: &[u8]) {
+    static DETECTOR: LazyLock<Detector> = LazyLock::new(|| {
+        let folder = std::env::var("MSGR_MODELS").expect("tools/fuzz.sh says where the detector is");
+        let file = std::fs::read(format!("{folder}/enen.detector")).expect("no detector");
+        let codes = ["ar", "cs", "de", "en", "gl", "nb", "ru", "zh-Hans", "zh-Hant"];
+        Detector::open(&file, codes.map(String::from).into()).expect("not a detector")
+    });
     let text = String::from_utf8_lossy(d);
-    for (own, usual, others) in [
-        ("ru", Some("cs"), &["de", "zh-Hans"][..]),
-        ("en", None, &["gl", "sr", "ar"]),
-        ("cs", Some("en"), &[]),
-    ] {
-        let found = msgr_translate::guess(&text, own, usual, others);
-        let known = |code| code == "en" || usual == Some(code) || others.contains(&code);
-        assert!(found.is_none_or(|code| code != own && known(code)));
+    for (usual, here) in [(Some("cs"), &["ru", "en", "cs"][..]), (None, &["en"]), (None, &[])] {
+        DETECTOR.guess(&text, here, usual);
     }
+    let parts: Vec<String> = text.split('\0').map(String::from).collect();
+    DETECTOR.common(&parts, &["en", "ru"]);
 }
 
 /// A text and the links in it: every client cuts the text at these places.

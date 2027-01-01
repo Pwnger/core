@@ -417,8 +417,16 @@ msgid "The file of the language came damaged and is downloaded again"
 msgstr "Файл языка пришёл повреждённым и скачивается заново"
 
 #: client.rs
-msgid "There is nothing to translate here with the languages you have"
-msgstr "Здесь нечего переводить на скачанных языках"
+msgid "The site does not give this language now. It will be asked again"
+msgstr "Сайт сейчас не отдаёт этот язык. Программа попробует снова"
+
+#: client.rs
+msgid "The language is still being downloaded"
+msgstr "Язык ещё скачивается"
+
+#: client.rs
+msgid "This letter is in your language already, or its language cannot be told"
+msgstr "Это письмо уже на вашем языке, или его язык определить нельзя"
 
 #: client.rs
 msgid "The invitation has expired, or this device has a wrong date"

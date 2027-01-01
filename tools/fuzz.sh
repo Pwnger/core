@@ -2,6 +2,8 @@
 # All fuzzers in turn, four at once: tools/fuzz.sh [seconds per target]. Exit code 1 means an error was found.
 cd "$(dirname "$0")/../fuzz" || exit 1
 seconds=${1:-45}
+export MSGR_MODELS=$PWD/../target/models
+python3 ../tools/mirror.py --take en en "$MSGR_MODELS" || exit 1
 cargo +nightly run --release --quiet --bin seeds || exit 1
 cargo +nightly fuzz build || exit 1
 run() {

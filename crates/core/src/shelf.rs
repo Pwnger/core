@@ -329,21 +329,19 @@ impl Client {
             let groups = self.groups()?.into_iter().map(|g| g.id);
             people.chain(groups).chain(self.channels()?.into_iter().map(|c| c.id)).collect()
         };
-        // Before the letters: one that goes in between takes its time along.
-        let times = self.db.scan::<Fading>(&chat.map_or_else(m::fading_all, m::fading_in))?;
-        let times: HashMap<(u32, u64), Fading> =
-            times.into_iter().map(|(key, f)| ((chat_of(&key), m::seq_of(&key)), f)).collect();
         let now = now_ms();
         let prefix = chat.map_or_else(m::all_messages, m::messages);
-        self.db.visit::<Message>(&prefix, |key, mut message| {
+        self.db.visit::<Message>(&prefix, |now_there, key, mut message| {
             let id = chat_of(key);
-            message.fading = times.get(&(id, message.seq)).copied();
+            // From the same moment: without its time it would look like one that stays.
+            message.fading = now_there.get::<Fading>(&m::fading(id, message.seq))?;
             let over = message.fading.is_some_and(|f| f.over(&message, now));
             // Seen anywhere but in its chat, it would not begin to disappear.
             let unseen = !message.outgoing && message.fading.is_some_and(|f| f.since.is_none());
             if !over && !unseen && shown.contains(&id) && !shelf.veiled(id) {
                 each(id, message);
             }
+            Ok(())
         })?;
         Ok(())
     }

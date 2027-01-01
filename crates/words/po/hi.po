@@ -1,0 +1,545 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: hi\n"
+"X-Name: हिन्दी\n"
+
+#: lib.rs
+msgid "New contact {id}"
+msgstr "नया कॉन्टैक्ट {id}"
+
+#: lib.rs
+msgid "{count} wk"
+msgstr "{count} सप्ताह"
+
+#: lib.rs
+msgid "{count} d"
+msgstr "{count} दिन"
+
+#: lib.rs
+msgid "{count} h"
+msgstr "{count} घं."
+
+#: lib.rs
+msgid "{count} min"
+msgstr "{count} मिनट"
+
+#: lib.rs
+msgid "{count} s"
+msgstr "{count} सेकंड"
+
+#: first.rs
+msgid "Privacy policy"
+msgstr "गोपनीयता नीति"
+
+#: first.rs
+msgid "Terms of use"
+msgstr "इस्तेमाल की शर्तें"
+
+#: first.rs
+msgid "Talk without a middleman"
+msgstr "बिना बिचौलिए के बातचीत"
+
+#: first.rs
+msgid "By going on you confirm that you are 16 or older and accept the terms and the privacy policy. There is no warranty, and you alone are responsible for what you do and for obeying the law."
+msgstr "आगे बढ़कर आप पुष्टि करते हैं कि आपकी उम्र कम से कम 16 साल है और आप इस्तेमाल की शर्तें और गोपनीयता नीति स्वीकार करते हैं। कोई गारंटी नहीं है। अपने कामों और कानूनों का पालन करने की ज़िम्मेदारी सिर्फ़ आपकी है।"
+
+#: first.rs
+msgid "No ads"
+msgstr "कोई विज्ञापन नहीं"
+
+#: first.rs
+msgid "There is no advertising in the app and no place for it."
+msgstr "ऐप में न कोई विज्ञापन है, न ही उसके लिए कोई जगह।"
+
+#: first.rs
+msgid "No tracking"
+msgstr "कोई ट्रैकिंग नहीं"
+
+#: first.rs
+msgid "No analytics, no counters, no reports of what you do."
+msgstr "न कोई ऐनालिटिक्स, न कोई काउंटर, न ही आपकी गतिविधियों की कोई रिपोर्ट।"
+
+#: first.rs
+msgid "No personal data collected"
+msgstr "निजी डेटा इकट्ठा नहीं होता"
+
+#: first.rs
+msgid "No phone number, no e-mail, no account. Only your contacts see your profile."
+msgstr "न फ़ोन नंबर, न ईमेल, न अकाउंट। आपकी प्रोफ़ाइल सिर्फ़ आपके कॉन्टैक्ट देख सकते हैं।"
+
+#: first.rs
+msgid "No centre"
+msgstr "कोई केंद्रीय सर्वर नहीं"
+
+#: first.rs
+msgid "There is no main server: devices find each other through the Tor network."
+msgstr "कोई मुख्य सर्वर नहीं है। डिवाइस Tor नेटवर्क के ज़रिए एक-दूसरे को ढूँढते हैं।"
+
+#: first.rs
+msgid "Military-class encryption"
+msgstr "मिलिट्री-ग्रेड एन्क्रिप्शन"
+
+#: first.rs
+msgid "Algorithms of CNSA 2.0, the set for US state secrets. Nobody independent has audited the app yet."
+msgstr "ऐप में CNSA 2.0 के एल्गोरिदम इस्तेमाल होते हैं। यह सेट अमेरिका की सरकारी गोपनीय जानकारी की सुरक्षा के लिए है। ऐप का अभी तक कोई स्वतंत्र ऑडिट नहीं हुआ है।"
+
+#: first.rs
+msgid "Slower than usual"
+msgstr "आम से धीमा"
+
+#: first.rs
+msgid "The way through Tor is longer: messages, and files above all, can take noticeably more time."
+msgstr "Tor के ज़रिए रास्ता लंबा होता है। मैसेज और खासकर फ़ाइलें पहुँचने में काफ़ी ज़्यादा समय लग सकता है।"
+
+#: first.rs
+msgid "Uses more battery"
+msgstr "बैटरी जल्दी खत्म होती है"
+
+#: first.rs
+msgid "There is no push server of somebody else: the device itself stays connected and waits for messages."
+msgstr "नोटिफ़िकेशन के लिए किसी और का पुश सर्वर इस्तेमाल नहीं होता। डिवाइस खुद कनेक्ट रहता है और मैसेज का इंतज़ार करता है।"
+
+#: first.rs
+msgid "Uses more data"
+msgstr "ज़्यादा डेटा खर्च होता है"
+
+#: first.rs
+msgid "Tor and encryption add their own, and a little goes out even in silence. You may notice it on a limited plan."
+msgstr "Tor और एन्क्रिप्शन की वजह से ज़्यादा डेटा खर्च होता है। बातचीत न होने पर भी थोड़ा डेटा खर्च होता है। अगर आपके प्लान में डेटा की सीमा है, तो आपको फ़र्क महसूस हो सकता है।"
+
+#: first.rs
+msgid "Few people here yet"
+msgstr "अभी कम लोग हैं"
+
+#: first.rs
+msgid "You will hardly find friends here: invite each of them with a link."
+msgstr "शायद आपके जान-पहचान के लोग अभी यहाँ नहीं हैं। हर किसी को लिंक भेजकर इनवाइट करें।"
+
+#: tongues.rs
+msgid "Afrikaans"
+msgstr "अफ़्रीकांस"
+
+#: tongues.rs
+msgid "Arabic"
+msgstr "अरबी"
+
+#: tongues.rs
+msgid "Azerbaijani"
+msgstr "अज़रबैजानी"
+
+#: tongues.rs
+msgid "Belarusian"
+msgstr "बेलारूसी"
+
+#: tongues.rs
+msgid "Bulgarian"
+msgstr "बल्गेरियाई"
+
+#: tongues.rs
+msgid "Bangla"
+msgstr "बांग्ला"
+
+#: tongues.rs
+msgid "Bosnian"
+msgstr "बोस्नियाई"
+
+#: tongues.rs
+msgid "Catalan"
+msgstr "कातालान"
+
+#: tongues.rs
+msgid "Czech"
+msgstr "चेक"
+
+#: tongues.rs
+msgid "Danish"
+msgstr "डैनिश"
+
+#: tongues.rs
+msgid "German"
+msgstr "जर्मन"
+
+#: tongues.rs
+msgid "Greek"
+msgstr "यूनानी"
+
+#: tongues.rs
+msgid "English"
+msgstr "अंग्रेज़ी"
+
+#: tongues.rs
+msgid "Spanish"
+msgstr "स्पैनिश"
+
+#: tongues.rs
+msgid "Estonian"
+msgstr "एस्टोनियाई"
+
+#: tongues.rs
+msgid "Basque"
+msgstr "बास्क"
+
+#: tongues.rs
+msgid "Persian"
+msgstr "फ़ारसी"
+
+#: tongues.rs
+msgid "Finnish"
+msgstr "फ़िनिश"
+
+#: tongues.rs
+msgid "French"
+msgstr "फ़्रेंच"
+
+#: tongues.rs
+msgid "Galician"
+msgstr "गैलिशियन"
+
+#: tongues.rs
+msgid "Gujarati"
+msgstr "गुजराती"
+
+#: tongues.rs
+msgid "Hebrew"
+msgstr "हिब्रू"
+
+#: tongues.rs
+msgid "Hindi"
+msgstr "हिन्दी"
+
+#: tongues.rs
+msgid "Croatian"
+msgstr "क्रोएशियाई"
+
+#: tongues.rs
+msgid "Hungarian"
+msgstr "हंगेरियाई"
+
+#: tongues.rs
+msgid "Indonesian"
+msgstr "इंडोनेशियाई"
+
+#: tongues.rs
+msgid "Icelandic"
+msgstr "आइसलैंडिक"
+
+#: tongues.rs
+msgid "Italian"
+msgstr "इटैलियन"
+
+#: tongues.rs
+msgid "Japanese"
+msgstr "जापानी"
+
+#: tongues.rs
+msgid "Kannada"
+msgstr "कन्नड़"
+
+#: tongues.rs
+msgid "Korean"
+msgstr "कोरियाई"
+
+#: tongues.rs
+msgid "Lithuanian"
+msgstr "लिथुआनियाई"
+
+#: tongues.rs
+msgid "Latvian"
+msgstr "लातवियाई"
+
+#: tongues.rs
+msgid "Malayalam"
+msgstr "मलयालम"
+
+#: tongues.rs
+msgid "Marathi"
+msgstr "मराठी"
+
+#: tongues.rs
+msgid "Malay"
+msgstr "मलय"
+
+#: tongues.rs
+msgid "Maltese"
+msgstr "माल्टीज़"
+
+#: tongues.rs
+msgid "Norwegian Bokmål"
+msgstr "नॉर्वेजियन बोकमॉल"
+
+#: tongues.rs
+msgid "Dutch"
+msgstr "डच"
+
+#: tongues.rs
+msgid "Norwegian Nynorsk"
+msgstr "नॉर्वेजियन नाइनॉर्स्क"
+
+#: tongues.rs
+msgid "Polish"
+msgstr "पोलिश"
+
+#: tongues.rs
+msgid "Portuguese"
+msgstr "पुर्तगाली"
+
+#: tongues.rs
+msgid "Romanian"
+msgstr "रोमानियाई"
+
+#: tongues.rs
+msgid "Russian"
+msgstr "रूसी"
+
+#: tongues.rs
+msgid "Slovak"
+msgstr "स्लोवाक"
+
+#: tongues.rs
+msgid "Slovenian"
+msgstr "स्लोवेनियाई"
+
+#: tongues.rs
+msgid "Albanian"
+msgstr "अल्बानियाई"
+
+#: tongues.rs
+msgid "Serbian"
+msgstr "सर्बियाई"
+
+#: tongues.rs
+msgid "Swedish"
+msgstr "स्वीडिश"
+
+#: tongues.rs
+msgid "Tamil"
+msgstr "तमिल"
+
+#: tongues.rs
+msgid "Telugu"
+msgstr "तेलुगु"
+
+#: tongues.rs
+msgid "Thai"
+msgstr "थाई"
+
+#: tongues.rs
+msgid "Filipino"
+msgstr "फ़िलिपीनो"
+
+#: tongues.rs
+msgid "Turkish"
+msgstr "तुर्की"
+
+#: tongues.rs
+msgid "Uyghur"
+msgstr "उइगर"
+
+#: tongues.rs
+msgid "Ukrainian"
+msgstr "यूक्रेनी"
+
+#: tongues.rs
+msgid "Urdu"
+msgstr "उर्दू"
+
+#: tongues.rs
+msgid "Vietnamese"
+msgstr "वियतनामी"
+
+#: tongues.rs
+msgid "Simplified Chinese"
+msgstr "चीनी (सरल लिपि)"
+
+#: tongues.rs
+msgid "Traditional Chinese"
+msgstr "चीनी (पारंपरिक लिपि)"
+
+#: client.rs
+msgid "Wrong password"
+msgstr "गलत पासवर्ड"
+
+#: client.rs
+msgid "The real password and the duress password must differ"
+msgstr "असली पासवर्ड और दबाव में बताया जाने वाला पासवर्ड अलग-अलग होने चाहिए"
+
+#: client.rs
+msgid "Database not found"
+msgstr "डेटाबेस नहीं मिला"
+
+#: client.rs
+msgid "Database already exists"
+msgstr "डेटाबेस पहले से मौजूद है"
+
+#: client.rs
+msgid "Another copy is using this database"
+msgstr "इस डेटाबेस के साथ प्रोग्राम पहले से चल रहा है"
+
+#: client.rs
+msgid "Database is damaged"
+msgstr "डेटाबेस खराब हो गया है"
+
+#: client.rs
+msgid "The database was made by another version of the program"
+msgstr "यह डेटाबेस प्रोग्राम के किसी दूसरे वर्शन में बनाया गया था"
+
+#: client.rs
+msgid "The name of the file or the path to it is too long: choose a shorter one"
+msgstr "फ़ाइल का नाम या उसका पाथ बहुत लंबा है। छोटा नाम या पाथ चुनें"
+
+#: client.rs
+msgid "There is no room left on the disk"
+msgstr "डिस्क में जगह नहीं बची है"
+
+#: client.rs
+msgid "There is no permission to read or write here"
+msgstr "यहाँ डेटा पढ़ने या लिखने की अनुमति नहीं है"
+
+#: client.rs
+msgid "Disk error"
+msgstr "डिस्क में गड़बड़ी"
+
+#: client.rs
+msgid "Not recognized"
+msgstr "पहचाना नहीं जा सका"
+
+#: client.rs
+msgid "The file is empty"
+msgstr "फ़ाइल खाली है"
+
+#: client.rs
+msgid "This is not a set of stickers, or the file is damaged"
+msgstr "यह स्टिकर पैक नहीं है या फ़ाइल खराब है"
+
+#: client.rs
+msgid "The file of the language came damaged and is downloaded again"
+msgstr "भाषा की फ़ाइल खराब मिली थी। इसे फिर से डाउनलोड किया जा रहा है"
+
+#: client.rs
+msgid "The site does not give this language now. It will be asked again"
+msgstr "फ़िलहाल साइट से यह भाषा डाउनलोड नहीं हो पा रही है। प्रोग्राम फिर से कोशिश करेगा"
+
+#: client.rs
+msgid "The language is still being downloaded"
+msgstr "भाषा अभी डाउनलोड हो रही है"
+
+#: client.rs
+msgid "This letter is in your language already, or its language cannot be told"
+msgstr "यह मैसेज पहले से ही आपकी भाषा में है या इसकी भाषा पहचानी नहीं जा सकती"
+
+#: client.rs
+msgid "The invitation has expired, or this device has a wrong date"
+msgstr "इनवाइट की समयसीमा खत्म हो गई है या इस डिवाइस पर तारीख गलत है"
+
+#: client.rs
+msgid "The exchange was interrupted"
+msgstr "डेटा का आदान-प्रदान बीच में रुक गया"
+
+#: client.rs
+msgid "This needs a mailbox: add its link first"
+msgstr "इसके लिए मैसेज बॉक्स चाहिए। पहले उसका लिंक जोड़ें"
+
+#: client.rs
+msgid "Nobody is in the group yet: wait until someone accepts the invitation"
+msgstr "ग्रुप में अभी कोई नहीं है। किसी के इनवाइट स्वीकार करने का इंतज़ार करें"
+
+#: client.rs
+msgid "The group came back from a backup: look through its members and confirm the list first"
+msgstr "ग्रुप को बैकअप से रिस्टोर किया गया है। पहले सदस्यों की लिस्ट देख लें और उसकी पुष्टि करें"
+
+#: client.rs
+msgid "Add bridges first"
+msgstr "पहले ब्रिज जोड़ें"
+
+#: client.rs
+msgid "This is your own invitation"
+msgstr "यह आपका अपना इनवाइट है"
+
+#: client.rs
+msgid "Too large"
+msgstr "साइज़ बहुत बड़ा है"
+
+#: client.rs
+msgid "There are too many already"
+msgstr "पहले से ही बहुत ज़्यादा हैं"
+
+#: client.rs
+msgid "Nobody would see it: choose who is shown your stories"
+msgstr "यह स्टोरी किसी को नहीं दिखेगी। चुनें कि आपकी स्टोरी किसे दिखे"
+
+#: client.rs
+msgid "Not found"
+msgstr "नहीं मिला"
+
+#: client.rs
+msgid "Only the owner can write here"
+msgstr "यहाँ सिर्फ़ चैनल का मालिक लिख सकता है"
+
+#: client.rs
+msgid "This invitation belongs to somebody else: the link you opened before may have been replaced on the way. Delete that contact and try again"
+msgstr "यह इनवाइट किसी और का है। हो सकता है कि आपने पहले जो लिंक खोला था, उसे आप तक पहुँचने से पहले बदल दिया गया हो। उस कॉन्टैक्ट को डिलीट करें और फिर से कोशिश करें"
+
+#: client.rs
+msgid "A big file goes only directly: receiving without a mailbox must be on until it arrives"
+msgstr "बड़ी फ़ाइल सिर्फ़ सीधे भेजी जाती है। फ़ाइल मिलने तक मैसेज बॉक्स के बिना मैसेज पाने का विकल्प चालू रहना चाहिए"
+
+#: client.rs
+msgid "The backup did not open: the words are of another identity, or the file was changed"
+msgstr "बैकअप नहीं खुला। ये शब्द किसी दूसरी पहचान के हैं या फ़ाइल में बदलाव किया गया है"
+
+#: client.rs
+msgid "Internal error"
+msgstr "अंदरूनी गड़बड़ी"
+
+#: net.rs
+msgid "Looking for a way into Tor directly"
+msgstr "Tor से सीधे जुड़ने का रास्ता ढूँढ रहे हैं"
+
+#: net.rs
+msgid "Looking for a way into Tor through bridges"
+msgstr "ब्रिज के ज़रिए Tor से जुड़ने का रास्ता ढूँढ रहे हैं"
+
+#: net.rs
+msgid "Looking for a way into Tor through built-in bridges"
+msgstr "बिल्ट-इन ब्रिज के ज़रिए Tor से जुड़ने का रास्ता ढूँढ रहे हैं"
+
+#: net.rs
+msgid "Online"
+msgstr "ऑनलाइन"
+
+#: net.rs
+msgid "This way did not work"
+msgstr "इस रास्ते से कनेक्ट नहीं हो पाया"
+
+#: net.rs
+msgid "The network went silent"
+msgstr "नेटवर्क से जवाब आना बंद हो गया"
+
+#: net.rs
+msgid "The connection was lost"
+msgstr "कनेक्शन टूट गया"
+
+#: net.rs
+msgid "The network has changed"
+msgstr "नेटवर्क बदल गया है"
+
+#: net.rs
+msgid "Starting over at your request"
+msgstr "आपके कहने पर फिर से शुरू कर रहे हैं"
+
+#: net.rs
+msgid "The program for bridges does not work"
+msgstr "ब्रिज का प्रोग्राम काम नहीं कर रहा है"
+
+#: net.rs
+msgid "There is no internet, waiting for it"
+msgstr "इंटरनेट नहीं है, कनेक्शन का इंतज़ार कर रहे हैं"
+
+#: net.rs
+msgid "Something is blocking Tor: sign in to this Wi-Fi or add bridges"
+msgstr "कोई चीज़ Tor से जुड़ने में रुकावट डाल रही है। ब्राउज़र से इस Wi-Fi में साइन इन करें या ब्रिज जोड़ें"
+
+#: net.rs
+msgid "The clock is wrong: set the right date, time and time zone"
+msgstr "घड़ी गलत है। सही तारीख, समय और टाइम ज़ोन सेट करें"

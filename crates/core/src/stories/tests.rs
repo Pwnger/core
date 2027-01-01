@@ -16,6 +16,7 @@ use super::*;
 use crate::content::WATCHED;
 use crate::identity::Seed;
 use crate::model::Message;
+use crate::places::Owner;
 use crate::testkit::{
     Dir, carry, change, contact, friends, options, outbox as queue, people, texts,
 };
@@ -1211,4 +1212,15 @@ fn a_photo_becomes_a_story_or_nothing() {
         assert_eq!(a.publish_photo(&[1; 100], kind, &to), Err(ClientError::NoReaders));
     }
     assert_eq!(a.db.keys(&m::blobs()).unwrap().len(), 1);
+}
+
+#[test]
+fn a_story_cannot_be_asked_for_at_the_address_of_a_link() {
+    let (_dir, a, _b) = friends("story-door");
+    a.invite("Вера").unwrap();
+    publish(&a, &bytes(100));
+    let book = a.book().unwrap();
+    let at = book.names.iter().filter(|(_, o)| matches!(o, Owner::Story(_)));
+    assert_eq!(at.map(|((at, _), _)| *at).collect::<Vec<_>>(), [book.main.unwrap()]);
+    assert_eq!(book.own.len(), 2);
 }

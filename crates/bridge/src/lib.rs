@@ -35,7 +35,7 @@ use zeroize::Zeroizing;
 use text::Words;
 use views::{
     Audience, Card, Channel, Contact, Content, Finding, Group, Letter, Listed, Network, Own,
-    Picture, Roster, Shape, Status, Story, Tongue, TongueOffer, Tongues, Unsent, count,
+    Picture, Roster, Shape, Status, Story, TongueHeard, TongueOffer, Tongues, Unsent, count,
 };
 
 uniffi::setup_scaffolding!("msgr");
@@ -249,6 +249,13 @@ impl StickerPack {
         let (name, bytes) = self.0.file();
         PackFile { name, bytes: bytes.to_vec() }
     }
+}
+
+/// Whether a former database is still being overwritten: until then its real password opens what is left of it, and the
+/// program must not be stopped.
+#[uniffi::export]
+pub fn is_erasing() -> bool {
+    msgr_core::db::is_erasing()
 }
 
 /// Our page where people make sets of their own.
@@ -653,7 +660,9 @@ impl Session {
 
     /// The last letter of the other side to come, wherever in the chat it stands.
     pub fn newest(&self, chat: i64) -> Result<Option<Letter>> {
-        Ok(self.client.newest(id(chat)?)?.map(Into::into))
+        // A notification has the words as they came: the translation is made only when the chat is open.
+        let newest = self.client.newest(id(chat)?)?;
+        Ok(newest.map(|letter| msgr_core::model::Message { translation: None, ..letter }.into()))
     }
 
     /// Whether a letter is still here: it may disappear while it is being answered.
@@ -685,9 +694,20 @@ impl Session {
         Ok(self.client.set_timer(id(chat)?, seconds)?)
     }
 
+    /// Languages of the person as the system names them, the best known first: letters are translated into the first of them
+    /// unless another one was chosen.
+    pub fn speaks(&self, tags: Vec<String>) {
+        self.client.speaks(tags);
+    }
+
     /// The languages that can be had for translation.
     pub fn tongue_offers(&self) -> Vec<TongueOffer> {
         self.client.languages().into_iter().map(Into::into).collect()
+    }
+
+    /// Codes of languages the person most likely understands, for whom there is no translation into their own.
+    pub fn near_tongues(&self) -> Vec<String> {
+        self.client.near_tongues()
     }
 
     pub fn tongues(&self) -> Result<Tongues> {
@@ -696,36 +716,33 @@ impl Session {
         Ok(Tongues { own, all: all.into_iter().map(Into::into).collect(), trouble })
     }
 
-    /// What can be chosen for a chat.
-    pub fn readable(&self) -> Result<Vec<Tongue>> {
-        let all = self.client.readable()?;
-        Ok(all.into_iter().map(|l| Tongue { code: l.code, name: l.name }).collect())
+    /// The language letters are turned into. The files of the former one go, and the new ones have to be asked for.
+    pub fn set_tongue(&self, code: &str) -> Result<()> {
+        Ok(self.client.set_tongue(code)?)
     }
 
-    /// The language letters are turned into. Its files are asked for, and those of the former one go.
-    pub fn set_tongue(&self, code: Option<String>, direct: bool) -> Result<()> {
-        Ok(self.client.set_tongue(code.as_deref(), direct)?)
+    /// Asks for a language of others, or with `en` for the general package, which also comes with the first language.
+    pub fn take_tongue(&self, code: &str, direct: bool) -> Result<()> {
+        Ok(self.client.take_tongue(code, direct)?)
     }
 
-    pub fn add_tongue(&self, code: &str, direct: bool) -> Result<()> {
-        Ok(self.client.add_tongue(code, direct)?)
-    }
-
+    /// With `en` the general package goes.
     pub fn remove_tongue(&self, code: &str) -> Result<()> {
         Ok(self.client.remove_tongue(code)?)
     }
 
-    /// The language whose letters are translated in this chat by themselves.
-    pub fn chat_tongue(&self, chat: i64) -> Result<Option<String>> {
-        Ok(self.client.chat_tongue(id(chat)?)?)
+    /// Nothing: letters of this chat are translated only by hand.
+    pub fn chat_tongue(&self, chat: i64) -> Result<Option<TongueHeard>> {
+        Ok(self.client.chat_tongue(id(chat)?)?.map(Into::into))
     }
 
-    pub fn set_chat_tongue(&self, chat: i64, code: Option<String>) -> Result<()> {
-        Ok(self.client.set_chat_tongue(id(chat)?, code.as_deref())?)
+    pub fn set_chat_tongue(&self, chat: i64, on: bool) -> Result<()> {
+        Ok(self.client.set_chat_tongue(id(chat)?, on)?)
     }
 
-    /// Translates one letter: takes as long as the engine needs, up to some seconds.
-    pub fn translate(&self, chat: i64, seq: i64) -> Result<()> {
+    /// Translates one letter: takes as long as the engine needs, up to some seconds. What comes back is the language that has to
+    /// be downloaded first, `en` for the general package.
+    pub fn translate(&self, chat: i64, seq: i64) -> Result<Option<String>> {
         Ok(self.client.translate(id(chat)?, seq.cast_unsigned())?)
     }
 
@@ -1595,14 +1612,14 @@ mod tests {
             }
         };
         assert!(ours.tongue_offers().iter().any(|o| o.code == "cs" && o.read == Some(600_000)));
-        assert!(ours.add_tongue("xx", false).is_err());
-        ours.set_tongue(Some("ru".into()), false).unwrap();
-        ours.add_tongue("cs", true).unwrap();
+        ours.speaks(vec!["kk-KZ".into(), "ru-RU".into()]);
+        assert!(ours.tongues().unwrap().own.is_none() && ours.near_tongues()[0] == "ru");
+        ours.set_tongue("ru").unwrap();
+        assert!(ours.take_tongue("xx", false).is_err());
+        ours.take_tongue("cs", true).unwrap();
         until("the languages", &|| ours.tongues().unwrap().all.iter().all(|t| t.ready));
         let here = ours.tongues().unwrap();
         assert!(here.own.as_deref() == Some("ru") && here.all.len() == 2 && here.trouble.is_none());
-
-        assert_eq!(ours.readable().unwrap().last().unwrap().code, "en");
         let link = ours.invite("Petr").unwrap();
         let back = theirs.join(&link.link, "Аня", false).unwrap();
         until("they know each other", &|| theirs.contacts().unwrap()[0].confirmed);
@@ -1615,16 +1632,22 @@ mod tests {
         };
         until("the letter", &|| last().is_some_and(|l| !l.outgoing && text().starts_with("Ahoj")));
         let seq = last().unwrap().seq;
-        ours.translate(link.contact, seq).unwrap();
+        assert!(ours.translate(link.contact, seq).unwrap().is_none());
         assert!(
             text() == "Привет, как дела?" && matches!(last().unwrap().turned, Turned::Translated)
         );
         ours.show_original(link.contact, seq, true).unwrap();
         assert!(text().starts_with("Ahoj") && matches!(last().unwrap().turned, Turned::Original));
-        ours.set_chat_tongue(link.contact, Some("cs".into())).unwrap();
-        assert_eq!(ours.chat_tongue(link.contact).unwrap().as_deref(), Some("cs"));
-        ours.remove_tongue("cs").unwrap();
+        ours.show_original(link.contact, seq, false).unwrap();
+        let newest = ours.newest(link.contact).unwrap().unwrap();
+        assert!(
+            matches!(newest.content, Content::Text { words, .. } if words.text.starts_with("Ahoj"))
+        );
         assert!(ours.chat_tongue(link.contact).unwrap().is_none());
+        ours.set_chat_tongue(link.contact, true).unwrap();
+        ours.remove_tongue("cs").unwrap();
+        let heard = ours.chat_tongue(link.contact).unwrap().unwrap();
+        assert_eq!((heard.language.as_deref(), heard.missing.as_deref()), (Some("cs"), Some("cs")));
         for session in [ours, theirs] {
             session.lock();
         }

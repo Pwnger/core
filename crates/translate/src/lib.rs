@@ -3,11 +3,13 @@
 
 mod engine;
 mod guess;
+mod near;
 
 use serde::{Deserialize, Serialize};
 
-pub use engine::Engine;
-pub use guess::guess;
+pub use engine::{Broken, Engine};
+pub use guess::Detector;
+pub use near::{near, ours};
 
 /// Between this language and each of the others there is a way, and between two others there is none but through it.
 pub const MIDDLE: &str = "en";
@@ -30,6 +32,8 @@ pub enum Kind {
     Vocab,
     Source,
     Target,
+    /// Tells languages apart. Comes with one's own language.
+    Detector,
 }
 
 /// A file of one way: what may be downloaded and how it is known.
@@ -74,15 +78,22 @@ impl Catalogue {
         Self { languages, files }
     }
 
-    pub fn files(&self, way: &str) -> Vec<&Listed> {
-        self.files.iter().filter(|file| file.way == way).collect()
+    /// What is downloaded for a way; for the one into one's own language that is the general package, and there is one for
+    /// English too. Nothing: there is no such way.
+    pub fn files(&self, from: &str, to: &str) -> Vec<&Listed> {
+        let way = way(from, to);
+        let all = self.files.iter().filter(|file| file.way == way);
+        let detector = self.files.iter().find(|file| file.kind == Kind::Detector);
+        let detector = detector.filter(|d| from == MIDDLE && d.way != way);
+        let mut all: Vec<&Listed> = all.collect();
+        if !all.is_empty() {
+            all.splice(0..0, detector);
+        }
+        all
     }
 
-    /// How much is downloaded for a way. `None`: there is no such way.
     pub fn size(&self, from: &str, to: &str) -> Option<u32> {
-        let way = way(from, to);
-        let sizes = self.files.iter().filter(|file| file.way == way).map(|file| file.size);
-        Some(sizes.sum()).filter(|sum| *sum > 0)
+        Some(self.files(from, to).iter().map(|file| file.size).sum()).filter(|sum| *sum > 0)
     }
 }
 
@@ -95,6 +106,7 @@ fn listed(line: &str) -> Option<Listed> {
         "vocab" => Kind::Vocab,
         "srcvocab" => Kind::Source,
         "trgvocab" => Kind::Target,
+        "detector" => Kind::Detector,
         _ => return None,
     };
     let size = words.next()?.parse().ok()?;
@@ -122,7 +134,7 @@ mod tests {
                 continue;
             }
             // Every language can at least be read.
-            let files = all.files(&way(code, MIDDLE));
+            let files = all.files(code, MIDDLE);
             let kinds: Vec<Kind> = files.iter().map(|file| file.kind).collect();
             let split = [Kind::Model, Kind::Lex, Kind::Source, Kind::Target];
             assert!(kinds == [Kind::Model, Kind::Lex, Kind::Vocab] || kinds == split, "{code}");
@@ -131,7 +143,10 @@ mod tests {
             assert!(files.iter().all(|file| file.path.starts_with('/') && file.size < 64 << 20));
         }
         assert_eq!(all.size("cs", "ru"), None);
-        assert!(all.size(MIDDLE, "ru").is_some());
+        let first = |to: &str| all.files(MIDDLE, to).first().map(|file| file.kind);
+        assert_eq!((first("ru"), first("en")), (Some(Kind::Detector), Some(Kind::Detector)));
+        assert!(all.size(MIDDLE, "en") < Some(1 << 20) && all.size(MIDDLE, "ru") > Some(10 << 20));
+        assert_eq!((first("mt"), first("xx")), (None, None));
         let made = format!("cs en lex 7 {} /x\n", "ab".repeat(32));
         let read = Catalogue::read(&made);
         let [file] = &read.files[..] else { panic!("{made}") };

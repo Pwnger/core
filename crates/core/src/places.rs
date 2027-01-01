@@ -96,6 +96,11 @@ impl Addresses {
         let old = self.old.iter().chain(&self.shut).map(|(i, _)| *i);
         direct.then_some(self.main).into_iter().chain(old).chain(self.door)
     }
+
+    /// Whether only links name this address.
+    fn is_door(&self, index: u32) -> bool {
+        self.door == Some(index) || self.shut.iter().any(|(door, _)| *door == index)
+    }
 }
 
 impl Settings {
@@ -415,12 +420,18 @@ impl Book {
         let contacts = client.db.scan::<Contact>(&m::contacts())?;
         let uploads = client.db.scan::<Upload>(&m::uploads())?.into_iter();
         let downloads = client.db.scan::<Download>(&m::downloads())?.into_iter();
-        let mut own = Vec::new();
+        let (mut own, mut known, mut doors) = (Vec::new(), Vec::new(), HashMap::new());
         for index in s.addresses.all(s.direct) {
             let secret = s.secret(&client.identity, index)?;
             let at = onion(&secret);
             own.push((secret, at));
+            if s.addresses.is_door(index) {
+                doors.insert(index, at);
+            } else {
+                known.push(at);
+            }
         }
+        let mut guests = HashMap::new();
         let (mut names, mut hints, mut routes) = (HashMap::new(), HashMap::new(), HashMap::new());
         for (_, c) in contacts.into_iter().filter(|(_, c)| !expired(c)) {
             let steps = match &c.stage {
@@ -436,7 +447,13 @@ impl Book {
             // Through people nearby they ask for it with the key of the queue they write to.
             let asks = link.as_ref().map(|q| q.to_inviter.clone());
             let steps = [steps, theirs.map(|q| q.to_inviter.clone()), link.map(|q| q.from_inviter)];
-            for (_, at) in &own {
+            // Whoever has only a link must not find out which main address belongs to it, nor an acquaintance that a link they
+            // have seen is ours: each is known only where they were told to come.
+            let door = c.door.filter(|_| c.by_door).and_then(|door| doors.get(&door)).copied();
+            let stranger = c.by_door && !c.restored && matches!(c.stage, Stage::Invited { .. });
+            let here = known.iter().copied().filter(|_| !stranger).chain(door);
+            guests.extend(door.map(|door| (c.id, door)));
+            for at in &here.collect::<Vec<_>>() {
                 if let Some(q) = &asks {
                     let (key, hint) = q.errand(at)?;
                     hints.insert((*at, hint), key);
@@ -500,9 +517,10 @@ impl Book {
         let ours = client.db.scan::<Story>(&m::stories())?.into_iter();
         let ours = ours.map(|(_, s)| (s.file.key, s.file.contact, Owner::Story(s.file.id)));
         for (key, contact, owner) in files.chain(wanted).chain(ours) {
+            let door = guests.get(&contact).copied();
             let all = theirs
                 .get(&contact)
-                .map_or_else(|| own.iter().map(|(_, at)| *at).collect(), |at| vec![*at]);
+                .map_or_else(|| known.iter().copied().chain(door).collect(), |at| vec![*at]);
             for at in all {
                 names.insert((at, chunk_id(&key, &at)?), owner);
             }
@@ -711,6 +729,12 @@ mod tests {
         let (second, link2) = a.invite("Вера").unwrap();
         assert_eq!(Invite::parse(&link2, today()).unwrap().place.service, Some(shown));
         assert_eq!(a.book().unwrap().own.len(), 2);
+        // Whoever knows one address and has heard of the other must not find out that one person is behind both.
+        let knows = |address: Onion, id: u32| {
+            let named = |o: &Owner| matches!(o, Owner::Writes(c) | Owner::Reads(c) | Owner::Steps(c) if *c == id);
+            a.book().unwrap().names.iter().any(|((at, _), o)| *at == address && named(o))
+        };
+        assert_eq!((knows(shown, id), knows(first, id)), (true, false));
         b.join(&link, "Анна").unwrap();
         for _ in 0..4 {
             carry(&a, &b);
@@ -719,6 +743,8 @@ mod tests {
         assert!(contact(&b).place.service == Some(first) && !contact(&a).by_door);
         assert_eq!(contact(&a).place.service, Some(service(&b)));
         assert_eq!(a.book().unwrap().own.len(), 2, "the second link is still awaited");
+        assert_eq!((knows(shown, id), knows(first, id)), (false, true));
+        assert_eq!((knows(shown, second), knows(first, second)), (true, false));
         a.remove_contact(second).unwrap();
         assert_eq!(a.book().unwrap().own.len(), 1, "the invitation address is closed");
         assert_eq!(service(&a), first, "an unanswered link needs no move");

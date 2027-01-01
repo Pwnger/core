@@ -2,6 +2,7 @@
 //! past Tor if the person wants it so, and only from the places named in the program; what has come is believed only by its hash.
 
 use std::io::{Error, ErrorKind};
+use std::time::Duration;
 
 use tokio::io::{AsyncReadExt, AsyncWriteExt, BufReader};
 
@@ -9,6 +10,8 @@ use crate::net::{Net, Stream};
 
 /// A head longer than this is not an answer to us.
 const MAX_HEAD: u64 = 16 << 10;
+/// Whoever has not answered by then, has gone.
+const WAIT: Duration = Duration::from_secs(60);
 
 /// The rest of a file of `size` bytes from byte `from`, perhaps from a store that the site names.
 pub async fn rest(
@@ -37,15 +40,18 @@ async fn ask(
     let ask = format!(
         "GET {path} HTTP/1.1\r\nHost: {host}\r\nAccept-Encoding: identity\r\nRange: bytes={from}-\r\nConnection: close\r\n\r\n"
     );
-    stream.write_all(ask.as_bytes()).await?;
-    stream.flush().await?;
-    let mut answer = BufReader::new(stream);
-    let (mut head, mut left) = (Vec::new(), MAX_HEAD);
-    while !head.ends_with(b"\r\n\r\n") {
-        left = left.checked_sub(1).ok_or(ErrorKind::InvalidData)?;
-        head.push(answer.read_u8().await?);
-    }
-    Ok((head, answer))
+    let answered = async {
+        stream.write_all(ask.as_bytes()).await?;
+        stream.flush().await?;
+        let mut answer = BufReader::new(stream);
+        let (mut head, mut left) = (Vec::new(), MAX_HEAD);
+        while !head.ends_with(b"\r\n\r\n") {
+            left = left.checked_sub(1).ok_or(ErrorKind::InvalidData)?;
+            head.push(answer.read_u8().await?);
+        }
+        Ok((head, answer))
+    };
+    tokio::time::timeout(WAIT, answered).await?
 }
 
 /// Hugging Face keeps large files in stores of its own. Nowhere else are we led.

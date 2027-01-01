@@ -273,7 +273,7 @@ fn different_lists_are_noticed() {
     // As if an hour had passed.
     all[0].live().caught_up.clear();
     // A member has heard of a newer list than the one we have.
-    change(&all[1], |g| g.epoch += 5);
+    change(&all[1], |g| g.epoch += 500);
     all[1].send_text(view(&all[1]).id, "два").unwrap();
     carry(&all[1], &all[2]);
     assert!(view(&all[2]).stale);
@@ -286,10 +286,15 @@ fn different_lists_are_noticed() {
     round(&all);
     assert!(all.iter().all(|c| !view(c).split && !view(c).stale));
     assert!(all.iter().all(|c| load(c).list == load(&all[0]).list));
-    // An epoch from the far future is not taken up: the numbers would run out.
+    // An epoch from the far future is not taken up: the numbers would run out. Nor one so near the limit that the lists after
+    // it would reach it.
     let epoch = load(&all[0]).epoch;
-    change(&all[1], |g| g.epoch = u32::MAX - 1);
-    all[1].send_text(view(&all[1]).id, "три").unwrap();
+    for far in [now_secs() + MAX_AHEAD - 1000, u32::MAX - 1] {
+        change(&all[1], |g| g.epoch = far);
+        all[1].send_text(view(&all[1]).id, "три").unwrap();
+        carry(&all[1], &all[0]);
+        assert_eq!((load(&all[0]).epoch, load(&all[0]).heard < far), (epoch, true));
+    }
     round(&all);
     assert_eq!(load(&all[0]).epoch, epoch);
     assert!(!view(&all[2]).stale, "and it would never catch up");

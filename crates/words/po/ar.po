@@ -1,0 +1,545 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: ar\n"
+"X-Name: العربية\n"
+
+#: lib.rs
+msgid "New contact {id}"
+msgstr "جهة اتصال جديدة {id}"
+
+#: lib.rs
+msgid "{count} wk"
+msgstr "‏{count} أسب"
+
+#: lib.rs
+msgid "{count} d"
+msgstr "‏{count} ي"
+
+#: lib.rs
+msgid "{count} h"
+msgstr "‏{count} س"
+
+#: lib.rs
+msgid "{count} min"
+msgstr "‏{count} د"
+
+#: lib.rs
+msgid "{count} s"
+msgstr "‏{count} ث"
+
+#: first.rs
+msgid "Privacy policy"
+msgstr "سياسة الخصوصية"
+
+#: first.rs
+msgid "Terms of use"
+msgstr "شروط الاستخدام"
+
+#: first.rs
+msgid "Talk without a middleman"
+msgstr "تواصل بلا وسطاء"
+
+#: first.rs
+msgid "By going on you confirm that you are 16 or older and accept the terms and the privacy policy. There is no warranty, and you alone are responsible for what you do and for obeying the law."
+msgstr "بمتابعتك، تؤكد أن عمرك لا يقل عن 16 عاما وتوافق على شروط الاستخدام وسياسة الخصوصية. لا توجد أي ضمانات، وأنت وحدك مسؤول عن أفعالك وعن الالتزام بالقوانين."
+
+#: first.rs
+msgid "No ads"
+msgstr "بلا إعلانات"
+
+#: first.rs
+msgid "There is no advertising in the app and no place for it."
+msgstr "لا إعلانات في التطبيق ولا مكان لها فيه."
+
+#: first.rs
+msgid "No tracking"
+msgstr "بلا تتبع"
+
+#: first.rs
+msgid "No analytics, no counters, no reports of what you do."
+msgstr "لا تحليلات ولا عدادات ولا تقارير عن نشاطك."
+
+#: first.rs
+msgid "No personal data collected"
+msgstr "لا نجمع بيانات شخصية"
+
+#: first.rs
+msgid "No phone number, no e-mail, no account. Only your contacts see your profile."
+msgstr "لا رقم هاتف ولا بريد إلكتروني ولا حساب. لا يرى ملفك الشخصي سوى جهات اتصالك."
+
+#: first.rs
+msgid "No centre"
+msgstr "بلا خادم مركزي"
+
+#: first.rs
+msgid "There is no main server: devices find each other through the Tor network."
+msgstr "لا يوجد خادم رئيسي، فالأجهزة تعثر على بعضها عبر شبكة Tor."
+
+#: first.rs
+msgid "Military-class encryption"
+msgstr "تشفير بمستوى عسكري"
+
+#: first.rs
+msgid "Algorithms of CNSA 2.0, the set for US state secrets. Nobody independent has audited the app yet."
+msgstr "يستخدم التطبيق خوارزميات مجموعة CNSA 2.0 المخصصة لحماية أسرار الدولة في الولايات المتحدة. لم يخضع التطبيق بعد لتدقيق مستقل."
+
+#: first.rs
+msgid "Slower than usual"
+msgstr "أبطأ من المعتاد"
+
+#: first.rs
+msgid "The way through Tor is longer: messages, and files above all, can take noticeably more time."
+msgstr "المسار عبر Tor أطول، لذا قد يستغرق وصول الرسائل، وخصوصا الملفات، وقتا أطول بشكل ملحوظ."
+
+#: first.rs
+msgid "Uses more battery"
+msgstr "تنفد البطارية أسرع"
+
+#: first.rs
+msgid "There is no push server of somebody else: the device itself stays connected and waits for messages."
+msgstr "لا يعتمد التطبيق على خادم إشعارات تابع لجهة أخرى، فجهازك نفسه يبقى متصلا بانتظار الرسائل."
+
+#: first.rs
+msgid "Uses more data"
+msgstr "استهلاك أكبر للبيانات"
+
+#: first.rs
+msgid "Tor and encryption add their own, and a little goes out even in silence. You may notice it on a limited plan."
+msgstr "يزيد استخدام Tor والتشفير من استهلاك البيانات، ويستمر استهلاك قدر ضئيل منها حتى عند عدم تبادل الرسائل. قد تلاحظ ذلك إذا كانت باقتك محدودة."
+
+#: first.rs
+msgid "Few people here yet"
+msgstr "ما زلنا قلة"
+
+#: first.rs
+msgid "You will hardly find friends here: invite each of them with a link."
+msgstr "على الأرجح لن تجد هنا من تعرفهم بعد. ادع كل واحد منهم عبر رابط."
+
+#: tongues.rs
+msgid "Afrikaans"
+msgstr "الأفريقانية"
+
+#: tongues.rs
+msgid "Arabic"
+msgstr "العربية"
+
+#: tongues.rs
+msgid "Azerbaijani"
+msgstr "الأذربيجانية"
+
+#: tongues.rs
+msgid "Belarusian"
+msgstr "البيلاروسية"
+
+#: tongues.rs
+msgid "Bulgarian"
+msgstr "البلغارية"
+
+#: tongues.rs
+msgid "Bangla"
+msgstr "البنغالية"
+
+#: tongues.rs
+msgid "Bosnian"
+msgstr "البوسنية"
+
+#: tongues.rs
+msgid "Catalan"
+msgstr "الكتالانية"
+
+#: tongues.rs
+msgid "Czech"
+msgstr "التشيكية"
+
+#: tongues.rs
+msgid "Danish"
+msgstr "الدانماركية"
+
+#: tongues.rs
+msgid "German"
+msgstr "الألمانية"
+
+#: tongues.rs
+msgid "Greek"
+msgstr "اليونانية"
+
+#: tongues.rs
+msgid "English"
+msgstr "الإنجليزية"
+
+#: tongues.rs
+msgid "Spanish"
+msgstr "الإسبانية"
+
+#: tongues.rs
+msgid "Estonian"
+msgstr "الإستونية"
+
+#: tongues.rs
+msgid "Basque"
+msgstr "الباسكية"
+
+#: tongues.rs
+msgid "Persian"
+msgstr "الفارسية"
+
+#: tongues.rs
+msgid "Finnish"
+msgstr "الفنلندية"
+
+#: tongues.rs
+msgid "French"
+msgstr "الفرنسية"
+
+#: tongues.rs
+msgid "Galician"
+msgstr "الجليقية"
+
+#: tongues.rs
+msgid "Gujarati"
+msgstr "الغوجاراتية"
+
+#: tongues.rs
+msgid "Hebrew"
+msgstr "العبرية"
+
+#: tongues.rs
+msgid "Hindi"
+msgstr "الهندية"
+
+#: tongues.rs
+msgid "Croatian"
+msgstr "الكرواتية"
+
+#: tongues.rs
+msgid "Hungarian"
+msgstr "المجرية"
+
+#: tongues.rs
+msgid "Indonesian"
+msgstr "الإندونيسية"
+
+#: tongues.rs
+msgid "Icelandic"
+msgstr "الآيسلندية"
+
+#: tongues.rs
+msgid "Italian"
+msgstr "الإيطالية"
+
+#: tongues.rs
+msgid "Japanese"
+msgstr "اليابانية"
+
+#: tongues.rs
+msgid "Kannada"
+msgstr "الكانادا"
+
+#: tongues.rs
+msgid "Korean"
+msgstr "الكورية"
+
+#: tongues.rs
+msgid "Lithuanian"
+msgstr "الليتوانية"
+
+#: tongues.rs
+msgid "Latvian"
+msgstr "اللاتفية"
+
+#: tongues.rs
+msgid "Malayalam"
+msgstr "المالايالامية"
+
+#: tongues.rs
+msgid "Marathi"
+msgstr "الماراثية"
+
+#: tongues.rs
+msgid "Malay"
+msgstr "الملايوية"
+
+#: tongues.rs
+msgid "Maltese"
+msgstr "المالطية"
+
+#: tongues.rs
+msgid "Norwegian Bokmål"
+msgstr "النرويجية (بوكمول)"
+
+#: tongues.rs
+msgid "Dutch"
+msgstr "الهولندية"
+
+#: tongues.rs
+msgid "Norwegian Nynorsk"
+msgstr "النرويجية (نينورسك)"
+
+#: tongues.rs
+msgid "Polish"
+msgstr "البولندية"
+
+#: tongues.rs
+msgid "Portuguese"
+msgstr "البرتغالية"
+
+#: tongues.rs
+msgid "Romanian"
+msgstr "الرومانية"
+
+#: tongues.rs
+msgid "Russian"
+msgstr "الروسية"
+
+#: tongues.rs
+msgid "Slovak"
+msgstr "السلوفاكية"
+
+#: tongues.rs
+msgid "Slovenian"
+msgstr "السلوفينية"
+
+#: tongues.rs
+msgid "Albanian"
+msgstr "الألبانية"
+
+#: tongues.rs
+msgid "Serbian"
+msgstr "الصربية"
+
+#: tongues.rs
+msgid "Swedish"
+msgstr "السويدية"
+
+#: tongues.rs
+msgid "Tamil"
+msgstr "التاميلية"
+
+#: tongues.rs
+msgid "Telugu"
+msgstr "التيلوغوية"
+
+#: tongues.rs
+msgid "Thai"
+msgstr "التايلاندية"
+
+#: tongues.rs
+msgid "Filipino"
+msgstr "الفلبينية"
+
+#: tongues.rs
+msgid "Turkish"
+msgstr "التركية"
+
+#: tongues.rs
+msgid "Uyghur"
+msgstr "الأويغورية"
+
+#: tongues.rs
+msgid "Ukrainian"
+msgstr "الأوكرانية"
+
+#: tongues.rs
+msgid "Urdu"
+msgstr "الأردية"
+
+#: tongues.rs
+msgid "Vietnamese"
+msgstr "الفيتنامية"
+
+#: tongues.rs
+msgid "Simplified Chinese"
+msgstr "الصينية المبسطة"
+
+#: tongues.rs
+msgid "Traditional Chinese"
+msgstr "الصينية التقليدية"
+
+#: client.rs
+msgid "Wrong password"
+msgstr "كلمة المرور غير صحيحة"
+
+#: client.rs
+msgid "The real password and the duress password must differ"
+msgstr "يجب أن تختلف كلمة المرور الحقيقية عن كلمة مرور الإكراه"
+
+#: client.rs
+msgid "Database not found"
+msgstr "لم يتم العثور على قاعدة البيانات"
+
+#: client.rs
+msgid "Database already exists"
+msgstr "قاعدة البيانات موجودة بالفعل"
+
+#: client.rs
+msgid "Another copy is using this database"
+msgstr "البرنامج قيد التشغيل بالفعل باستخدام قاعدة البيانات هذه"
+
+#: client.rs
+msgid "Database is damaged"
+msgstr "قاعدة البيانات تالفة"
+
+#: client.rs
+msgid "The database was made by another version of the program"
+msgstr "أنشأ إصدار آخر من البرنامج قاعدة البيانات هذه"
+
+#: client.rs
+msgid "The name of the file or the path to it is too long: choose a shorter one"
+msgstr "اسم الملف أو مساره طويل جدا. اختر اسما أو مسارا أقصر"
+
+#: client.rs
+msgid "There is no room left on the disk"
+msgstr "لم تعد هناك مساحة على القرص"
+
+#: client.rs
+msgid "There is no permission to read or write here"
+msgstr "ليس لديك إذن بالقراءة أو الكتابة هنا"
+
+#: client.rs
+msgid "Disk error"
+msgstr "خطأ في القرص"
+
+#: client.rs
+msgid "Not recognized"
+msgstr "تعذر التعرف عليه"
+
+#: client.rs
+msgid "The file is empty"
+msgstr "الملف فارغ"
+
+#: client.rs
+msgid "This is not a set of stickers, or the file is damaged"
+msgstr "هذا الملف ليس حزمة ملصقات، أو أنه تالف"
+
+#: client.rs
+msgid "The file of the language came damaged and is downloaded again"
+msgstr "وصل ملف اللغة تالفا، وجارٍ تنزيله من جديد"
+
+#: client.rs
+msgid "The site does not give this language now. It will be asked again"
+msgstr "لا يوفر الموقع هذه اللغة حاليا. سيحاول البرنامج مرة أخرى"
+
+#: client.rs
+msgid "The language is still being downloaded"
+msgstr "لا يزال تنزيل اللغة جاريا"
+
+#: client.rs
+msgid "This letter is in your language already, or its language cannot be told"
+msgstr "هذه الرسالة بلغتك بالفعل، أو يتعذر تحديد لغتها"
+
+#: client.rs
+msgid "The invitation has expired, or this device has a wrong date"
+msgstr "انتهت صلاحية الدعوة، أو أن التاريخ على هذا الجهاز غير صحيح"
+
+#: client.rs
+msgid "The exchange was interrupted"
+msgstr "انقطع تبادل البيانات"
+
+#: client.rs
+msgid "This needs a mailbox: add its link first"
+msgstr "يتطلب هذا صندوق رسائل. أضف رابطه أولا"
+
+#: client.rs
+msgid "Nobody is in the group yet: wait until someone accepts the invitation"
+msgstr "لا يوجد أحد في المجموعة بعد. انتظر حتى يقبل أحد المدعوين الدعوة"
+
+#: client.rs
+msgid "The group came back from a backup: look through its members and confirm the list first"
+msgstr "تمت استعادة المجموعة من نسخة احتياطية. راجع قائمة الأعضاء وأكدها أولا"
+
+#: client.rs
+msgid "Add bridges first"
+msgstr "أضف الجسور أولا"
+
+#: client.rs
+msgid "This is your own invitation"
+msgstr "هذه دعوتك أنت"
+
+#: client.rs
+msgid "Too large"
+msgstr "الحجم كبير جدا"
+
+#: client.rs
+msgid "There are too many already"
+msgstr "العدد كبير جدا بالفعل"
+
+#: client.rs
+msgid "Nobody would see it: choose who is shown your stories"
+msgstr "لن يرى أحد هذه القصة. اختر من يمكنه رؤية قصصك"
+
+#: client.rs
+msgid "Not found"
+msgstr "لم يتم العثور عليه"
+
+#: client.rs
+msgid "Only the owner can write here"
+msgstr "لا يمكن لأحد الكتابة هنا سوى مالك القناة"
+
+#: client.rs
+msgid "This invitation belongs to somebody else: the link you opened before may have been replaced on the way. Delete that contact and try again"
+msgstr "هذه الدعوة من شخص آخر. ربما استُبدل الرابط الذي فتحته سابقا قبل أن يصلك. احذف جهة الاتصال تلك وحاول مرة أخرى"
+
+#: client.rs
+msgid "A big file goes only directly: receiving without a mailbox must be on until it arrives"
+msgstr "لا تُنقل الملفات الكبيرة إلا مباشرة. يجب إبقاء الاستقبال بدون صندوق الرسائل مفعلا حتى يصل الملف"
+
+#: client.rs
+msgid "The backup did not open: the words are of another identity, or the file was changed"
+msgstr "تعذر فتح النسخة الاحتياطية. كلمات الاسترداد تخص هوية أخرى، أو تم تغيير الملف"
+
+#: client.rs
+msgid "Internal error"
+msgstr "خطأ داخلي"
+
+#: net.rs
+msgid "Looking for a way into Tor directly"
+msgstr "جارٍ البحث عن مسار مباشر إلى Tor"
+
+#: net.rs
+msgid "Looking for a way into Tor through bridges"
+msgstr "جارٍ البحث عن مسار إلى Tor عبر الجسور"
+
+#: net.rs
+msgid "Looking for a way into Tor through built-in bridges"
+msgstr "جارٍ البحث عن مسار إلى Tor عبر الجسور المدمجة"
+
+#: net.rs
+msgid "Online"
+msgstr "متصل"
+
+#: net.rs
+msgid "This way did not work"
+msgstr "تعذر الاتصال عبر هذا المسار"
+
+#: net.rs
+msgid "The network went silent"
+msgstr "توقفت الشبكة عن الاستجابة"
+
+#: net.rs
+msgid "The connection was lost"
+msgstr "انقطع الاتصال"
+
+#: net.rs
+msgid "The network has changed"
+msgstr "تغيرت الشبكة"
+
+#: net.rs
+msgid "Starting over at your request"
+msgstr "نبدأ من جديد بناء على طلبك"
+
+#: net.rs
+msgid "The program for bridges does not work"
+msgstr "برنامج الجسور لا يعمل"
+
+#: net.rs
+msgid "There is no internet, waiting for it"
+msgstr "لا يوجد اتصال بالإنترنت، ننتظر توفره"
+
+#: net.rs
+msgid "Something is blocking Tor: sign in to this Wi-Fi or add bridges"
+msgstr "هناك ما يمنع الاتصال بشبكة Tor. سجل الدخول إلى شبكة Wi-Fi هذه عبر المتصفح أو أضف جسورا"
+
+#: net.rs
+msgid "The clock is wrong: set the right date, time and time zone"
+msgstr "الساعة غير مضبوطة. اضبط التاريخ والوقت والمنطقة الزمنية بشكل صحيح"

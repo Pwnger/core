@@ -36,6 +36,8 @@ const MAX_HELD: usize = 64;
 /// So far ahead of the clock may the epoch of a list be: a return from a copy adds a sixteenth of this. More is an
 /// attempt to use the numbers up.
 const MAX_AHEAD: u32 = 1 << 20;
+/// What is believed from others than the leader is half of that: the lists that follow must not reach the limit themselves.
+const MAX_HEARD: u32 = MAX_AHEAD / 2;
 const HOUR_MS: u64 = 3_600_000;
 /// We do not ask for an acquaintance with one person, or send them new invitations, more often than this.
 const ASK_MS: u64 = 20 * HOUR_MS;
@@ -144,7 +146,11 @@ impl Client {
         let titled = |peer: &Fingerprint| shown(peer).next().map(|c| self.title(c));
         let member = |peer: Fingerprint, name: &str, leader| {
             // With a hidden person it is as if we are not acquainted yet.
-            let open = || shown(&peer).rfind(|c| matches!(c.stage, Stage::Active));
+            let active = |c: &&Contact| matches!(c.stage, Stage::Active);
+            let open = || {
+                let known = shown(&peer).filter(|c| active(c) || c.restored);
+                known.max_by_key(|c| (active(c), c.id))
+            };
             let c = reachable(contacts, &peer).filter(|c| !shelf.veiled(c.id)).or_else(open);
             MemberView {
                 peer,
@@ -916,7 +922,7 @@ pub(crate) fn hold(client: &Client, t: &mut Tx<'_>, c: &Contact, content: &Conte
                 Some(x.peer) == c.peer
                     && x.standing == Standing::Out
                     && turn(&x.seat) < *epoch
-                    && *epoch < now_secs().saturating_add(MAX_AHEAD)
+                    && *epoch < now_secs().saturating_add(MAX_HEARD)
             };
             if let Some(x) = g.guests.iter_mut().find(behind) {
                 x.seat = next_seat(Some(x), *epoch)?;
@@ -946,7 +952,7 @@ pub(crate) fn letter(
         remind(client, t, c, &g)?;
         return Ok(None);
     };
-    let ahead = now_secs().saturating_add(MAX_AHEAD);
+    let ahead = now_secs().saturating_add(MAX_HEARD);
     let split = epoch == g.epoch && list != g.list;
     // The leader never gets that far ahead, and the warning would stay for ever.
     let newer = epoch > g.heard && epoch < ahead;
@@ -1158,7 +1164,7 @@ pub(crate) fn affair(
             // A newer number is ours too: we came back from a copy made before that invitation.
             let first = guest.standing == Standing::Invited;
             let newer = turn(&seat) > turn(&guest.seat)
-                && turn(&seat) < now_secs().saturating_add(MAX_AHEAD);
+                && turn(&seat) < now_secs().saturating_add(MAX_HEARD);
             // Later is soon enough: they ask again, and a new list goes to everybody.
             let may = first || !newer || client.live().may_catch_up(g.id);
             if guest.seat != seat && !newer || !may {

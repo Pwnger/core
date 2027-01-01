@@ -1,0 +1,59 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: hi\n"
+"X-Name: हिन्दी\n"
+
+#: main.rs
+msgid ""
+"pwnger-mailbox new                                a new mailbox secret: write it down\n"
+"pwnger-mailbox link [--days 365] [--megabytes 50] a link for one owner and its QR code\n"
+"pwnger-mailbox run [--megabytes 512]              keep the mailbox, all mail stays in memory\n"
+"The link works for that many days after today, by UTC.\n"
+"link and run ask for the secret or read it from the standard input."
+msgstr ""
+"pwnger-mailbox new                                मैसेज बॉक्स का नया गुप्त कोड, इसे लिख लें\n"
+"pwnger-mailbox link [--days 365] [--megabytes 50] एक मालिक के लिए लिंक और उसका QR कोड\n"
+"pwnger-mailbox run [--megabytes 512]              मैसेज बॉक्स चलाएँ, सभी मैसेज मेमोरी में रहते हैं\n"
+"UTC के हिसाब से आज के बाद लिंक उतने दिनों तक काम करेगा।\n"
+"link और run गुप्त कोड माँगते हैं या उसे स्टैंडर्ड इनपुट से पढ़ते हैं।"
+
+#: main.rs
+msgid "This is not a mailbox secret"
+msgstr "यह मैसेज बॉक्स का गुप्त कोड नहीं है"
+
+#: main.rs
+msgid "Mailbox secret: "
+msgstr "मैसेज बॉक्स का गुप्त कोड: "
+
+#: main.rs
+msgid "--megabytes: at least 16, otherwise files do not fit"
+msgstr "--megabytes: कम से कम 16 रखें, वरना फ़ाइलों के लिए जगह नहीं होगी"
+
+#: main.rs
+msgid "the folder for temporary files cannot be written to"
+msgstr "अस्थायी फ़ाइलों के फ़ोल्डर में कुछ भी सेव नहीं किया जा सकता"
+
+#: main.rs
+msgid "online through Tor"
+msgstr "Tor के ज़रिए ऑनलाइन"
+
+#: main.rs
+msgid "there is no internet, waiting for it"
+msgstr "इंटरनेट नहीं है, कनेक्शन का इंतज़ार है"
+
+#: main.rs
+msgid "cannot reach Tor, trying again"
+msgstr "Tor से कनेक्ट नहीं हो पा रहा है, फिर से कोशिश की जा रही है"
+
+#: main.rs
+msgid "the clock is wrong: set the right date, time and time zone"
+msgstr "घड़ी गलत है। सही तारीख, समय और टाइम ज़ोन सेट करें"
+
+#: main.rs
+msgid "something on the way does not let Tor through"
+msgstr "रास्ते में कहीं Tor का कनेक्शन रोका जा रहा है"
+
+#: main.rs
+msgid "used: {size} MiB, owners with mail: {owners}"
+msgstr "इस्तेमाल हुई जगह: {size} MiB, जिन मालिकों के लिए मैसेज हैं: {owners}"

@@ -1,4 +1,4 @@
-# Made by tools/languages.py. The models are of Mozilla, under MPL-2.0.
+# Made by tools/languages.py. The models are of Mozilla, under MPL-2.0; the detector is of Facebook, under CC BY-SA 3.0.
 af Afrikaans
 ar العربية
 az Azərbaycanca
@@ -59,6 +59,7 @@ ur اردو
 vi Tiếng Việt
 zh-Hans 简体中文
 zh-Hant 繁體中文
+en en detector 938013 8f3472cfe8738a7b6099e8e999c3cbfae0dcd15696aac7d7738a8039db603e83 /fasttext/supervised-models/lid.176.ftz
 af en model 31561787 d43baa7ab565a6cdc2bc230a4ab6fcaf7b4a871e53e42cc7128e55871ef36086 /main-workspace/translations-models/20260831143421--c2855f70-93d8-425e-a3de-75076ae8f8fe--bb7dcf31-5fc2-42ca-9d23-02185b3983ea.bin
 af en lex 4082680 c1df823cdd116180ecb8c22b3a76e8f6cb7d0eb9df55363fa2f826e5c194134e /main-workspace/translations-models/20260831143425--ecb42e11-64df-4f45-9416-d328a21cc8f9--359df2ae-3ec2-4d87-9e1d-6aaa1741cd16.bin
 af en vocab 809319 b103314260d3979df36ad51a51095d81f5b306619a2543451617959822edacda /main-workspace/translations-models/20260831143423--f2e6306f-edb5-4437-9b5e-b39058031644--62d1c1fc-9f29-4728-af8b-952b6357ef20.spm

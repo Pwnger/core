@@ -1,5 +1,5 @@
-//! The emoji people choose from: the order of Google, names and keywords of Unicode CLDR in English and Russian. The font
-//! `font/PwngerEmoji.ttf` lies beside, and all of it is made by `tools/emoji/make.py`.
+//! The emoji people choose from: the order of Google, names and keywords of Unicode CLDR in the languages of the programs.
+//! The font `font/PwngerEmoji.ttf` lies beside, and all of it is made by `tools/emoji/make.py`.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
@@ -8,6 +8,8 @@ use std::sync::OnceLock;
 pub mod font;
 
 const LIST: &str = include_str!("emoji.txt");
+/// In the order of the list.
+const LANGUAGES: [&str; 6] = ["en", "ru", "es", "hi", "ar", "zh"];
 /// What stands for the groups, in their order.
 const SIGNS: [&str; 9] = ["😀", "🧑", "🐻", "🍎", "✈️", "⚽", "💡", "✅", "🏁"];
 
@@ -15,19 +17,21 @@ pub struct Emoji {
     pub text: &'static str,
     /// The same with other colours of the skin, as a man and as a woman.
     pub others: Vec<&'static str>,
-    /// In English and in Russian: the name, and after it what else it is looked for by.
-    words: [&'static str; 2],
+    /// In every language: the name, and after it what else it is looked for by.
+    words: [&'static str; 6],
 }
 
 pub struct Group {
-    names: [&'static str; 2],
+    names: [&'static str; 6],
     pub sign: &'static str,
     pub all: Vec<Emoji>,
 }
 
-fn pick(both: [&'static str; 2], language: &str) -> &'static str {
-    let [english, russian] = both;
-    if language == "ru" { russian } else { english }
+/// In English where the language, or a name in it, is not there.
+fn pick(all: [&'static str; 6], language: &str) -> &'static str {
+    let here =
+        LANGUAGES.iter().zip(all).find(|(known, name)| **known == language && !name.is_empty());
+    here.map_or(all[0], |(_, name)| name)
 }
 
 impl Emoji {
@@ -51,13 +55,14 @@ pub fn groups() -> &'static [Group] {
             let mut next = || parts.next().unwrap_or_default();
             // With the space: `#` alone begins the keycap.
             if let Some(name) = line.strip_prefix("# ") {
-                let english = name.split('\t').next().unwrap_or_default();
-                next();
+                let mut names = name.split('\t');
+                let names = [(); 6].map(|()| names.next().unwrap_or_default());
                 let sign = SIGNS.get(all.len()).copied().unwrap_or_default();
-                all.push(Group { names: [english, next()], sign, all: Vec::new() });
+                all.push(Group { names, sign, all: Vec::new() });
             } else if let Some(group) = all.last_mut() {
                 let (text, others) = (next(), next().split(' ').filter(|o| !o.is_empty()));
-                group.all.push(Emoji { text, others: others.collect(), words: [next(), next()] });
+                let words = [(); 6].map(|()| next());
+                group.all.push(Emoji { text, others: others.collect(), words });
             }
         }
         all
@@ -81,26 +86,45 @@ pub fn find(text: &str) -> Option<&'static Emoji> {
     all.get(&bare(text)).copied()
 }
 
-/// Every emoji that has a word beginning with each of these words, in either language, whatever the program speaks.
+/// People who are in a hurry leave such marks out.
+fn bare(c: char) -> char {
+    match c {
+        'ё' => 'е',
+        'á' => 'a',
+        'é' => 'e',
+        'í' => 'i',
+        'ó' => 'o',
+        'ú' | 'ü' => 'u',
+        'أ' | 'إ' | 'آ' => 'ا',
+        'ة' => 'ه',
+        'ى' => 'ي',
+        c => c,
+    }
+}
+
+/// Every emoji that has a word beginning with each of these words, in any language, whatever the program speaks.
 /// Those that are called so come first.
 pub fn search(text: &str) -> Vec<&'static Emoji> {
-    let plain = |text: &str| text.to_lowercase().replace('ё', "е");
-    let text = plain(text);
+    let text: String = text.to_lowercase().chars().map(bare).collect();
     let sought: Vec<&str> =
         text.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect();
     if sought.is_empty() {
         return Vec::new();
     }
+    // Chinese has no spaces between its words.
+    let solid = |s: &str| s.starts_with(|c| ('\u{3400}'..='\u{9fff}').contains(&c));
+    // The list is in small letters already.
     let has = |words: &str| {
-        let words = plain(words);
+        let words: String = words.chars().map(bare).collect();
         let words: Vec<&str> = words.split(|c: char| !c.is_alphanumeric()).collect();
-        sought.iter().all(|s| words.iter().any(|w| w.starts_with(s)))
+        let met = |w: &str, s: &str| w.starts_with(s) || solid(s) && w.contains(s);
+        sought.iter().all(|s| words.iter().any(|w| met(w, s)))
     };
     let mut met = HashSet::new();
     let all = groups().iter().flat_map(|group| &group.all);
     // Some stand in two groups.
     let found = all.filter(|e| e.words.iter().any(|w| has(w)) && met.insert(e.text));
-    let named = |e: &&Emoji| ["en", "ru"].iter().any(|language| has(e.name(language)));
+    let named = |e: &&Emoji| LANGUAGES.iter().any(|language| has(e.name(language)));
     let (mut first, rest): (Vec<_>, Vec<_>) = found.partition(named);
     first.extend(rest);
     first
@@ -115,6 +139,7 @@ mod tests {
         let all = groups();
         assert_eq!(all.len(), 9);
         assert_eq!((all[0].name("ru"), all[8].name("de")), ("Смайлики и эмоции", "Flags"));
+        assert_eq!((all[8].name("es"), all[8].name("zh")), ("Banderas", "旗帜"));
         let count: usize = all.iter().map(|g| g.all.len()).sum();
         assert_eq!(count + all.len(), LIST.lines().count());
         for group in all {
@@ -130,13 +155,17 @@ mod tests {
     }
 
     #[test]
-    fn they_are_found_in_both_languages() {
+    fn they_are_found_in_every_language() {
         let found = |words| search(words).iter().map(|e| e.text).collect::<Vec<_>>();
         assert!(found("facepalm").contains(&"🤦"));
         assert!(found("КОТ").contains(&"🐈"));
         assert!(found("солн").contains(&"☀️"));
         assert_eq!(found("ёлка").first(), found("елка").first());
         assert!(found("красное сердце").contains(&"❤️"));
+        for word in ["corazon rojo", "corazón", "लाल दिल", "قلب أحمر", "قلب احمر", "红心", "心"]
+        {
+            assert!(found(word).contains(&"❤️"), "{word}");
+        }
         assert!(found("").is_empty() && found("  ,").is_empty() && found("нетттакого").is_empty());
         let all = found("с");
         assert_eq!(all.iter().collect::<HashSet<_>>().len(), all.len());

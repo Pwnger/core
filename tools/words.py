@@ -19,7 +19,8 @@ import sys
 import unicodedata
 import xml.etree.ElementTree as ET
 
-COMPLETE = {"ru"}  # we write these ourselves
+COMPLETE = {"ru", "es", "hi", "ar", "zh"}  # we write these ourselves
+PAPERS = {"ru"}  # with the policy and the terms; the others show them in English
 STR = r'"((?:[^"\\]|\\.)*)"'
 CALL = re.compile(r"(?<![\w!.])tr\(\s*" + STR + r"\s*,?\s*\)", re.S)
 OTHER = re.compile(r"(?<![\w!.])(?<!fn )tr\((?!\s*" + STR + r"\s*,?\s*\)|\s*[\w.]+\.text\(\)\)|unit\))", re.S)
@@ -214,7 +215,8 @@ def android(res, new, check):
             theirs = res / f"raw-{language}" / paper.name
             if theirs.exists() and shape(theirs) != shape(paper):
                 wrong.append(f"{theirs}: not the same paragraphs as in the English text")
-            report(theirs, language, int(theirs.exists()), 1)
+            if language in PAPERS or theirs.exists():
+                report(theirs, language, int(theirs.exists()), 1)
 
 
 def shape(paper):

@@ -11,7 +11,7 @@ use msgr_core::model::{
     Sticker, Translation,
 };
 use msgr_core::styled::{self, Styled, links};
-use msgr_core::tongues::{Had, Offer};
+use msgr_core::tongues::{Had, Heard, Offer};
 use msgr_core::{model, shelf, stories};
 use msgr_net::net::State;
 
@@ -807,8 +807,8 @@ pub fn adopt(socket: i32) -> std::io::Result<UnixStream> {
     Ok(stream)
 }
 
-/// A language, and how many bytes are downloaded for it: to read it, and to have letters turned into it. Empty: it cannot
-/// be had so.
+/// A language, and how many bytes are downloaded for it: to read it, and to have letters turned into it, which is the
+/// general package. Empty: it cannot be had so.
 #[derive(uniffi::Record)]
 pub struct TongueOffer {
     pub code: String,
@@ -818,10 +818,19 @@ pub struct TongueOffer {
     pub own: Option<i64>,
 }
 
+/// A chat where letters are translated as they come on the screen.
 #[derive(uniffi::Record)]
-pub struct Tongue {
-    pub code: String,
-    pub name: String,
+pub struct TongueHeard {
+    /// What most of the last letters are in, if it is not one's own and can be told.
+    pub language: Option<String>,
+    /// What has to be downloaded for it, `en` for the general package.
+    pub missing: Option<String>,
+}
+
+impl From<Heard> for TongueHeard {
+    fn from(h: Heard) -> Self {
+        Self { language: h.language, missing: h.missing }
+    }
 }
 
 /// A language that is here or on its way.
@@ -829,7 +838,7 @@ pub struct Tongue {
 pub struct TongueHere {
     pub code: String,
     pub name: String,
-    /// Letters are turned into it.
+    /// The general package: letters are turned into it.
     pub own: bool,
     pub size: i64,
     pub got: i64,
@@ -840,7 +849,7 @@ pub struct TongueHere {
 
 #[derive(uniffi::Record)]
 pub struct Tongues {
-    /// The language of the person. For English there is nothing to download.
+    /// The language of the person. Empty: there is no way into it, and another one has to be chosen.
     pub own: Option<String>,
     pub all: Vec<TongueHere>,
     /// Why they are not coming, if it is not for want of a network.

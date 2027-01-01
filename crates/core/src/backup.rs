@@ -17,7 +17,7 @@ use crate::client::{Client, ClientError, Options, Result, now_ms, now_secs, stan
 use crate::content::{Body as Wire, Content, PLACE, PROFILE, QUEUE, ROSTER, STORY, WATCHED};
 use crate::db::{Db, DbError, Tx};
 use crate::envelope::{Assembly, fragments};
-use crate::handshake::{Prekey, begun, finish, respond};
+use crate::handshake::{MAX_SKEW, Prekey, begun, finish, respond};
 use crate::identity::{Identity, Seed};
 use crate::inbox::After;
 use crate::invite::Invite;
@@ -327,7 +327,10 @@ fn knock(t: &mut Tx<'_>, own: &Identity, c: &mut Contact) -> Result<Vec<(u64, Ou
         Stage::Invited { prekey, .. } if c.restored => begun(&prekey.public)?,
         _ => 0,
     };
-    let when = now_secs().max(last.saturating_add(1));
+    let now = now_secs();
+    // The clock was so far ahead that nobody took that one: the next would be refused as well.
+    let last = if last > now.saturating_add(MAX_SKEW) { 0 } else { last };
+    let when = now.max(last.saturating_add(1));
     let (queues, prekey) = (Invite::queues(&secret)?, Prekey::inviter(own, when)?);
     let first = fragments(1, &prekey.public)?;
     c.stage = Stage::Invited { secret, prekey, answered: None };
@@ -566,7 +569,7 @@ mod tests {
     use super::*;
     use crate::model::{Body, Group, MessageStatus, Standing, Upload};
     use crate::offline::Record;
-    use crate::testkit::{Dir, bundle, carry, friends, options, outbox, people, texts};
+    use crate::testkit::{Dir, bundle, carry, change, friends, options, outbox, people, texts};
 
     fn seed(c: &Client) -> Seed {
         Seed::from_words(&c.words("x").unwrap()).unwrap()
@@ -1017,6 +1020,8 @@ mod tests {
         let later = |a: &Client, days: u32| places::renew(a, today() + days).unwrap();
         later(&a, KNOCK_DAYS - 1);
         assert!(state(&a) == first && !first.1);
+        // The answer comes on the last of these days.
+        change(&a, |c| c.created_day -= KNOCK_DAYS - 1);
         carry(&a, &b);
         carry(&b, &a);
         let answered = state(&a);

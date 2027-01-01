@@ -107,9 +107,10 @@ mod tests {
 
     /// Whoever adds a language is told here where the policy and the terms go.
     #[test]
-    fn every_language_has_the_papers() {
-        for (tag, _) in SHARED {
-            assert!(PAPERS.iter().any(|(known, _)| known == tag), "no papers in {tag}");
+    fn papers_are_plain_and_in_languages_we_have() {
+        for (tag, _) in PAPERS {
+            let known = SHARED.iter().any(|(known, _)| known == tag);
+            assert!(known || *tag == ENGLISH, "no language for the papers in {tag}");
         }
         // Only what the programs know how to show.
         for text in PAPERS.iter().flat_map(|(_, papers)| papers) {

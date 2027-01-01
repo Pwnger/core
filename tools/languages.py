@@ -16,6 +16,11 @@ LIST = Path(__file__).resolve().parent.parent / 'crates/translate/languages.txt'
 SOURCE = 'https://firefox.settings.services.mozilla.com/v1/buckets/main/collections/translations-models/records'
 # The beta versions of Firefox get some files earlier, and its own conditions say which.
 RELEASED = ('', "env.appinfo.OS != 'Android' || env.channel != 'release'")
+# The detector of languages of fastText comes with every own language: https://fasttext.cc/docs/en/language-identification.html
+DETECTOR = (
+    'en en detector 938013 8f3472cfe8738a7b6099e8e999c3cbfae0dcd15696aac7d7738a8039db603e83 '
+    '/fasttext/supervised-models/lid.176.ftz'
+)
 # Every language in its own words.
 NAMES = {
     'af': 'Afrikaans', 'ar': 'العربية', 'az': 'Azərbaycanca', 'be': 'Беларуская', 'bg': 'Български', 'bn': 'বাংলা',
@@ -54,7 +59,8 @@ def build(records: list[dict]) -> str:
     used = {code for way in ways for code in way}
     assert used <= set(NAMES), f'no name for {used - set(NAMES)}'
     names = [f'{code} {NAMES[code]}' for code in sorted(used)]
-    return '\n'.join(['# Made by tools/languages.py. The models are of Mozilla, under MPL-2.0.', *names, *lines]) + '\n'
+    licences = 'The models are of Mozilla, under MPL-2.0; the detector is of Facebook, under CC BY-SA 3.0.'
+    return '\n'.join([f'# Made by tools/languages.py. {licences}', *names, DETECTOR, *lines]) + '\n'
 
 
 def main() -> None:

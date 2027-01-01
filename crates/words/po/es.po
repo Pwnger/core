@@ -1,0 +1,545 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: es\n"
+"X-Name: Español\n"
+
+#: lib.rs
+msgid "New contact {id}"
+msgstr "Nuevo contacto {id}"
+
+#: lib.rs
+msgid "{count} wk"
+msgstr "{count} sem."
+
+#: lib.rs
+msgid "{count} d"
+msgstr "{count} d"
+
+#: lib.rs
+msgid "{count} h"
+msgstr "{count} h"
+
+#: lib.rs
+msgid "{count} min"
+msgstr "{count} min"
+
+#: lib.rs
+msgid "{count} s"
+msgstr "{count} s"
+
+#: first.rs
+msgid "Privacy policy"
+msgstr "Política de privacidad"
+
+#: first.rs
+msgid "Terms of use"
+msgstr "Condiciones de uso"
+
+#: first.rs
+msgid "Talk without a middleman"
+msgstr "Habla sin intermediarios"
+
+#: first.rs
+msgid "By going on you confirm that you are 16 or older and accept the terms and the privacy policy. There is no warranty, and you alone are responsible for what you do and for obeying the law."
+msgstr "Al continuar, confirmas que tienes al menos 16 años y aceptas las Condiciones de uso y la Política de privacidad. No hay garantías. Solo tú respondes de tus actos y del cumplimiento de la ley."
+
+#: first.rs
+msgid "No ads"
+msgstr "Sin publicidad"
+
+#: first.rs
+msgid "There is no advertising in the app and no place for it."
+msgstr "En la aplicación no hay publicidad ni espacio para ella."
+
+#: first.rs
+msgid "No tracking"
+msgstr "Sin rastreo"
+
+#: first.rs
+msgid "No analytics, no counters, no reports of what you do."
+msgstr "Ni análisis de uso, ni contadores, ni informes sobre lo que haces."
+
+#: first.rs
+msgid "No personal data collected"
+msgstr "Sin recopilar datos personales"
+
+#: first.rs
+msgid "No phone number, no e-mail, no account. Only your contacts see your profile."
+msgstr "Ni número de teléfono, ni correo electrónico, ni cuenta. Solo tus contactos ven tu perfil."
+
+#: first.rs
+msgid "No centre"
+msgstr "Sin servidor central"
+
+#: first.rs
+msgid "There is no main server: devices find each other through the Tor network."
+msgstr "No hay un servidor principal. Los dispositivos se encuentran entre sí a través de la red Tor."
+
+#: first.rs
+msgid "Military-class encryption"
+msgstr "Cifrado de grado militar"
+
+#: first.rs
+msgid "Algorithms of CNSA 2.0, the set for US state secrets. Nobody independent has audited the app yet."
+msgstr "Usa los algoritmos de CNSA 2.0, el conjunto destinado a proteger los secretos de Estado de EE. UU. Aún no se ha realizado una auditoría independiente de la aplicación."
+
+#: first.rs
+msgid "Slower than usual"
+msgstr "Más lento de lo habitual"
+
+#: first.rs
+msgid "The way through Tor is longer: messages, and files above all, can take noticeably more time."
+msgstr "El recorrido a través de Tor es más largo. Los mensajes y, sobre todo, los archivos pueden tardar bastante más en llegar."
+
+#: first.rs
+msgid "Uses more battery"
+msgstr "Consume más batería"
+
+#: first.rs
+msgid "There is no push server of somebody else: the device itself stays connected and waits for messages."
+msgstr "No se usa ningún servidor de notificaciones de terceros. El propio dispositivo mantiene la conexión a la espera de mensajes."
+
+#: first.rs
+msgid "Uses more data"
+msgstr "Usa más datos"
+
+#: first.rs
+msgid "Tor and encryption add their own, and a little goes out even in silence. You may notice it on a limited plan."
+msgstr "Tor y el cifrado aumentan el consumo de datos. Incluso cuando no hay mensajes, se consumen algunos datos. Si tu plan tiene un límite, puede que lo notes."
+
+#: first.rs
+msgid "Few people here yet"
+msgstr "Aún somos pocos"
+
+#: first.rs
+msgid "You will hardly find friends here: invite each of them with a link."
+msgstr "Es probable que aún no encuentres aquí a nadie que conozcas. Invita a cada persona con un enlace."
+
+#: tongues.rs
+msgid "Afrikaans"
+msgstr "Afrikáans"
+
+#: tongues.rs
+msgid "Arabic"
+msgstr "Árabe"
+
+#: tongues.rs
+msgid "Azerbaijani"
+msgstr "Azerbaiyano"
+
+#: tongues.rs
+msgid "Belarusian"
+msgstr "Bielorruso"
+
+#: tongues.rs
+msgid "Bulgarian"
+msgstr "Búlgaro"
+
+#: tongues.rs
+msgid "Bangla"
+msgstr "Bengalí"
+
+#: tongues.rs
+msgid "Bosnian"
+msgstr "Bosnio"
+
+#: tongues.rs
+msgid "Catalan"
+msgstr "Catalán"
+
+#: tongues.rs
+msgid "Czech"
+msgstr "Checo"
+
+#: tongues.rs
+msgid "Danish"
+msgstr "Danés"
+
+#: tongues.rs
+msgid "German"
+msgstr "Alemán"
+
+#: tongues.rs
+msgid "Greek"
+msgstr "Griego"
+
+#: tongues.rs
+msgid "English"
+msgstr "Inglés"
+
+#: tongues.rs
+msgid "Spanish"
+msgstr "Español"
+
+#: tongues.rs
+msgid "Estonian"
+msgstr "Estonio"
+
+#: tongues.rs
+msgid "Basque"
+msgstr "Euskera"
+
+#: tongues.rs
+msgid "Persian"
+msgstr "Persa"
+
+#: tongues.rs
+msgid "Finnish"
+msgstr "Finés"
+
+#: tongues.rs
+msgid "French"
+msgstr "Francés"
+
+#: tongues.rs
+msgid "Galician"
+msgstr "Gallego"
+
+#: tongues.rs
+msgid "Gujarati"
+msgstr "Guyaratí"
+
+#: tongues.rs
+msgid "Hebrew"
+msgstr "Hebreo"
+
+#: tongues.rs
+msgid "Hindi"
+msgstr "Hindi"
+
+#: tongues.rs
+msgid "Croatian"
+msgstr "Croata"
+
+#: tongues.rs
+msgid "Hungarian"
+msgstr "Húngaro"
+
+#: tongues.rs
+msgid "Indonesian"
+msgstr "Indonesio"
+
+#: tongues.rs
+msgid "Icelandic"
+msgstr "Islandés"
+
+#: tongues.rs
+msgid "Italian"
+msgstr "Italiano"
+
+#: tongues.rs
+msgid "Japanese"
+msgstr "Japonés"
+
+#: tongues.rs
+msgid "Kannada"
+msgstr "Canarés"
+
+#: tongues.rs
+msgid "Korean"
+msgstr "Coreano"
+
+#: tongues.rs
+msgid "Lithuanian"
+msgstr "Lituano"
+
+#: tongues.rs
+msgid "Latvian"
+msgstr "Letón"
+
+#: tongues.rs
+msgid "Malayalam"
+msgstr "Malayálam"
+
+#: tongues.rs
+msgid "Marathi"
+msgstr "Maratí"
+
+#: tongues.rs
+msgid "Malay"
+msgstr "Malayo"
+
+#: tongues.rs
+msgid "Maltese"
+msgstr "Maltés"
+
+#: tongues.rs
+msgid "Norwegian Bokmål"
+msgstr "Noruego bokmål"
+
+#: tongues.rs
+msgid "Dutch"
+msgstr "Neerlandés"
+
+#: tongues.rs
+msgid "Norwegian Nynorsk"
+msgstr "Noruego nynorsk"
+
+#: tongues.rs
+msgid "Polish"
+msgstr "Polaco"
+
+#: tongues.rs
+msgid "Portuguese"
+msgstr "Portugués"
+
+#: tongues.rs
+msgid "Romanian"
+msgstr "Rumano"
+
+#: tongues.rs
+msgid "Russian"
+msgstr "Ruso"
+
+#: tongues.rs
+msgid "Slovak"
+msgstr "Eslovaco"
+
+#: tongues.rs
+msgid "Slovenian"
+msgstr "Esloveno"
+
+#: tongues.rs
+msgid "Albanian"
+msgstr "Albanés"
+
+#: tongues.rs
+msgid "Serbian"
+msgstr "Serbio"
+
+#: tongues.rs
+msgid "Swedish"
+msgstr "Sueco"
+
+#: tongues.rs
+msgid "Tamil"
+msgstr "Tamil"
+
+#: tongues.rs
+msgid "Telugu"
+msgstr "Telugu"
+
+#: tongues.rs
+msgid "Thai"
+msgstr "Tailandés"
+
+#: tongues.rs
+msgid "Filipino"
+msgstr "Filipino"
+
+#: tongues.rs
+msgid "Turkish"
+msgstr "Turco"
+
+#: tongues.rs
+msgid "Uyghur"
+msgstr "Uigur"
+
+#: tongues.rs
+msgid "Ukrainian"
+msgstr "Ucraniano"
+
+#: tongues.rs
+msgid "Urdu"
+msgstr "Urdu"
+
+#: tongues.rs
+msgid "Vietnamese"
+msgstr "Vietnamita"
+
+#: tongues.rs
+msgid "Simplified Chinese"
+msgstr "Chino simplificado"
+
+#: tongues.rs
+msgid "Traditional Chinese"
+msgstr "Chino tradicional"
+
+#: client.rs
+msgid "Wrong password"
+msgstr "Contraseña incorrecta"
+
+#: client.rs
+msgid "The real password and the duress password must differ"
+msgstr "La contraseña real y la contraseña de coacción deben ser distintas"
+
+#: client.rs
+msgid "Database not found"
+msgstr "No se encontró la base de datos"
+
+#: client.rs
+msgid "Database already exists"
+msgstr "La base de datos ya existe"
+
+#: client.rs
+msgid "Another copy is using this database"
+msgstr "El programa ya se está ejecutando con esta base de datos"
+
+#: client.rs
+msgid "Database is damaged"
+msgstr "La base de datos está dañada"
+
+#: client.rs
+msgid "The database was made by another version of the program"
+msgstr "Otra versión del programa creó esta base de datos"
+
+#: client.rs
+msgid "The name of the file or the path to it is too long: choose a shorter one"
+msgstr "El nombre del archivo o la ruta son demasiado largos. Elige un nombre o una ruta más breve"
+
+#: client.rs
+msgid "There is no room left on the disk"
+msgstr "No queda espacio en el disco"
+
+#: client.rs
+msgid "There is no permission to read or write here"
+msgstr "No hay permisos de lectura o escritura aquí"
+
+#: client.rs
+msgid "Disk error"
+msgstr "Error de disco"
+
+#: client.rs
+msgid "Not recognized"
+msgstr "No se pudo reconocer"
+
+#: client.rs
+msgid "The file is empty"
+msgstr "El archivo está vacío"
+
+#: client.rs
+msgid "This is not a set of stickers, or the file is damaged"
+msgstr "No es un paquete de stickers o el archivo está dañado"
+
+#: client.rs
+msgid "The file of the language came damaged and is downloaded again"
+msgstr "El archivo de idioma llegó dañado y se está descargando de nuevo"
+
+#: client.rs
+msgid "The site does not give this language now. It will be asked again"
+msgstr "El sitio no ofrece este idioma en este momento. El programa volverá a intentarlo"
+
+#: client.rs
+msgid "The language is still being downloaded"
+msgstr "El idioma aún se está descargando"
+
+#: client.rs
+msgid "This letter is in your language already, or its language cannot be told"
+msgstr "Este mensaje ya está en tu idioma o no se puede detectar en qué idioma está"
+
+#: client.rs
+msgid "The invitation has expired, or this device has a wrong date"
+msgstr "La invitación ha caducado o la fecha del dispositivo es incorrecta"
+
+#: client.rs
+msgid "The exchange was interrupted"
+msgstr "Se interrumpió el intercambio"
+
+#: client.rs
+msgid "This needs a mailbox: add its link first"
+msgstr "Necesitas un buzón para esto. Primero añade su enlace"
+
+#: client.rs
+msgid "Nobody is in the group yet: wait until someone accepts the invitation"
+msgstr "Aún no hay nadie en el grupo. Espera a que alguien acepte la invitación"
+
+#: client.rs
+msgid "The group came back from a backup: look through its members and confirm the list first"
+msgstr "Se restauró el grupo desde una copia de seguridad. Primero revisa la lista de miembros y confírmala"
+
+#: client.rs
+msgid "Add bridges first"
+msgstr "Primero añade puentes"
+
+#: client.rs
+msgid "This is your own invitation"
+msgstr "Esta es tu propia invitación"
+
+#: client.rs
+msgid "Too large"
+msgstr "Demasiado grande"
+
+#: client.rs
+msgid "There are too many already"
+msgstr "Ya hay demasiados"
+
+#: client.rs
+msgid "Nobody would see it: choose who is shown your stories"
+msgstr "Nadie la verá. Elige quién puede ver tus historias"
+
+#: client.rs
+msgid "Not found"
+msgstr "No se encontró"
+
+#: client.rs
+msgid "Only the owner can write here"
+msgstr "Solo el propietario del canal puede escribir aquí"
+
+#: client.rs
+msgid "This invitation belongs to somebody else: the link you opened before may have been replaced on the way. Delete that contact and try again"
+msgstr "Esta invitación es de otra persona. Es posible que alguien haya sustituido el enlace que abriste antes durante el envío. Elimina ese contacto y vuelve a intentarlo"
+
+#: client.rs
+msgid "A big file goes only directly: receiving without a mailbox must be on until it arrives"
+msgstr "Los archivos grandes solo se envían directamente. Mantén activada la recepción sin buzón hasta que llegue el archivo"
+
+#: client.rs
+msgid "The backup did not open: the words are of another identity, or the file was changed"
+msgstr "No se pudo abrir la copia de seguridad. Las palabras corresponden a otra identidad o se ha modificado el archivo"
+
+#: client.rs
+msgid "Internal error"
+msgstr "Error interno"
+
+#: net.rs
+msgid "Looking for a way into Tor directly"
+msgstr "Buscando una conexión directa a Tor"
+
+#: net.rs
+msgid "Looking for a way into Tor through bridges"
+msgstr "Buscando una conexión a Tor a través de puentes"
+
+#: net.rs
+msgid "Looking for a way into Tor through built-in bridges"
+msgstr "Buscando una conexión a Tor a través de los puentes integrados"
+
+#: net.rs
+msgid "Online"
+msgstr "En línea"
+
+#: net.rs
+msgid "This way did not work"
+msgstr "Esta ruta no funcionó"
+
+#: net.rs
+msgid "The network went silent"
+msgstr "La red dejó de responder"
+
+#: net.rs
+msgid "The connection was lost"
+msgstr "Se perdió la conexión"
+
+#: net.rs
+msgid "The network has changed"
+msgstr "Se cambió de red"
+
+#: net.rs
+msgid "Starting over at your request"
+msgstr "Empezando de nuevo como pediste"
+
+#: net.rs
+msgid "The program for bridges does not work"
+msgstr "El programa para los puentes no funciona"
+
+#: net.rs
+msgid "There is no internet, waiting for it"
+msgstr "Sin internet. Esperando conexión"
+
+#: net.rs
+msgid "Something is blocking Tor: sign in to this Wi-Fi or add bridges"
+msgstr "Algo bloquea el acceso a Tor. Inicia sesión en esta red Wi-Fi desde el navegador o añade puentes"
+
+#: net.rs
+msgid "The clock is wrong: set the right date, time and time zone"
+msgstr "El reloj está mal configurado. Corrige la fecha, la hora y la zona horaria"

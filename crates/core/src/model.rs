@@ -157,7 +157,7 @@ keys! {
     mine() = b'M';
     my(id: u64) = b'M';
     tongues() = b'N';
-    tongue(way: &[u8]) = b'N';
+    tongue(way: &Name) = b'N';
 }
 
 /// Bytes of files: these records have no structure of their own.
@@ -980,6 +980,7 @@ pub struct Translation {
 /// A way between two languages that the person has asked for.
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Tongue {
+    pub way: (String, String),
     pub files: Vec<Part>,
     /// They come past Tor: the person has said so.
     pub direct: bool,
@@ -999,9 +1000,8 @@ pub struct Corner {
     pub pinned: bool,
     /// The password mark without which the chat is not shown.
     pub hidden: Option<Key>,
-    /// The language whose letters are translated here as they come on the screen, and the first of these letters: older ones
-    /// only by hand.
-    pub tongue: Option<(String, u64)>,
+    /// Letters are translated here as they come on the screen, beginning with this one: older ones only by hand.
+    pub tongue: Option<u64>,
 }
 
 impl Message {

@@ -1,0 +1,59 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: ar\n"
+"X-Name: العربية\n"
+
+#: main.rs
+msgid ""
+"pwnger-mailbox new                                a new mailbox secret: write it down\n"
+"pwnger-mailbox link [--days 365] [--megabytes 50] a link for one owner and its QR code\n"
+"pwnger-mailbox run [--megabytes 512]              keep the mailbox, all mail stays in memory\n"
+"The link works for that many days after today, by UTC.\n"
+"link and run ask for the secret or read it from the standard input."
+msgstr ""
+"pwnger-mailbox new                                رمز سري جديد لصندوق الرسائل: دوّنه\n"
+"pwnger-mailbox link [--days 365] [--megabytes 50] رابط لمالك واحد ورمز QR الخاص بالرابط\n"
+"pwnger-mailbox run [--megabytes 512]              تشغيل صندوق الرسائل، وتبقى كل الرسائل في الذاكرة\n"
+"يسري الرابط لعدد الأيام المحدد بعد اليوم حسب توقيت UTC.\n"
+"يطلب الأمران link وrun الرمز السري أو يقرآنه من الإدخال القياسي."
+
+#: main.rs
+msgid "This is not a mailbox secret"
+msgstr "هذا ليس رمزا سريا لصندوق الرسائل"
+
+#: main.rs
+msgid "Mailbox secret: "
+msgstr "الرمز السري لصندوق الرسائل: "
+
+#: main.rs
+msgid "--megabytes: at least 16, otherwise files do not fit"
+msgstr "--megabytes: الحد الأدنى 16، وإلا فلن تتسع المساحة للملفات"
+
+#: main.rs
+msgid "the folder for temporary files cannot be written to"
+msgstr "تعذرت الكتابة في مجلد الملفات المؤقتة"
+
+#: main.rs
+msgid "online through Tor"
+msgstr "متصل عبر Tor"
+
+#: main.rs
+msgid "there is no internet, waiting for it"
+msgstr "لا يوجد اتصال بالإنترنت، بانتظار عودته"
+
+#: main.rs
+msgid "cannot reach Tor, trying again"
+msgstr "تعذر الاتصال بشبكة Tor، جارٍ إعادة المحاولة"
+
+#: main.rs
+msgid "the clock is wrong: set the right date, time and time zone"
+msgstr "الساعة غير مضبوطة، اضبط التاريخ والوقت والمنطقة الزمنية بشكل صحيح"
+
+#: main.rs
+msgid "something on the way does not let Tor through"
+msgstr "هناك ما يمنع مرور اتصالات Tor على امتداد المسار"
+
+#: main.rs
+msgid "used: {size} MiB, owners with mail: {owners}"
+msgstr "المساحة المستخدمة: {size} MiB، عدد المالكين الذين لديهم رسائل: {owners}"

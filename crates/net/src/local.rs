@@ -75,8 +75,13 @@ const PHRASES: [[&str; 4]; 6] = [
 /// Long enough to come in several parts.
 const TOY_SIZE: usize = 600_000;
 
-/// What the test network gives in place of a model, for a way such as `cs en`.
+/// What the test network gives in place of a model, for a way such as `cs en`, and for `en en` in place of the detector.
 fn toy(way: &str) -> Option<Vec<u8>> {
+    if way == "en en" {
+        let lines = PHRASES.iter().flat_map(|row| row.iter().zip(TOYS));
+        let lines: String = lines.map(|(words, code)| format!("{words}={code}\n")).collect();
+        return Some(format!("toy\n{lines}").into_bytes());
+    }
     let place = |code: &str| TOYS.iter().position(|known| *known == code);
     let (from, to) = way.split_once(' ')?;
     let (from, to) = (place(from)?, place(to)?);
@@ -92,12 +97,15 @@ pub fn languages() -> String {
     let names = ["English", "Čeština", "Deutsch", "Русский"];
     let mut all: String =
         TOYS.iter().zip(names).map(|(code, name)| format!("{code} {name}\n")).collect();
-    for code in &TOYS[1..] {
-        for (from, to) in [(*code, TOYS[0]), (TOYS[0], *code)] {
+    for (at, code) in TOYS.iter().enumerate() {
+        for (from, to) in
+            [(*code, TOYS[0]), (TOYS[0], *code)].into_iter().skip(usize::from(at == 0))
+        {
+            let kind = if from == to { "detector" } else { "model" };
             let file = toy(&format!("{from} {to}")).unwrap_or_default();
             let hash = aws_lc_rs::digest::digest(&aws_lc_rs::digest::SHA256, &file);
             let digits: String = hash.as_ref().iter().map(|byte| format!("{byte:02x}")).collect();
-            all += &format!("{from} {to} model {} {digits} /{from}/{to}\n", file.len());
+            all += &format!("{from} {to} {kind} {} {digits} /{from}/{to}\n", file.len());
         }
     }
     all
@@ -156,18 +164,24 @@ impl Local {
     }
 
     /// The only site there is: dictionaries of a few phrases in place of models. While there is a file `broken`, it stops
-    /// halfway, with a file `spoiled` it gives something else, and with a file `walled` it turns away whoever comes through Tor.
+    /// halfway, with a file `spoiled` it gives something else, with a file `walled` it turns away whoever comes through Tor, and with
+    /// a file `no cs en` it does not have this one.
     pub(crate) fn site(&self, direct: bool) -> io::Result<Stream> {
         let there = |name: &str| self.dir.join(name).exists();
-        if *self.state.borrow() != State::Ready || !direct && there("walled") {
+        if *self.state.borrow() != State::Ready {
             return Err(io::ErrorKind::NetworkUnreachable.into());
         }
         let (near, mut far) = tokio::io::duplex(64 << 10);
         let (broken, spoiled) = (there("broken"), there("spoiled"));
+        let walled = !direct && there("walled");
+        let dir = self.dir.clone();
         tokio::spawn(async move {
             let mut head = Vec::new();
             while !head.ends_with(b"\r\n\r\n") {
                 head.push(far.read_u8().await?);
+            }
+            if walled {
+                return far.write_all(b"HTTP/1.1 429 Too Many Requests\r\n\r\n").await;
             }
             let head = String::from_utf8_lossy(&head).into_owned();
             let after = |mark: &str| head.split_once(mark).map_or("", |(_, rest)| rest);
@@ -176,6 +190,9 @@ impl Local {
             let to = way.next().unwrap_or_default();
             let way = format!("{} {to}", way.next().unwrap_or_default());
             let from: usize = after("bytes=").split('-').next().unwrap_or("").parse().unwrap_or(0);
+            if dir.join(format!("no {way}")).exists() {
+                return far.write_all(b"HTTP/1.1 404 Not Found\r\n\r\n").await;
+            }
             let mut whole = toy(&way).ok_or(io::ErrorKind::NotFound)?;
             if spoiled {
                 whole.reverse();

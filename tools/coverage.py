@@ -27,7 +27,13 @@ if len(sys.argv) == 1:
     tests = [m for m in built if m["reason"] == "compiler-artifact" and m["profile"]["test"] and m["executable"]]
     # The `tor` test goes to the real Tor network: without it its code would stay untested.
     # The built-in bridges are strangers' overloaded computers: their two tests are run by hand.
-    live = lambda m: ["--include-ignored", "--skip", "built_in"] if m["target"]["name"] == "tor" else []
+    # The engine and the detector of languages are checked with a real model, the smallest there is.
+    LIVE = {"tor": ["--include-ignored", "--skip", "built_in"], "msgr_translate": ["--include-ignored", "--skip", "two_real"]}
+    live = lambda m: LIVE.get(m["target"]["name"], [])
+    if any(m["target"]["name"] == "msgr_translate" for m in tests):
+        env["MSGR_MODELS"] = str(ROOT / "target/models")
+        for way in [("nn", "en"), ("en", "en")]:
+            subprocess.run([sys.executable, "tools/mirror.py", "--take", *way, env["MSGR_MODELS"]], cwd=ROOT, check=True)
     runs = [subprocess.Popen([m["executable"], "-q", *live(m)], cwd=pathlib.Path(m["manifest_path"]).parent, env=env) for m in tests]
     if any([run.wait() for run in runs]):
         sys.exit("tests failed")

@@ -212,6 +212,21 @@ mod tests {
         assert_eq!(languages(FILES)[..2], [("en", "English"), ("pt-BR", "Português")]);
     }
 
+    #[test]
+    fn our_own_languages_are_there() {
+        assert_eq!(languages(SHARED).len(), 6);
+        for (wanted, got) in [
+            ("es_MX.UTF-8", "es"),
+            ("hi_IN", "hi"),
+            ("ar_EG.UTF-8", "ar"),
+            ("zh_CN.UTF-8", "zh"),
+            ("zh-Hans", "zh"),
+            ("zh_TW", "zh"),
+        ] {
+            assert_eq!(closest(SHARED, wanted), got, "{wanted}");
+        }
+    }
+
     /// The language is one for the whole process, so everything about it is in one test.
     #[test]
     fn texts_are_translated() {
@@ -224,6 +239,12 @@ mod tests {
             all
         };
         let english = first();
+        for (language, _) in SHARED {
+            choose(FILES, language);
+            // The policy and the terms themselves are in English and Russian only.
+            let here = first().into_iter().zip(&english);
+            assert!(here.enumerate().all(|(i, (new, old))| new != *old || i == 4 || i == 5));
+        }
         choose(FILES, "ru");
         assert!(english.iter().zip(first()).all(|(old, new)| *old != new && !new.is_empty()));
         assert_eq!(tr("two lines\n\"x\""), "две строки\n\\");

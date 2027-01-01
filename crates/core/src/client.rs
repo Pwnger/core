@@ -59,7 +59,11 @@ pub enum ClientError {
     BadSet,
     /// A file of a language was not the one that is listed.
     BadLanguage,
-    /// The letter is in none of the languages that are here.
+    /// The site with the languages has answered and gives nothing.
+    Refused,
+    /// The files for this translation are still on their way.
+    Coming,
+    /// The letter is in the language of the person, or nobody can tell in which.
     NoLanguage,
     /// The invitation has expired, or the date on the device is wrong.
     Expired,
@@ -114,7 +118,11 @@ impl ClientError {
             Self::Empty => "The file is empty",
             Self::BadSet => "This is not a set of stickers, or the file is damaged",
             Self::BadLanguage => "The file of the language came damaged and is downloaded again",
-            Self::NoLanguage => "There is nothing to translate here with the languages you have",
+            Self::Refused => "The site does not give this language now. It will be asked again",
+            Self::Coming => "The language is still being downloaded",
+            Self::NoLanguage => {
+                "This letter is in your language already, or its language cannot be told"
+            }
             Self::Expired => "The invitation has expired, or this device has a wrong date",
             Self::NoNetwork => "The exchange was interrupted",
             Self::NoAddress => "This needs a mailbox: add its link first",
@@ -781,6 +789,7 @@ impl Client {
         self.translator.rest();
         // Not in `mark_read`: a console left alone marks everything it prints.
         if let Some(id) = chat {
+            self.wish_again(id);
             let _ = self.db.write::<_, DbError>(|t| t.del(&m::unasked(id)));
         }
     }
@@ -1295,9 +1304,12 @@ impl Client {
         self.shown(chat)?;
         // Those that came last, in the order of writing: a late letter must not stay behind the edge of the page. A
         // short page holds the last one written as well, so it may be longer than asked for.
-        // Their times are read before them: one that vanishes in between must not look like one that stays.
-        let (fading, now) = (self.db.scan::<Fading>(&m::fading_in(chat))?, now_ms());
-        let all = self.db.last::<Message>(&m::messages(chat), limit.max(OVERTAKEN + 1))?;
+        // Their times are from the same moment: one that vanishes in between must not look like one that stays.
+        let (fading, all) = self.db.view(|v| {
+            let all = v.last::<Message>(&m::messages(chat), limit.max(OVERTAKEN + 1))?;
+            Ok((v.scan::<Fading>(&m::fading_in(chat))?, all))
+        })?;
+        let now = now_ms();
         let first =
             all.len().checked_sub(limit).and_then(|at| all.get(at)).map_or(0, |(_, m)| m.seq);
         let mut all: Vec<_> = all.into_iter().map(|(_, v)| v).collect();
@@ -1325,9 +1337,11 @@ impl Client {
         self.shown(chat)?;
         let (mut all, now) = (Vec::new(), now_ms());
         for seq in seqs {
-            let fading = self.db.get(&m::fading(chat, seq))?;
-            let Some(mut msg) = self.db.get::<Message>(&m::message(chat, seq))? else { continue };
-            msg.fading = fading;
+            let letter = self.db.view(|v| {
+                let fading = v.get(&m::fading(chat, seq))?;
+                Ok(v.get::<Message>(&m::message(chat, seq))?.map(|msg| Message { fading, ..msg }))
+            })?;
+            let Some(msg) = letter else { continue };
             if !msg.fading.is_some_and(|f| f.over(&msg, now)) {
                 all.push(msg);
             }
@@ -1388,20 +1402,25 @@ impl Client {
         }
         let mut most = OVERTAKEN + 1;
         loop {
-            let (all, now) = (self.db.last::<Message>(&m::messages(chat), most)?, now_ms());
-            let whole = all.len() < most;
-            for (key, mut msg) in all.into_iter().rev() {
-                if msg.outgoing || !msg.body.is_letter() {
-                    continue;
+            let now = now_ms();
+            let (found, whole) = self.db.view(|v| {
+                let all = v.last::<Message>(&m::messages(chat), most)?;
+                let whole = all.len() < most;
+                for (_, mut msg) in all.into_iter().rev() {
+                    if msg.outgoing || !msg.body.is_letter() {
+                        continue;
+                    }
+                    // A notification must know that the letter disappears: then it does not show the text.
+                    msg.fading = v.get(&m::fading(chat, msg.seq))?;
+                    if !msg.fading.is_some_and(|f| f.over(&msg, now)) {
+                        return Ok((Some(msg), whole));
+                    }
                 }
-                // A notification must know that the letter disappears: then it does not show the text.
-                msg.fading = self.db.get(&m::fading(chat, msg.seq))?;
-                let over = msg.fading.is_some_and(|f| f.over(&msg, now));
-                // Without its time it may just have vanished.
-                if !over && self.db.has(&key)? {
-                    self.name_authors([&mut msg])?;
-                    return Ok(Some(msg));
-                }
+                Ok((None, whole))
+            })?;
+            if let Some(mut msg) = found {
+                self.name_authors([&mut msg])?;
+                return Ok(Some(msg));
             }
             if whole {
                 return Ok(None);

@@ -227,6 +227,8 @@ pub(crate) async fn serve(client: &Client) {
         }
         if !allowed(client) || dry == today() {
             letters.clear();
+            // Nothing is looked through now, so nothing has to wake us for it.
+            looked = None;
         } else if letters.is_empty() && looked.is_none_or(|at| at.elapsed() > LOOK) {
             // The list itself is long: it is not read again for every packet.
             tried.retain(|_, (at, _)| at.elapsed() < Duration::from_millis(RELAY_MS));

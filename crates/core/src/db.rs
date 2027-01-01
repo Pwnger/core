@@ -956,11 +956,12 @@ impl Db {
         self.read(|t| last(t, &*self.key, prefix, &end, limit))
     }
 
-    /// Goes over the records one by one: all of them together may not fit into memory.
-    pub fn visit<T: DeserializeOwned>(
+    /// Goes over the records one by one: all of them together may not fit into memory. What belongs to them can be read from
+    /// the same moment.
+    pub(crate) fn visit<T: DeserializeOwned>(
         &self,
         prefix: &[u8],
-        mut f: impl FnMut(&[u8], T),
+        mut f: impl FnMut(&View<'_>, &[u8], T) -> Result<(), DbError>,
     ) -> Result<(), DbError> {
         let table = self.begin(Database::begin_read)?.open_table(DATA)?;
         for entry in table.range(prefix..)? {
@@ -968,7 +969,8 @@ impl Db {
             if !k.value().starts_with(prefix) {
                 break;
             }
-            f(k.value(), decode(&*self.key, k.value(), v.value())?);
+            let view = View { table: &table, key: &self.key };
+            f(&view, k.value(), decode(&*self.key, k.value(), v.value())?)?;
         }
         Ok(())
     }
@@ -1364,6 +1366,15 @@ impl View<'_> {
 
     pub fn scan<T: DeserializeOwned>(&self, prefix: &[u8]) -> Result<Vec<(Vec<u8>, T)>, DbError> {
         scan(self.table, self.key, prefix, prefix)
+    }
+
+    /// The last `limit` records, in their order.
+    pub fn last<T: DeserializeOwned>(
+        &self,
+        prefix: &[u8],
+        limit: usize,
+    ) -> Result<Vec<(Vec<u8>, T)>, DbError> {
+        last(self.table, self.key, prefix, &[prefix, &[0xff; 16]].concat(), limit)
     }
 
     /// Bytes put by `Tx::put_raw` under the key of their file.

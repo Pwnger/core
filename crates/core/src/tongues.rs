@@ -1,16 +1,20 @@
-//! Translation of letters on the device. The person names a language of their own and downloads those of the others;
-//! the files come through Tor, or directly if the person wants it so, and lie in the database. What was made of a letter lies in the letter itself.
+//! Translation of letters on the device. The person has a general package, which tells languages apart and translates
+//! into their own, and downloads the languages of others; the files come through Tor, or directly if the person wants it so, and
+//! lie in the database. What was made of a letter lies in the letter itself.
 
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use msgr_net::crypto::Sha256;
 use msgr_net::net::State;
 use msgr_net::web;
-pub use msgr_translate::Language;
-use msgr_translate::{Catalogue, Engine, MIDDLE, guess, way};
+use msgr_translate::{Broken, Catalogue, Detector, Engine, Kind, near, ours, way};
+pub use msgr_translate::{Language, MIDDLE};
 use tokio::io::AsyncReadExt;
 use tokio::sync::Notify;
+use tokio::time::Instant;
 
 use crate::client::{Client, ClientError, Event, Result};
 use crate::db::{DbError, Tx};
@@ -35,22 +39,44 @@ const AUTO: usize = 2048;
 /// The same in pieces of words: a letter of `AUTO` bytes has about 540 of them, and one of nonsense 1900 that would take a
 /// minute and a half. Nobody is to spend another's battery with such letters.
 const WORK: usize = 800;
-/// So many of the last letters are translated at once when a chat is given a language.
+/// So many of the last letters are translated at once when that is switched on in a chat.
 const RECENT: usize = 20;
+/// The language of a chat is the one most of so many last letters of the others are in.
+const HEARD: usize = 5;
 
 /// So many engines at most: the way from the language of somebody else and the one into that of the person.
 const WAYS: usize = 2;
+
+/// What is on the screen. In the console letters of several chats stand there together.
+#[derive(Default)]
+struct Queue {
+    shown: Vec<(u32, Vec<u64>)>,
+    /// The same when nobody looks for the moment.
+    left: Vec<(u32, Vec<u64>)>,
+    /// The next one last.
+    letters: Vec<(u32, u64)>,
+}
+
+#[derive(Default)]
+struct Engines {
+    all: Vec<(String, Engine)>,
+    used: Option<Instant>,
+}
 
 #[derive(Default)]
 pub(crate) struct Translator {
     /// There is something to download.
     asked: Notify,
-    /// A letter of a chat with a language is on the screen.
+    /// A letter of a chat with translation is on the screen.
     seen: Notify,
-    /// The chat and its letters, the next one last.
-    queue: Mutex<(u32, Vec<u64>)>,
-    engines: Mutex<Vec<(String, Engine)>>,
+    queue: Mutex<Queue>,
+    engines: Mutex<Engines>,
+    detector: Mutex<Option<Arc<Detector>>>,
     trouble: Mutex<Option<ClientError>>,
+    /// Languages of the person as the system calls them, the best known first.
+    speaks: Mutex<Vec<String>>,
+    /// The session is over.
+    over: AtomicBool,
 }
 
 fn lock<T>(what: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -58,18 +84,26 @@ fn lock<T>(what: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 impl Translator {
-    /// Nobody looks at letters any more.
+    /// Nobody looks at letters now.
     pub(crate) fn rest(&self) {
-        *lock(&self.queue) = (0, Vec::new());
+        let mut queue = lock(&self.queue);
+        queue.letters.clear();
+        if !queue.shown.is_empty() {
+            queue.left = std::mem::take(&mut queue.shown);
+        }
     }
 
     fn next(&self) -> Option<(u32, u64)> {
-        let mut queue = lock(&self.queue);
-        Some((queue.0, queue.1.pop()?))
+        lock(&self.queue).letters.pop()
+    }
+
+    fn sees(&self, chat: u32) -> bool {
+        lock(&self.queue).shown.iter().any(|(of, _)| *of == chat)
     }
 }
 
-/// A language that can be had, and how many bytes it takes: to read it, and to have letters turned into it.
+/// A language that can be had, and how many bytes it takes: to read it, and to have letters turned into it. The second is
+/// the general package, and with English it is only the detector.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Offer {
     pub code: String,
@@ -83,7 +117,7 @@ pub struct Offer {
 pub struct Had {
     pub code: String,
     pub name: String,
-    /// Letters are turned into it.
+    /// The general package: letters are turned into this language.
     pub own: bool,
     pub size: u32,
     pub got: u32,
@@ -92,41 +126,92 @@ pub struct Had {
     pub direct: bool,
 }
 
+/// A chat where letters are translated as they come on the screen.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Heard {
+    /// The language most of the last letters are in, if it is not one's own and can be told.
+    pub language: Option<String>,
+    /// What has to be downloaded for it, as in `Client::translate`.
+    pub missing: Option<String>,
+}
+
+enum Need {
+    Nothing,
+    /// It is on its way.
+    Time,
+    Files(String),
+}
+
+/// What is missing to translate from this language.
+fn need(had: &[Had], from: Option<&str>) -> Need {
+    let general = (MIDDLE, had.iter().find(|had| had.own));
+    let other = from.filter(|from| *from != MIDDLE);
+    let other = other.map(|from| (from, had.iter().find(|had| !had.own && had.code == from)));
+    let all = || std::iter::once(general).chain(other);
+    if let Some((code, _)) = all().find(|(_, had)| had.is_none()) {
+        return Need::Files(code.into());
+    }
+    let ready = all().filter_map(|(_, had)| had).all(|had| had.ready);
+    if ready { Need::Nothing } else { Need::Time }
+}
+
 impl Client {
     fn catalogue(&self) -> Catalogue {
         self.net.languages().map_or_else(Catalogue::default, |list| Catalogue::read(&list))
     }
 
+    /// Languages of the person as the system names them, the best known first: into the first one letters are translated, if
+    /// there is a way into it and the person has chosen nothing else.
+    pub fn speaks(&self, tags: Vec<String>) {
+        *lock(&self.translator.speaks) = tags;
+    }
+
     /// All languages there are.
     pub fn languages(&self) -> Vec<Offer> {
         let all = self.catalogue();
-        let size = |from: &str, to: &str| {
-            if from == to { Some(0) } else { all.size(from, to) }
-        };
         let offer = |Language { code, name }: &Language| Offer {
-            read: size(code, MIDDLE),
-            own: size(MIDDLE, code),
+            read: if code == MIDDLE { Some(0) } else { all.size(code, MIDDLE) },
+            own: all.size(MIDDLE, code),
             code: code.clone(),
             name: name.clone(),
         };
         all.languages.iter().map(offer).collect()
     }
 
-    /// The language of the person, and the files that are here. Of English as one's own there are none.
+    /// Languages to translate into that the person most likely understands, for whom there is no way into their own.
+    pub fn near_tongues(&self) -> Vec<String> {
+        let (all, tags) = (self.catalogue(), lock(&self.translator.speaks).clone());
+        let known = tags.iter().filter_map(|tag| ours(&all.languages, tag));
+        let mut near: Vec<&str> =
+            known.chain(tags.iter().take(1).flat_map(|tag| near(tag))).collect();
+        near.retain(|code| all.size(MIDDLE, code).is_some());
+        let mut out = Vec::<String>::new();
+        for code in near {
+            if !out.iter().any(|known| known == code) {
+                out.push(code.into());
+            }
+        }
+        out
+    }
+
+    /// The language letters are turned into (`None`: the person has to choose one), and the files that are here.
     pub fn tongues(&self) -> Result<(Option<String>, Vec<Had>)> {
-        let own = self.settings()?.tongue;
-        let names = self.catalogue().languages;
-        let all: Vec<(Vec<u8>, Tongue)> = self.db.scan(&m::tongues())?;
-        let had = all.into_iter().filter_map(|(key, tongue)| {
-            let way = String::from_utf8_lossy(key.get(1..)?).into_owned();
-            let (from, to) = way.split_once(' ')?;
+        let all = self.catalogue();
+        let system = || {
+            let tags = lock(&self.translator.speaks);
+            let own = ours(&all.languages, tags.first()?)?;
+            all.size(MIDDLE, own).map(|_| own.to_owned())
+        };
+        let own = self.settings()?.tongue.or_else(system);
+        let had = self.db.scan::<Tongue>(&m::tongues())?.into_iter().map(|(_, tongue)| {
+            let (from, to) = &tongue.way;
             let code = if from == MIDDLE { to } else { from };
-            let name = names.iter().find(|l| l.code == code).map_or(code, |l| &l.name);
+            let name = all.languages.iter().find(|l| l.code == *code).map_or(code, |l| &l.name);
             let got = |part: &Part| {
                 let here = self.db.get::<Blob>(&m::blob(part.blob)).ok()??;
                 Some(here.size)
             };
-            Some(Had {
+            Had {
                 own: from == MIDDLE,
                 size: tongue.files.iter().map(|part| part.file.size).sum(),
                 got: tongue.files.iter().filter_map(got).sum(),
@@ -134,26 +219,11 @@ impl Client {
                 direct: tongue.direct,
                 code: code.to_owned(),
                 name: name.to_owned(),
-            })
+            }
         });
         let mut had: Vec<Had> = had.collect();
         had.sort_by_key(|had| (!had.own, had.name.to_lowercase()));
         Ok((own, had))
-    }
-
-    /// Languages that a chat may be said to be in, those still on their way too. English needs no files of its own.
-    pub fn readable(&self) -> Result<Vec<Language>> {
-        let (own, had) = self.tongues()?;
-        let Some(own) = own else { return Ok(Vec::new()) };
-        let mut all: Vec<Language> = had
-            .into_iter()
-            .filter(|had| !had.own && had.code != own)
-            .map(|Had { code, name, .. }| Language { code, name })
-            .collect();
-        if own != MIDDLE {
-            all.extend(self.catalogue().languages.into_iter().filter(|l| l.code == MIDDLE));
-        }
-        Ok(all)
     }
 
     /// Why the files are not coming, if it is not for want of a network.
@@ -161,81 +231,129 @@ impl Client {
         *lock(&self.translator.trouble)
     }
 
-    /// The language letters are turned into. Its files are asked for, through Tor or `direct`, and those of the former one go.
-    pub fn set_tongue(&self, code: Option<&str>, direct: bool) -> Result<()> {
-        let all = self.catalogue();
+    /// The language letters are turned into. The general package of the former one goes, and that of the new one has to be
+    /// asked for.
+    pub fn set_tongue(&self, code: &str) -> Result<()> {
+        self.catalogue().size(MIDDLE, code).ok_or(ClientError::BadInput)?;
         self.db.write(|t| {
-            let mut s: Settings = t.get(m::SETTINGS)?.ok_or(DbError::Damaged)?;
-            let before = std::mem::replace(&mut s.tongue, code.map(str::to_owned));
-            if let Some(before) = before.filter(|before| Some(&**before) != code) {
-                drop_way(t, &way(MIDDLE, &before))?;
-            }
-            if let Some(code) = code.filter(|code| *code != MIDDLE) {
-                want(t, &all, &way(MIDDLE, code), direct)?;
-            }
-            Ok::<_, ClientError>(t.put(m::SETTINGS, &s)?)
-        })?;
-        self.retongue();
-        Ok(())
-    }
-
-    /// Asks for a language of others, through Tor or `direct`.
-    pub fn add_tongue(&self, code: &str, direct: bool) -> Result<()> {
-        let all = self.catalogue();
-        self.db.write(|t| want(t, &all, &way(code, MIDDLE), direct))?;
-        self.retongue();
-        Ok(())
-    }
-
-    /// Its files go, and the chats that had it have none.
-    pub fn remove_tongue(&self, code: &str) -> Result<()> {
-        self.db.write(|t| {
-            for (key, corner) in t.scan::<Corner>(&m::corners())? {
-                if corner.tongue.as_ref().is_some_and(|(tongue, _)| tongue == code) {
-                    t.put(&key, &Corner { tongue: None, ..corner })?;
+            for (key, tongue) in t.scan::<Tongue>(&m::tongues())? {
+                if tongue.way.0 == MIDDLE && tongue.way.1 != code {
+                    drop_way(t, &key, &tongue)?;
                 }
             }
-            drop_way(t, &way(code, MIDDLE))
+            own(t, code)
         })?;
         self.retongue();
-        self.emit(Event::Contacts);
+        Ok(())
+    }
+
+    /// Asks for a language of others, or with English for the general package, through Tor or `direct`. The general package
+    /// comes with the first language if it is not here yet.
+    pub fn take_tongue(&self, code: &str, direct: bool) -> Result<()> {
+        let all = self.catalogue();
+        let (to, had) = self.tongues()?;
+        let to = to.ok_or(ClientError::NoLanguage)?;
+        let general = had.iter().any(|had| had.own);
+        self.db.write(|t| {
+            own(t, &to)?;
+            if code == MIDDLE || !general {
+                want(t, &all, (MIDDLE, &to), direct)?;
+            }
+            if code == MIDDLE { Ok(()) } else { want(t, &all, (code, MIDDLE), direct) }
+        })?;
+        self.retongue();
+        Ok(())
+    }
+
+    /// Its files go; with English these are the files of the general package.
+    pub fn remove_tongue(&self, code: &str) -> Result<()> {
+        self.db.write(|t| {
+            for (key, tongue) in t.scan::<Tongue>(&m::tongues())? {
+                if tongue.way.0 == code {
+                    drop_way(t, &key, &tongue)?;
+                }
+            }
+            Ok::<_, ClientError>(())
+        })?;
+        self.retongue();
         Ok(())
     }
 
     fn retongue(&self) {
-        *lock(&self.translator.trouble) = None;
-        self.translator.asked.notify_one();
+        let translator = &self.translator;
+        (*lock(&translator.trouble), *lock(&translator.detector)) = (None, None);
+        translator.asked.notify_one();
         self.emit(Event::Languages);
     }
 
-    /// The language whose letters are translated in this chat as they come on the screen.
-    pub fn chat_tongue(&self, chat: u32) -> Result<Option<String>> {
+    /// `None`: letters of this chat are translated only by hand.
+    pub fn chat_tongue(&self, chat: u32) -> Result<Option<Heard>> {
         let corner: Option<Corner> = self.db.get(&m::corner(chat))?;
-        Ok(corner.and_then(|corner| corner.tongue).map(|(tongue, _)| tongue))
+        if corner.and_then(|corner| corner.tongue).is_none() {
+            return Ok(None);
+        }
+        let (own, had) = self.tongues()?;
+        let language = match own.zip(self.detector()?) {
+            Some((own, detector)) => self.usual(chat, &detector, &own, &had)?,
+            None => None,
+        };
+        let missing = match need(&had, language.as_deref()) {
+            Need::Files(code) => Some(code),
+            Need::Time | Need::Nothing => None,
+        };
+        Ok(Some(Heard { language, missing }))
     }
 
-    /// The last letters are translated at once, older ones only by hand: looking through a long chat would keep the processor
-    /// busy for minutes.
-    pub fn set_chat_tongue(&self, chat: u32, code: Option<&str>) -> Result<()> {
+    /// From now on letters are translated as they come on the screen. The last ones are translated at once, older ones only by
+    /// hand: looking through a long chat would keep the processor busy for minutes.
+    pub fn set_chat_tongue(&self, chat: u32, on: bool) -> Result<()> {
         let recent = self.messages(chat, RECENT)?;
         let first = recent.iter().map(|msg| msg.seq).min().unwrap_or_default();
-        self.change_corner(chat, |corner| corner.tongue = code.map(|code| (code.into(), first)))?;
+        self.change_corner(chat, |corner| corner.tongue = on.then_some(first))?;
         self.wish(chat, recent.iter().map(|msg| msg.seq));
         Ok(())
     }
 
-    /// These letters are on the screen, the newest are looked at first.
-    pub(crate) fn wish(&self, chat: u32, letters: impl Iterator<Item = u64>) {
-        if let Ok(Some(Corner { tongue: Some((_, first)), .. })) = self.db.get(&m::corner(chat)) {
-            let mut all: Vec<u64> = letters.filter(|seq| *seq >= first).collect();
-            all.sort_unstable();
-            *lock(&self.translator.queue) = (chat, all);
-            self.translator.seen.notify_one();
+    /// The language most of the last letters of the others are in, those in our own left out.
+    fn usual(&self, chat: u32, all: &Detector, own: &str, had: &[Had]) -> Result<Option<String>> {
+        let here = at_hand(own, had);
+        let letters = self.messages(chat, RECENT)?;
+        let texts =
+            letters.iter().rev().filter(|msg| !msg.outgoing).filter_map(|msg| match &msg.body {
+                Body::Text(text) => Some(text.plain()),
+                _ => None,
+            });
+        let mut texts: Vec<String> = texts.take(HEARD).collect();
+        texts.retain(|text| all.guess(text, &here, None).as_deref() != Some(own));
+        Ok(all.common(&texts, &here))
+    }
+
+    /// The person is back in this chat: the same letters are on the screen, and nobody reports them anew.
+    pub(crate) fn wish_again(&self, chat: u32) {
+        let left = std::mem::take(&mut lock(&self.translator.queue).left);
+        for (_, letters) in left.into_iter().filter(|(of, _)| *of == chat) {
+            self.wish(chat, letters.into_iter());
         }
     }
 
-    /// The person wants this letter in their own language. Takes as long as the engine needs.
-    pub fn translate(&self, chat: u32, seq: u64) -> Result<()> {
+    /// These letters are on the screen, the newest are looked at first.
+    pub(crate) fn wish(&self, chat: u32, letters: impl Iterator<Item = u64>) {
+        let corner = self.db.get::<Corner>(&m::corner(chat)).ok().flatten();
+        let first = corner.and_then(|corner| corner.tongue);
+        let mut queue = lock(&self.translator.queue);
+        queue.shown.retain(|(of, _)| *of != chat);
+        queue.letters.retain(|(of, _)| *of != chat);
+        let Some(first) = first else { return };
+        let mut all: Vec<u64> = letters.filter(|seq| *seq >= first).collect();
+        all.sort_unstable();
+        queue.letters.extend(all.iter().map(|seq| (chat, *seq)));
+        queue.shown.push((chat, all));
+        self.translator.seen.notify_one();
+    }
+
+    /// The person wants this letter in their own language. Takes as long as the engine needs. What comes back is the language
+    /// that has to be downloaded first; English stands for the general package.
+    pub fn translate(&self, chat: u32, seq: u64) -> Result<Option<String>> {
         let done = self.turn(chat, seq, true);
         // The engines are to leave the memory some time later.
         self.translator.seen.notify_one();
@@ -255,47 +373,56 @@ impl Client {
         Ok(())
     }
 
-    fn turn(&self, chat: u32, seq: u64, asked: bool) -> Result<()> {
+    fn turn(&self, chat: u32, seq: u64, asked: bool) -> Result<Option<String>> {
         self.shown(chat)?;
         let msg: Message = self.db.get(&m::message(chat, seq))?.ok_or(ClientError::NotFound)?;
-        let Body::Text(text) = &msg.body else { return Ok(()) };
+        let Body::Text(text) = &msg.body else { return Ok(None) };
+        if msg.outgoing || !asked && text.raw().len() > AUTO {
+            return Ok(None);
+        }
         let (own, had) = self.tongues()?;
-        let (own, usual) = (own.ok_or(ClientError::NoLanguage)?, self.chat_tongue(chat)?);
-        let done =
-            |t: &Translation| t.to == own && (t.text.is_some() || Some(&t.from) == usual.as_ref());
-        let long = text.raw().len() > AUTO;
-        if msg.outgoing || !asked && (long || msg.translation.as_ref().is_some_and(done)) {
-            return Ok(());
+        let before = msg.translation.as_ref().filter(|t| Some(&t.to) == own.as_ref());
+        if before.is_some_and(|t| t.text.is_some()) {
+            if asked {
+                self.show_original(chat, seq, false)?;
+            }
+            return Ok(None);
         }
-        if asked && msg.translation.as_ref().is_some_and(|t| t.text.is_some() && t.to == own) {
-            return self.show_original(chat, seq, false);
-        }
+        let lacks = |from: Option<&str>| match need(&had, from) {
+            Need::Nothing => Ok(None),
+            Need::Time => Err(ClientError::Coming),
+            Need::Files(code) => Ok(Some(code)),
+        };
+        let (Some(own), None) = (&own, lacks(None)?) else { return Ok(Some(MIDDLE.into())) };
+        let detector = self.detector()?.ok_or(ClientError::Coming)?;
         let parts = parts(text);
         let words = parts.iter().filter(|part| part.words).map(Piece::plain);
         let words = words.collect::<Vec<_>>().join(" ");
-        let others: Vec<&str> =
-            had.iter().filter(|had| !had.own && had.ready).map(|had| &*had.code).collect();
-        let usual = usual.filter(|code| code == MIDDLE || others.contains(&&**code));
-        let from = guess(&words, &own, usual.as_deref(), &others);
-        if asked && from.is_none() {
-            return Err(ClientError::NoLanguage);
+        let usual = self.usual(chat, &detector, own, &had)?;
+        let from = detector.guess(&words, &at_hand(own, &had), usual.as_deref());
+        let from = from.filter(|from| from != own).ok_or(ClientError::NoLanguage)?;
+        // It has been tried already, and nothing came of it.
+        if !asked && before.is_some_and(|t| t.from == from) {
+            return Ok(None);
         }
-        let still = || asked || lock(&self.translator.queue).0 == chat;
-        let made = match from {
-            Some(from) => match self.render(&parts, from, &own, asked, still)? {
-                Some(made) => Some(made).filter(|made| made.plain() != text.plain()),
-                None => return Ok(()),
-            },
-            None => None,
-        };
-        let from = from.or(usual.as_deref()).unwrap_or_default().to_owned();
+        if let Some(code) = lacks(Some(&from))? {
+            return Ok(Some(code));
+        }
+        let translator = &self.translator;
+        let still = || !translator.over.load(Ordering::Relaxed) && (asked || translator.sees(chat));
+        let Some(made) = self.render(&parts, &from, own, asked, &still)? else { return Ok(None) };
+        let made = Some(made).filter(|made| made.plain() != text.plain());
         let shows = made.is_some();
-        let translation = Translation { from, to: own, text: made, original: false };
+        let translation = Translation { from, to: own.clone(), text: made, original: false };
         self.shown(chat)?;
         self.db.write(|t| {
             // It may have been deleted or have disappeared.
             let key = m::message(chat, seq);
             let now: Message = t.get(&key)?.ok_or(ClientError::NotFound)?;
+            // Translated by hand and by itself at once: the person may have looked at the first and gone back to the original.
+            if now.translation != msg.translation {
+                return Ok(());
+            }
             let translation = Some(translation);
             Ok::<_, ClientError>(t.put(&key, &Message { translation, ..now })?)
         })?;
@@ -304,7 +431,7 @@ impl Client {
         } else if asked {
             return Err(ClientError::NoLanguage);
         }
-        Ok(())
+        Ok(None)
     }
 
     /// `None`: nobody waits for it any more. What is too much work and was not asked for comes back as it is.
@@ -314,44 +441,60 @@ impl Client {
         from: &str,
         own: &str,
         asked: bool,
-        still: impl Fn() -> bool,
+        still: &dyn Fn() -> bool,
     ) -> Result<Option<Styled>> {
         let ways = [(from, MIDDLE), (MIDDLE, own)].into_iter().filter(|(from, to)| from != to);
-        let ways: Vec<String> = ways.map(|(from, to)| way(from, to)).collect();
+        let names: Vec<String> = ways.clone().map(|(from, to)| way(from, to)).collect();
         let mut engines = lock(&self.translator.engines);
-        for way in &ways {
-            if !engines.iter().any(|engine| engine.0 == *way) {
-                if engines.len() >= WAYS
-                    && let Some(old) = engines.iter().position(|(old, _)| !ways.contains(old))
+        for ((from, to), name) in ways.zip(&names) {
+            if !engines.all.iter().any(|engine| engine.0 == *name) {
+                if engines.all.len() >= WAYS
+                    && let Some(old) = engines.all.iter().position(|(old, _)| !names.contains(old))
                 {
-                    engines.remove(old);
+                    engines.all.remove(old);
                 }
-                let engine = self.engine(way)?;
-                engines.push((way.clone(), engine));
+                let engine = self.engine(from, to)?;
+                engines.all.push((name.clone(), engine));
+                engines.used = Some(Instant::now());
             }
         }
-        let (mut out, mut work) = (Vec::new(), vec![0; ways.len()]);
-        for part in parts {
+        let plain =
+            |part: &Piece| if part.words { part.plain().trim().to_owned() } else { String::new() };
+        let mut lines: Vec<String> = parts.iter().map(plain).collect();
+        for name in &names {
+            let (_, engine) =
+                engines.all.iter().find(|engine| engine.0 == *name).ok_or(ClientError::Internal)?;
+            let full = || lines.iter().filter(|line| !line.is_empty());
+            // All of it is counted before anything is done.
+            if !asked && full().map(|line| engine.cost(line)).fold(0, usize::saturating_add) > WORK
+            {
+                return Ok(Some(parts.iter().flat_map(|part| part.letters.clone()).collect()));
+            }
+            let mut next = Vec::new();
+            for line in &lines {
+                let made = if line.is_empty() {
+                    Ok(Some(String::new()))
+                } else {
+                    engine.translate(line, still)
+                };
+                match made {
+                    Ok(Some(made)) => next.push(made),
+                    Ok(None) => return Ok(None),
+                    Err(Broken) => {
+                        engines.all.clear();
+                        return Err(ClientError::Internal);
+                    }
+                }
+            }
+            lines = next;
+        }
+        engines.used = Some(Instant::now());
+        drop(engines);
+        let mut out = Vec::new();
+        for (part, line) in parts.iter().zip(&lines) {
             if !part.words {
                 out.extend(&part.letters);
                 continue;
-            }
-            let plain = part.plain();
-            let mut line = plain.trim().to_owned();
-            for (way, work) in ways.iter().zip(&mut work) {
-                if !still() {
-                    return Ok(None);
-                }
-                let engine = engines.iter().find(|engine| engine.0 == *way);
-                *work += engine.map_or(0, |(_, engine)| engine.cost(&line));
-                if !asked && *work > WORK {
-                    return Ok(Some(parts.iter().flat_map(|part| part.letters.clone()).collect()));
-                }
-                let Some(next) = engine.and_then(|(_, engine)| engine.translate(&line)) else {
-                    engines.clear();
-                    return Err(ClientError::Internal);
-                };
-                line = next;
             }
             let blanks = |c: &(char, Style)| c.0.is_whitespace();
             let (style, letters) = (part.style(), &part.letters);
@@ -363,28 +506,67 @@ impl Client {
         Ok(Some(out.into_iter().collect()))
     }
 
-    /// Reads and compares every file each time: nothing but what was listed ever gets to the parsers of the engine.
-    fn engine(&self, way: &str) -> Result<Engine> {
-        let key = m::tongue(way.as_bytes());
-        let tongue: Tongue = self.db.get(&key)?.ok_or(ClientError::NoLanguage)?;
-        if !tongue.ready() {
-            return Err(ClientError::NoLanguage);
-        }
-        let mut all = Vec::new();
-        for part in &tongue.files {
-            let file = self.read_part(part.blob, 0, part.file.size, |_| true)?;
-            let mut hash = Sha256::default();
-            hash.update(&file);
-            if hash.finish() != part.file.hash {
-                // It comes once more.
-                self.db.write(|t| again(t, &key, part.blob))?;
-                self.retongue();
-                return Err(ClientError::NoLanguage);
-            }
-            all.push((part.file.kind, file));
-        }
+    fn engine(&self, from: &str, to: &str) -> Result<Engine> {
+        let all = self.open_way(from, to, |kind| kind != Kind::Detector)?;
         Engine::open(&all).ok_or(ClientError::Internal)
     }
+
+    /// `None`: the general package is not here yet. It takes a megabyte of memory and stays there.
+    fn detector(&self) -> Result<Option<Arc<Detector>>> {
+        let mut kept = lock(&self.translator.detector);
+        if kept.is_none() {
+            let (own, had) = self.tongues()?;
+            let Some(own) = own.filter(|_| had.iter().any(|had| had.own && had.ready)) else {
+                return Ok(None);
+            };
+            let all = self.open_way(MIDDLE, &own, |kind| kind == Kind::Detector)?;
+            let codes =
+                self.catalogue().languages.into_iter().map(|language| language.code).collect();
+            let found = all.first().and_then(|(_, file)| Detector::open(file, codes));
+            *kept = Some(Arc::new(found.ok_or(ClientError::Internal)?));
+        }
+        Ok(kept.clone())
+    }
+
+    /// Reads and compares every file each time: nothing but what was listed ever gets to the parsers.
+    fn open_way(
+        &self,
+        from: &str,
+        to: &str,
+        of: impl Fn(Kind) -> bool,
+    ) -> Result<Vec<(Kind, Vec<u8>)>> {
+        let key = m::tongue(&self.db.name(way(from, to).as_bytes())?);
+        let tongue: Tongue = self.db.get(&key)?.ok_or(ClientError::NoLanguage)?;
+        if !tongue.ready() {
+            return Err(ClientError::Coming);
+        }
+        let mut all = Vec::new();
+        for part in tongue.files.iter().filter(|part| of(part.file.kind)) {
+            let file = match self.read_part(part.blob, 0, part.file.size, |_| true) {
+                Err(ClientError::Db(DbError::Damaged)) => None,
+                file => Some(file?),
+            };
+            let same = |file: &Vec<u8>| {
+                let mut hash = Sha256::default();
+                hash.update(file);
+                hash.finish() == part.file.hash
+            };
+            let Some(file) = file.filter(same) else {
+                // It comes once more.
+                self.db.write(|t| again(t, &key, part.blob))?;
+                self.translator.asked.notify_one();
+                self.emit(Event::Languages);
+                return Err(ClientError::Coming);
+            };
+            all.push((part.file.kind, file));
+        }
+        Ok(all)
+    }
+}
+
+/// What the person has or is getting, and with it their own language and English.
+fn at_hand<'a>(own: &'a str, had: &'a [Had]) -> Vec<&'a str> {
+    had.iter().map(|had| &*had.code).chain([own, MIDDLE]).collect()
 }
 
 impl Tongue {
@@ -393,14 +575,21 @@ impl Tongue {
     }
 }
 
+/// From the first download on the language stays the same, whatever the system speaks later.
+fn own(t: &mut Tx<'_>, code: &str) -> Result<()> {
+    let s: Settings = t.get(m::SETTINGS)?.ok_or(DbError::Damaged)?;
+    Ok(t.put(m::SETTINGS, &Settings { tongue: Some(code.into()), ..s })?)
+}
+
 /// Asks for the files of a way. What is here already stays, and the rest comes as it was said last.
-fn want(t: &mut Tx<'_>, all: &Catalogue, way: &str, direct: bool) -> Result<()> {
-    let key = m::tongue(way.as_bytes());
+fn want(t: &mut Tx<'_>, all: &Catalogue, (from, to): (&str, &str), direct: bool) -> Result<()> {
+    // Which languages a person reads is nobody's business, and keys lie in the database as they are.
+    let key = m::tongue(&t.name(way(from, to).as_bytes())?);
     if let Some(tongue) = t.get::<Tongue>(&key)? {
         return Ok(t.put(&key, &Tongue { direct, ..tongue })?);
     }
     let mut files = Vec::new();
-    for file in all.files(way) {
+    for file in all.files(from, to) {
         let blob = t.next(m::COUNTER)?;
         files::create(t, blob, Blob::default(), false)?;
         files.push(Part { file: file.clone(), blob, whole: false });
@@ -408,15 +597,14 @@ fn want(t: &mut Tx<'_>, all: &Catalogue, way: &str, direct: bool) -> Result<()> 
     if files.is_empty() {
         return Err(ClientError::BadInput);
     }
-    Ok(t.put(&key, &Tongue { files, direct })?)
+    Ok(t.put(&key, &Tongue { way: (from.into(), to.into()), files, direct })?)
 }
 
-fn drop_way(t: &mut Tx<'_>, way: &str) -> Result<()> {
-    let key = m::tongue(way.as_bytes());
-    for part in t.get::<Tongue>(&key)?.into_iter().flat_map(|tongue| tongue.files) {
+fn drop_way(t: &mut Tx<'_>, key: &[u8], tongue: &Tongue) -> Result<()> {
+    for part in &tongue.files {
         files::drop_blob(t, part.blob)?;
     }
-    Ok(t.del(&key)?)
+    Ok(t.del(key)?)
 }
 
 /// What the files brought was something else.
@@ -429,13 +617,11 @@ fn again(t: &mut Tx<'_>, key: &[u8], blob: u64) -> Result<()> {
 
 /// A copy has no place for hundreds of megabytes that can be had again, and nobody was asked about downloading on the other device.
 pub(crate) fn strip(t: &mut Tx<'_>) -> Result<()> {
-    for key in t.keys(&m::tongues())? {
-        let way = String::from_utf8_lossy(key.get(1..).unwrap_or_default()).into_owned();
-        drop_way(t, &way)?;
+    for (key, tongue) in t.scan::<Tongue>(&m::tongues())? {
+        drop_way(t, &key, &tongue)?;
     }
-    let mut s: Settings = t.get(m::SETTINGS)?.ok_or(DbError::Damaged)?;
-    s.tongue = None;
-    Ok(t.put(m::SETTINGS, &s)?)
+    let s: Settings = t.get(m::SETTINGS)?.ok_or(DbError::Damaged)?;
+    Ok(t.put(m::SETTINGS, &Settings { tongue: None, ..s })?)
 }
 
 /// A piece of a letter that goes through the engine, or one that stays as it is.
@@ -495,74 +681,104 @@ async fn work(client: &Arc<Client>) {
     struct Over<'a>(&'a Translator);
     impl Drop for Over<'_> {
         fn drop(&mut self) {
+            self.0.over.store(true, Ordering::Relaxed);
             self.0.rest();
         }
     }
     let translator = &client.translator;
+    translator.over.store(false, Ordering::Relaxed);
     let _over = Over(translator);
     loop {
-        let empty = translator.engines.try_lock().is_ok_and(|engines| engines.is_empty());
-        let seen = translator.seen.notified();
-        if empty {
-            seen.await;
-        } else if tokio::time::timeout(IDLE, seen).await.is_err() {
-            translator.engines.try_lock().iter_mut().for_each(|engines| engines.clear());
-            continue;
-        }
-        while let Some((chat, seq)) = translator.next() {
+        // While a letter is being translated by hand the lock is taken.
+        let used = translator.engines.try_lock().map_or(Some(Instant::now()), |mut engines| {
+            if engines.used.is_some_and(|used| used.elapsed() >= IDLE) {
+                *engines = Engines::default();
+            }
+            engines.used
+        });
+        if let Some((chat, seq)) = translator.next() {
             let client = client.clone();
             // A letter that cannot be translated stays as it is.
             let _ = tokio::task::spawn_blocking(move || client.turn(chat, seq, false)).await;
+            continue;
+        }
+        let seen = translator.seen.notified();
+        match used {
+            None => seen.await,
+            Some(used) => _ = tokio::time::timeout_at(used + IDLE, seen).await,
         }
     }
 }
 
 async fn download(client: &Arc<Client>) {
     let mut state = client.net.state();
-    let mut pause = PAUSES.0;
-    // The way that has just failed: a file that comes the other way need not wait for it.
-    let mut failed = None;
+    // Files that have failed: when each is asked for again, and how long it waits after the next failure.
+    let mut later = HashMap::<u64, (Instant, Duration)>::new();
     let translator = &client.translator;
     let _ = renew(client);
     loop {
-        let all = client.db.scan::<Tongue>(&m::tongues()).unwrap_or_default();
-        let mut all: Vec<_> = all.into_iter().filter(|(_, tongue)| !tongue.ready()).collect();
-        all.sort_by_key(|(_, tongue)| Some(tongue.direct) == failed);
+        let mut all = client.db.scan::<Tongue>(&m::tongues()).unwrap_or_default();
+        // Without the general package the others are of no use.
+        all.sort_by_key(|(_, tongue)| tongue.way.0 != MIDDLE);
         let now = *state.borrow_and_update();
-        let next = all.into_iter().find_map(|(key, tongue)| {
-            let open = match now {
-                State::Ready => true,
-                State::Off | State::Offline => false,
-                State::Starting(_) | State::Blocked => tongue.direct,
-            };
-            let part = tongue.files.into_iter().find(|part| open && !part.whole)?;
-            Some((key, part, tongue.direct))
-        });
-        let Some((key, part, direct)) = next else {
+        let open = |direct: bool| match now {
+            State::Ready => true,
+            State::Off | State::Offline => false,
+            State::Starting(_) | State::Blocked => direct,
+        };
+        let all =
+            all.into_iter().filter(|(_, tongue)| open(tongue.direct)).flat_map(|(key, tongue)| {
+                let files = tongue.files.into_iter().filter(|part| !part.whole);
+                files.map(move |part| (key.clone(), part, tongue.direct))
+            });
+        let time = |part: &Part| later.get(&part.blob).map(|(time, _)| *time);
+        let Some((key, part, direct)) = all.min_by_key(|(_, part, _)| time(part)) else {
             tokio::select! {
-                () = translator.asked.notified() => {}
+                () = translator.asked.notified() => later.clear(),
                 changed = state.changed() => if changed.is_err() { return },
             }
             continue;
         };
-        let done = tokio::select! {
-            done = take(client, &key, &part, direct) => done,
-            // It may have to come another way now, and goes on from where it is.
-            () = translator.asked.notified() => continue,
-        };
-        let Err(e) = done else {
-            (*lock(&translator.trouble), pause, failed) = (None, PAUSES.0, None);
-            client.emit(Event::Languages);
+        if let Some(time) = time(&part).filter(|time| *time > Instant::now()) {
+            tokio::select! {
+                () = translator.asked.notified() => later.clear(),
+                () = tokio::time::sleep_until(time) => {}
+                changed = state.changed() => match changed {
+                    Ok(()) if *state.borrow() == State::Ready => later.clear(),
+                    Ok(()) => {}
+                    Err(_) => return,
+                },
+            }
             continue;
-        };
-        failed = Some(direct);
-        if e != ClientError::NoNetwork {
-            *lock(&translator.trouble) = Some(e);
-            client.emit(Event::Languages);
         }
-        tokio::select! {
-            () = tokio::time::sleep(pause) => pause = (2 * pause).min(PAUSES.1),
-            () = translator.asked.notified() => pause = PAUSES.0,
+        let done = tokio::select! {
+            biased;
+            // It may have to come another way now, and goes on from where it is.
+            () = translator.asked.notified() => {
+                later.clear();
+                continue;
+            }
+            done = take(client, &key, &part, direct) => done,
+        };
+        match done {
+            Ok(()) => {
+                later.remove(&part.blob);
+                *lock(&translator.trouble) = None;
+                client.emit(Event::Languages);
+                // Letters that are on the screen may have been waiting for it.
+                let shown = lock(&translator.queue).shown.clone();
+                for (chat, letters) in shown {
+                    client.wish(chat, letters.into_iter());
+                }
+            }
+            Err(e) => {
+                let pause = later.get(&part.blob).map_or(PAUSES.0, |(_, pause)| *pause);
+                later.insert(part.blob, (Instant::now() + pause, (2 * pause).min(PAUSES.1)));
+                if e != ClientError::NoNetwork {
+                    *lock(&translator.trouble) = Some(e);
+                    client.emit(Event::Languages);
+                }
+            }
         }
     }
 }
@@ -572,13 +788,13 @@ fn renew(client: &Client) -> Result<()> {
     let all = client.catalogue();
     client.db.write(|t| {
         for (key, tongue) in t.scan::<Tongue>(&m::tongues())? {
-            let way = String::from_utf8_lossy(key.get(1..).unwrap_or_default()).into_owned();
-            let now = all.files(&way);
+            let (from, to) = &tongue.way;
+            let now = all.files(from, to);
             let same = tongue.files.iter().map(|part| &part.file).eq(now.iter().copied());
             if !tongue.ready() && !same {
-                drop_way(t, &way)?;
+                drop_way(t, &key, &tongue)?;
                 if !now.is_empty() {
-                    want(t, &all, &way, tongue.direct)?;
+                    want(t, &all, (from, to), tongue.direct)?;
                 }
             }
         }
@@ -600,7 +816,9 @@ async fn take(client: &Client, key: &[u8], part: &Part, direct: bool) -> Result<
             }
             rest = web::rest(&client.net, (SITE, direct), &path, at, size).await;
         }
-        let mut rest = rest.map_err(|_| ClientError::NoNetwork)?;
+        let refused = |e: std::io::Error| e.kind() == std::io::ErrorKind::InvalidData;
+        let mut rest = rest
+            .map_err(|e| if refused(e) { ClientError::Refused } else { ClientError::NoNetwork })?;
         while at < size {
             let most = PORTION.min((size - at) as usize);
             let mut some = Vec::with_capacity(most);
@@ -624,7 +842,11 @@ async fn take(client: &Client, key: &[u8], part: &Part, direct: bool) -> Result<
     let mut hash = Sha256::default();
     let mut at = 0;
     while at < size {
-        let some = client.read_part(blob, at, PORTION as u32, |_| true)?;
+        let some = match client.read_part(blob, at, PORTION as u32, |_| true) {
+            // The disk has lost it: then it is as if something else had come.
+            Err(ClientError::Db(DbError::Damaged)) => break,
+            some => some?,
+        };
         hash.update(&some);
         at += some.len() as u32;
         tokio::task::yield_now().await;
@@ -643,8 +865,6 @@ async fn take(client: &Client, key: &[u8], part: &Part, direct: bool) -> Result<
 
 #[cfg(test)]
 mod tests {
-    use std::time::Instant;
-
     use super::*;
     use crate::styled::{BOLD, Run};
     use crate::testkit::{Dir, carry, friends, people, read, setup};
@@ -667,9 +887,9 @@ mod tests {
     /// Two who know each other. The first one speaks Russian and has Czech and German.
     async fn learned(name: &str) -> (Dir, Arc<Client>, Arc<Client>, tokio::task::JoinHandle<()>) {
         let (dir, a, b) = friends(name);
-        a.set_tongue(Some("ru"), false).unwrap();
-        a.add_tongue("cs", false).unwrap();
-        a.add_tongue("de", false).unwrap();
+        a.speaks(vec!["ru_RU".into()]);
+        a.take_tongue("cs", false).unwrap();
+        a.take_tongue("de", false).unwrap();
         let running = a.clone();
         let run = tokio::spawn(async move { running.run().await });
         until("the languages", || here(&a)).await;
@@ -690,48 +910,70 @@ mod tests {
         let a = all.pop().unwrap();
         let offers = a.languages();
         let offer = |code: &str| offers.iter().find(|offer| offer.code == code).unwrap().clone();
-        assert_eq!((offer("en").read, offer("en").own), (Some(0), Some(0)));
+        assert!(offer("en").read == Some(0) && offer("en").own < Some(2000));
         assert_eq!(offer("cs").name, "Čeština");
-        assert!(offer("cs").read > Some(500_000) && offers.len() == 4);
-        assert_eq!(a.tongues().unwrap(), (None, vec![]));
-        assert_eq!(a.add_tongue("xx", false).err(), Some(ClientError::BadInput));
-        assert_eq!(a.set_tongue(Some("xx"), false).err(), Some(ClientError::BadInput));
+        assert!(offer("cs").read == Some(600_000) && offers.len() == 4);
+        assert!(offer("ru").own > Some(600_000));
 
-        // The site breaks off halfway each time, and what has come stays.
+        // Nobody translates into Kazakh, and many of those who speak it know Russian. A language of the system goes first.
+        assert_eq!(a.tongues().unwrap(), (None, vec![]));
+        a.speaks(vec!["kk_KZ.UTF-8".into(), "de_DE".into()]);
+        assert_eq!(
+            (a.tongues().unwrap(), a.near_tongues()),
+            ((None, vec![]), vec!["de".into(), "ru".into(), "en".into()])
+        );
+        assert_eq!(a.take_tongue("cs", false).err(), Some(ClientError::NoLanguage));
+        assert_eq!(a.set_tongue("xx").err(), Some(ClientError::BadInput));
+        a.set_tongue("de").unwrap();
+        assert_eq!(a.tongues().unwrap(), (Some("de".into()), vec![]));
+        a.db.write(strip).unwrap();
+        a.speaks(vec!["ru".into()]);
+        assert_eq!(a.tongues().unwrap(), (Some("ru".into()), vec![]));
+        assert_eq!(a.take_tongue("xx", false).err(), Some(ClientError::BadInput));
+        assert_eq!(a.tongues().unwrap().1, vec![]);
+
+        // The site breaks off halfway each time, and what has come stays. The general package comes with the first language.
         std::fs::write(dir.0.join("net/broken"), "").unwrap();
-        a.set_tongue(Some("ru"), false).unwrap();
+        a.take_tongue("cs", false).unwrap();
         let running = a.clone();
         let run = tokio::spawn(async move { running.run().await });
-        let half = until("a half", || a.tongues().unwrap().1.pop().filter(|had| had.got > 0)).await;
-        assert!(half.own && !half.ready && half.got < half.size && half.size == 600_000);
+        let general = || a.tongues().unwrap().1.remove(0);
+        let half = until("a half", || Some(general()).filter(|had| had.got > 300_000)).await;
+        assert!(half.own && !half.ready && half.got < half.size && half.code == "ru");
         assert_eq!(a.tongue_trouble(), None, "no network is no trouble");
         std::fs::remove_file(dir.0.join("net/broken")).unwrap();
-        a.add_tongue("cs", false).unwrap();
+        a.take_tongue(MIDDLE, false).unwrap();
         let had = until("both", || here(&a)).await;
         let known = |had: &Had| (had.code.clone(), had.own, had.got == had.size);
         let known: Vec<_> = had.iter().map(known).collect();
         assert_eq!(known, [("ru".into(), true, true), ("cs".into(), false, true)]);
+        // Nobody reads in a locked database which languages these are.
+        for key in a.db.write(|t| t.keys(&m::tongues())).unwrap() {
+            assert!(
+                !key.windows(2).any(|two| [b"ru", b"cs", b"en"].contains(&two.try_into().unwrap()))
+            );
+        }
 
         // Nobody gets to the site through Tor. What had been asked for so comes directly as soon as the person wants it.
         std::fs::write(dir.0.join("net/walled"), "").unwrap();
-        a.add_tongue("de", false).unwrap();
-        tokio::time::sleep(Duration::from_millis(200)).await;
+        a.take_tongue("de", false).unwrap();
+        until("a refusal", || a.tongue_trouble().filter(|e| *e == ClientError::Refused)).await;
         let german = || a.tongues().unwrap().1.into_iter().find(|had| had.code == "de").unwrap();
-        assert!(german().got == 0 && !german().direct);
-        a.add_tongue("de", true).unwrap();
+        assert!(german().got == 0 && !german().direct && !general().direct);
+        a.take_tongue("de", true).unwrap();
         until("past Tor", || german().ready.then_some(())).await;
-        assert!(german().direct);
+        assert!(german().direct && !general().direct);
         std::fs::remove_file(dir.0.join("net/walled")).unwrap();
         a.remove_tongue("de").unwrap();
 
         // Something else came in place of the file: it is never used.
         std::fs::write(dir.0.join("net/spoiled"), "").unwrap();
-        a.add_tongue("de", false).unwrap();
+        a.take_tongue("de", false).unwrap();
         until("the trouble", || a.tongue_trouble().filter(|e| *e == ClientError::BadLanguage))
             .await;
         assert!(german().got == 0 && !german().ready);
         std::fs::remove_file(dir.0.join("net/spoiled")).unwrap();
-        a.add_tongue("de", false).unwrap();
+        a.take_tongue("de", false).unwrap();
         until("German", || here(&a)).await;
         assert_eq!(a.tongue_trouble(), None);
 
@@ -739,14 +981,37 @@ mod tests {
         let copy = dir.0.join("copy");
         a.export_backup(&copy).unwrap();
         assert!(std::fs::metadata(&copy).unwrap().len() < 300_000);
-        a.set_tongue(Some("en"), false).unwrap();
-        a.remove_tongue("cs").unwrap();
-        a.remove_tongue("de").unwrap();
+        a.set_tongue("en").unwrap();
+        let codes = || a.tongues().unwrap().1.into_iter().map(|had| had.code).collect::<Vec<_>>();
+        assert_eq!(codes(), ["de", "cs"], "the package into Russian has gone");
+        a.take_tongue(MIDDLE, false).unwrap();
+        until("the detector alone", || here(&a)).await;
+        assert!(general().own && general().code == "en" && general().size < 2000);
+        for code in ["cs", "de", MIDDLE] {
+            a.remove_tongue(code).unwrap();
+        }
         assert_eq!(a.tongues().unwrap(), (Some("en".into()), vec![]));
-        a.set_tongue(None, false).unwrap();
         for left in [m::tongues(), m::blobs(), vec![b'a']] {
             assert!(a.db.write(|t| t.keys(&left)).unwrap().is_empty());
         }
+        run.abort();
+    }
+
+    /// A file that does not come does not hold up the others.
+    #[tokio::test]
+    async fn one_bad_file_is_not_waited_for() {
+        let (dir, a, _) = setup("bad file");
+        a.speaks(vec!["ru".into()]);
+        a.take_tongue("cs", false).unwrap();
+        std::fs::write(dir.0.join("net/no cs en"), "").unwrap();
+        a.take_tongue("de", false).unwrap();
+        let running = a.clone();
+        let run = tokio::spawn(async move { running.run().await });
+        until("German", || {
+            a.tongues().unwrap().1.into_iter().find(|had| had.code == "de" && had.ready)
+        })
+        .await;
+        until("Czech is asked for again", || a.tongue_trouble()).await;
         run.abort();
     }
 
@@ -757,15 +1022,16 @@ mod tests {
             b.send_text(1, text.clone()).unwrap();
             carry(&b, &a);
         };
+        let quiet = || tokio::time::sleep(Duration::from_millis(100));
         say(&"Ahoj, jak se máš?".into());
         // Nothing was asked for yet.
         read(&a, 1, u64::MAX);
-        tokio::time::sleep(Duration::from_millis(100)).await;
-        assert_eq!(last(&a).translation, None);
+        quiet().await;
+        assert_eq!((last(&a).translation, a.chat_tongue(1).unwrap()), (None, None));
 
         // By hand.
         let (seq, oldest) = (last(&a).seq, a.messages(1, 1).unwrap()[0].seq);
-        a.translate(1, seq).unwrap();
+        assert_eq!(a.translate(1, seq).unwrap(), None);
         assert_eq!(shown(&a).unwrap(), "Привет, как дела?");
         a.show_original(1, seq, true).unwrap();
         assert!(shown(&a).is_none() && last(&a).translation.is_some());
@@ -773,10 +1039,11 @@ mod tests {
         assert_eq!(shown(&a).unwrap(), "Привет, как дела?");
         assert_eq!(a.show_original(1, seq + 9, true).err(), Some(ClientError::NotFound));
 
-        // The chat has a language: what was there before is translated too, and then whatever is shown.
+        // Switched on in the chat: what was there before is translated too, and then whatever is shown.
         say(&"Uvidíme se večer".into());
-        a.set_chat_tongue(1, Some("cs")).unwrap();
-        assert_eq!(a.chat_tongue(1).unwrap().as_deref(), Some("cs"));
+        a.set_chat_tongue(1, true).unwrap();
+        let heard = a.chat_tongue(1).unwrap().unwrap();
+        assert_eq!((heard.language.as_deref(), heard.missing), (Some("cs"), None));
         assert_eq!(until("the last one", || shown(&a)).await, "Увидимся вечером");
         let words = "Tady je mapa: https://a.org/x 👍🏽\nHeslo je tajemství";
         let hidden = words.find("tajemství").unwrap();
@@ -789,67 +1056,171 @@ mod tests {
         assert_eq!(made.plain(), "Вот карта: https://a.org/x 👍🏽\nПароль — секрет");
         assert!(made.veiled().ends_with("Пароль — ▒▒▒▒▒▒"));
         assert_eq!(made.runs()[0].style, BOLD);
-        // English needs nothing more, and is told from Czech even where Czech is usual.
-        let codes = |all: Vec<Language>| all.into_iter().map(|l| l.code).collect::<Vec<_>>();
-        assert_eq!(codes(a.readable().unwrap()), ["de", "cs", "en"]);
         let links = msg.links();
         assert_eq!((links.len(), &*links[0].address), (1, "https://a.org/x"));
 
-        // What was further up when the chat got its language stays as it is, though it comes on the screen.
-        let original = |msg: &mut Message| msg.translation = None;
+        // What was further up when it was switched on stays as it is, though it comes on the screen.
         a.db.write::<_, DbError>(|t| {
             let (key, corner) = (m::message(1, oldest), m::corner(1));
-            let mut msg: Message = t.get(&key)?.unwrap();
-            original(&mut msg);
-            t.put(&key, &msg)?;
+            let msg: Message = t.get(&key)?.unwrap();
+            t.put(&key, &Message { translation: None, ..msg })?;
             let now: Corner = t.get(&corner)?.unwrap();
-            t.put(&corner, &Corner { tongue: Some(("cs".into(), oldest + 1)), ..now })
+            t.put(&corner, &Corner { tongue: Some(oldest + 1), ..now })
         })
         .unwrap();
         a.wish(1, [oldest].into_iter());
-        assert!(lock(&a.translator.queue).1.is_empty());
+        assert!(lock(&a.translator.queue).letters.is_empty());
 
-        // Ours, in our language, of another alphabet, and without words: nothing happens, and it is not tried again.
+        // In our language, in none that we have, and without words: nothing happens.
         for text in ["Привет, что нового?", "שלום", "👍 12:30"] {
             say(&text.into());
             read(&a, 1, u64::MAX);
-            let done = until("looked at", || last(&a).translation).await;
-            assert_eq!(done.text, None, "{text}");
+            quiet().await;
             let seq = last(&a).seq;
             assert_eq!(a.translate(1, seq).err(), Some(ClientError::NoLanguage), "{text}");
+            assert_eq!(last(&a).translation, None);
         }
         a.send_text(1, "Ahoj, jak se máš?").unwrap();
         read(&a, 1, u64::MAX);
-        a.set_chat_tongue(1, Some("en")).unwrap();
+        // English needs no more than the general package.
         say(&"See you tonight".into());
         read(&a, 1, u64::MAX);
         assert_eq!(until("English", || shown(&a)).await, "Увидимся вечером");
-        a.set_chat_tongue(1, Some("cs")).unwrap();
         // A very long letter waits for the person.
         say(&"Uvidíme se večer. ".repeat(300).into());
         read(&a, 1, u64::MAX);
-        tokio::time::sleep(Duration::from_millis(100)).await;
+        quiet().await;
         let left = a.messages(1, 3).unwrap().into_iter().filter(|m| m.translation.is_none());
         assert_eq!(left.map(|m| m.outgoing).collect::<Vec<_>>(), [true, false]);
         a.translate(1, last(&a).seq).unwrap();
         assert!(shown(&a).is_some());
 
-        // So does a shorter one that would take as long.
-        say(&"a ".repeat(WORK + 1).into());
-        read(&a, 1, u64::MAX);
+        run.abort();
+    }
+
+    /// The language of a chat is chosen while it is still being downloaded: its letters wait for it and are not taken for English.
+    #[tokio::test]
+    async fn letters_wait_for_a_language_on_its_way() {
+        let (dir, a, b) = friends("wait");
+        b.send_text(1, "Ahoj, jak se máš?").unwrap();
+        carry(&b, &a);
+        let seq = last(&a).seq;
+        // Without the general package nobody can tell the language.
+        let missing = || a.chat_tongue(1).unwrap().unwrap().missing;
+        assert_eq!(a.translate(1, seq).unwrap().as_deref(), Some(MIDDLE));
+        a.speaks(vec!["ru".into()]);
+        assert_eq!(a.translate(1, seq).unwrap().as_deref(), Some(MIDDLE));
+        a.set_chat_tongue(1, true).unwrap();
+        assert_eq!(missing().as_deref(), Some(MIDDLE));
+        a.take_tongue(MIDDLE, false).unwrap();
+        assert_eq!(a.translate(1, seq).err(), Some(ClientError::Coming));
+        let running = a.clone();
+        let run = tokio::spawn(async move { running.run().await });
+        until("our own", || here(&a)).await;
+        // Now it is known what is missing, and nothing has been translated from another language instead.
+        assert_eq!(missing().as_deref(), Some("cs"));
+        assert_eq!(a.translate(1, seq).unwrap().as_deref(), Some("cs"));
+        std::fs::write(dir.0.join("net/walled"), "").unwrap();
+        a.take_tongue("cs", false).unwrap();
+        assert_eq!(a.translate(1, seq).err(), Some(ClientError::Coming));
+        assert_eq!((missing(), last(&a).translation), (None, None));
+        // It comes, and nobody has to touch anything.
+        std::fs::remove_file(dir.0.join("net/walled")).unwrap();
+        a.take_tongue("cs", false).unwrap();
+        assert_eq!(until("translated", || shown(&a)).await, "Привет, как дела?");
+
+        // A letter given up for its work is not begun again each time it is seen.
+        b.send_text(1, format!("See you tonight. {}", "the day ".repeat(WORK / 2 - 150))).unwrap();
+        b.send_text(1, "a\n".repeat(WORK + 1)).unwrap();
+        carry(&b, &a);
+        a.set_chat_tongue(1, true).unwrap();
         let done = until("given up", || last(&a).translation).await;
-        assert_eq!(done.text, None);
+        assert_eq!((done.text, &*done.from), (None, "en"));
+        let other = a.messages(1, 2).unwrap().remove(0);
+        assert!(
+            until("the other one", || a.letters(1, [other.seq]).unwrap().pop()?.translation)
+                .await
+                .text
+                .is_some()
+        );
         a.translate(1, last(&a).seq).unwrap();
         assert!(shown(&a).is_some());
-
-        // Without the language the chat goes on as before.
-        a.remove_tongue("cs").unwrap();
-        assert_eq!(a.chat_tongue(1).unwrap(), None);
         // Of a letter that is gone nothing stays.
         let seq = last(&a).seq;
         a.remove_message(1, seq).unwrap();
         assert_eq!(a.translate(1, seq).err(), Some(ClientError::NotFound));
         run.abort();
+    }
+
+    /// Two may translate the same letter at once, and the person has looked at the first and wants the original.
+    #[tokio::test]
+    async fn a_late_translation_changes_nothing() {
+        let (_dir, a, b, run) = learned("late").await;
+        b.send_text(1, "Ahoj, jak se máš?").unwrap();
+        carry(&b, &a);
+        let seq = last(&a).seq;
+        let engines = lock(&a.translator.engines);
+        let other = a.clone();
+        let second = std::thread::spawn(move || other.turn(1, seq, true));
+        // It has read the letter and waits for the engine.
+        std::thread::sleep(Duration::from_millis(300));
+        let first = Translation {
+            from: "cs".into(),
+            to: "ru".into(),
+            text: Some("Привет".into()),
+            original: true,
+        };
+        a.db.write::<_, DbError>(|t| {
+            let msg: Message = t.get(&m::message(1, seq))?.unwrap();
+            t.put(&m::message(1, seq), &Message { translation: Some(first.clone()), ..msg })
+        })
+        .unwrap();
+        drop(engines);
+        second.join().unwrap().unwrap();
+        assert_eq!(last(&a).translation, Some(first));
+        // After the end of the session nobody waits for a letter, not even one asked for by hand.
+        run.abort();
+        let _ = run.await;
+        b.send_text(1, "Uvidíme se večer").unwrap();
+        carry(&b, &a);
+        assert_eq!(a.translate(1, last(&a).seq).unwrap(), None);
+        assert_eq!(last(&a).translation, None);
+    }
+
+    /// The console prints the letters of all chats one after another.
+    #[tokio::test]
+    async fn letters_of_several_chats_are_translated_in_turn() {
+        let (_dir, a, _, run) = learned("both").await;
+        let on = |chat: u32, tongue: Option<u64>| {
+            let corner = Corner { tongue, ..Corner::default() };
+            a.db.write::<_, DbError>(|t| t.put(&m::corner(chat), &corner)).unwrap();
+        };
+        on(1, Some(0));
+        on(7, Some(0));
+        run.abort();
+        let _ = run.await;
+        a.wish(1, [1, 2].into_iter());
+        a.wish(7, [5].into_iter());
+        a.wish(1, [3, 2].into_iter());
+        let next = || a.translator.next();
+        assert_eq!(
+            [next(), next(), next(), next()],
+            [Some((1, 3)), Some((1, 2)), Some((7, 5)), None]
+        );
+        assert_eq!(lock(&a.translator.queue).shown, [(7, vec![5]), (1, vec![2, 3])]);
+        // Switched off in one of them.
+        on(7, None);
+        a.wish(7, [6].into_iter());
+        assert!(next().is_none() && a.translator.sees(1) && !a.translator.sees(7));
+        // Away for a moment, and back: nobody reports the same letters anew.
+        a.set_active(None);
+        assert!(!a.translator.sees(1));
+        a.set_active(Some(1));
+        assert!(a.translator.sees(1) && next() == Some((1, 3)));
+        a.set_active(None);
+        a.set_active(Some(7));
+        a.set_active(Some(1));
+        assert!(!a.translator.sees(1), "another chat was open in between");
     }
 
     #[tokio::test]
@@ -860,12 +1231,12 @@ mod tests {
         let seq = last(&a).seq;
         a.hide(1, "длинный пароль").unwrap();
         assert_eq!(a.translate(1, seq).err(), Some(ClientError::NotFound));
-        assert_eq!(a.set_chat_tongue(1, Some("cs")).err(), Some(ClientError::NotFound));
+        assert_eq!(a.set_chat_tongue(1, true).err(), Some(ClientError::NotFound));
         assert!(a.reveal("длинный пароль").unwrap());
-        a.set_chat_tongue(1, Some("cs")).unwrap();
+        a.set_chat_tongue(1, true).unwrap();
         until("revealed", || shown(&a)).await;
         // The engines leave the memory with the last one who needed them, and come again.
-        assert_eq!(lock(&a.translator.engines).len(), 2);
+        assert_eq!(lock(&a.translator.engines).all.len(), 2);
         run.abort();
         let _ = run.await;
         assert_eq!(a.translator.next(), None);
@@ -875,24 +1246,49 @@ mod tests {
     #[tokio::test]
     async fn a_file_is_compared_each_time_it_is_read() {
         let (_dir, a, _) = setup("compared");
-        a.set_tongue(Some("ru"), false).unwrap();
-        let key = m::tongue(b"en ru");
+        a.speaks(vec!["ru".into()]);
+        a.take_tongue(MIDDLE, false).unwrap();
+        let key = m::tongue(&a.db.name(b"en ru").unwrap());
+        let now = || a.db.get::<Tongue>(&key).unwrap().unwrap();
         let change = |f: &dyn Fn(&mut Part)| {
-            let mut tongue: Tongue = a.db.get(&key).unwrap().unwrap();
+            let mut tongue = now();
             tongue.files.iter_mut().for_each(f);
             a.db.write::<_, DbError>(|t| t.put(&key, &tongue)).unwrap();
         };
-        assert_eq!(a.engine("en ru").err(), Some(ClientError::NoLanguage));
-        let blob = a.db.get::<Tongue>(&key).unwrap().unwrap().files[0].blob;
-        a.db.write(|t| files::write(t, blob, 0, &[7; 600_000])).unwrap();
+        assert!(a.detector().unwrap().is_none());
+        assert_eq!(a.engine("en", "ru").err(), Some(ClientError::Coming));
+        let (blob, size) = (now().files[1].blob, now().files[1].file.size);
+        a.db.write(|t| files::write(t, blob, 0, &vec![7; size as usize])).unwrap();
         change(&|part| part.whole = true);
-        assert_eq!(a.engine("en ru").err(), Some(ClientError::NoLanguage));
+        assert_eq!(a.engine("en", "ru").err(), Some(ClientError::Coming));
         assert!(!here(&a).is_some_and(|had| had[0].ready) && a.file_size(blob).unwrap() == 0);
+        // A piece that the disk has lost is the same as a wrong one.
+        a.db.write(|t| files::write(t, blob, 0, &vec![7; size as usize])).unwrap();
+        a.db.write::<_, DbError>(|t| t.del(&m::piece(blob, 1))).unwrap();
+        change(&|part| part.whole = true);
+        assert_eq!(a.engine("en", "ru").err(), Some(ClientError::Coming));
+        assert!(!now().ready());
         // The list names another file now: the unfinished one begins anew.
         change(&|part| part.file.size = 5);
         renew(&a).unwrap();
-        let new = a.db.get::<Tongue>(&key).unwrap().unwrap();
-        assert!(new.files[0].blob != blob && new.files[0].file.size == 600_000);
+        assert!(now().files[1].blob != blob && now().files[1].file.size == 600_000);
         assert!(!a.db.has(&m::blob(blob)).unwrap());
+    }
+
+    /// Looking through letters that need nothing does not keep the engines in the memory.
+    #[tokio::test]
+    async fn idle_engines_leave() {
+        let (_dir, a, b, run) = learned("idle").await;
+        b.send_text(1, "Ahoj, jak se máš?").unwrap();
+        carry(&b, &a);
+        a.set_chat_tongue(1, true).unwrap();
+        until("translated", || shown(&a)).await;
+        lock(&a.translator.engines).used = Some(Instant::now() - IDLE);
+        until("empty", || {
+            a.wish(1, [last(&a).seq].into_iter());
+            lock(&a.translator.engines).all.is_empty().then_some(())
+        })
+        .await;
+        run.abort();
     }
 }

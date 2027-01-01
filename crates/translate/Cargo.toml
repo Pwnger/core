@@ -14,6 +14,6 @@ workspace = true
 toy = []
 
 [dependencies]
+fasttext = "0.8.1"
 fxtranslate = { version = "0.5.1", default-features = false, features = ["lean-embed"] }
 serde = { version = "1", features = ["derive"] }
-whatlang = "0.18.0"

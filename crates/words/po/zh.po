@@ -1,0 +1,545 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: zh\n"
+"X-Name: 中文（简体）\n"
+
+#: lib.rs
+msgid "New contact {id}"
+msgstr "新联系人 {id}"
+
+#: lib.rs
+msgid "{count} wk"
+msgstr "{count} 周"
+
+#: lib.rs
+msgid "{count} d"
+msgstr "{count} 天"
+
+#: lib.rs
+msgid "{count} h"
+msgstr "{count} 小时"
+
+#: lib.rs
+msgid "{count} min"
+msgstr "{count} 分钟"
+
+#: lib.rs
+msgid "{count} s"
+msgstr "{count} 秒"
+
+#: first.rs
+msgid "Privacy policy"
+msgstr "隐私政策"
+
+#: first.rs
+msgid "Terms of use"
+msgstr "使用条款"
+
+#: first.rs
+msgid "Talk without a middleman"
+msgstr "聊天无需中间人"
+
+#: first.rs
+msgid "By going on you confirm that you are 16 or older and accept the terms and the privacy policy. There is no warranty, and you alone are responsible for what you do and for obeying the law."
+msgstr "继续即表示你确认自己已年满 16 周岁，并接受使用条款和隐私政策。本应用不提供任何担保。你的行为以及是否遵守法律，均由你一人负责。"
+
+#: first.rs
+msgid "No ads"
+msgstr "无广告"
+
+#: first.rs
+msgid "There is no advertising in the app and no place for it."
+msgstr "应用里没有广告，也没有广告位。"
+
+#: first.rs
+msgid "No tracking"
+msgstr "无跟踪"
+
+#: first.rs
+msgid "No analytics, no counters, no reports of what you do."
+msgstr "不做使用分析，不设计数器，也不上报你的操作。"
+
+#: first.rs
+msgid "No personal data collected"
+msgstr "不收集个人数据"
+
+#: first.rs
+msgid "No phone number, no e-mail, no account. Only your contacts see your profile."
+msgstr "无需手机号、邮箱或账号。只有你的联系人能看到你的个人资料。"
+
+#: first.rs
+msgid "No centre"
+msgstr "去中心化"
+
+#: first.rs
+msgid "There is no main server: devices find each other through the Tor network."
+msgstr "没有中心服务器，设备通过 Tor 网络找到彼此。"
+
+#: first.rs
+msgid "Military-class encryption"
+msgstr "军用级加密"
+
+#: first.rs
+msgid "Algorithms of CNSA 2.0, the set for US state secrets. Nobody independent has audited the app yet."
+msgstr "采用 CNSA 2.0 中的算法，这套算法用于保护美国国家机密。本应用尚未接受独立审计。"
+
+#: first.rs
+msgid "Slower than usual"
+msgstr "速度比平时慢"
+
+#: first.rs
+msgid "The way through Tor is longer: messages, and files above all, can take noticeably more time."
+msgstr "通过 Tor 传输的路径更长，消息送达可能会慢不少，传输文件时尤其如此。"
+
+#: first.rs
+msgid "Uses more battery"
+msgstr "更耗电"
+
+#: first.rs
+msgid "There is no push server of somebody else: the device itself stays connected and waits for messages."
+msgstr "不使用第三方推送服务器，设备需要自行保持连接，等待接收消息。"
+
+#: first.rs
+msgid "Uses more data"
+msgstr "更耗流量"
+
+#: first.rs
+msgid "Tor and encryption add their own, and a little goes out even in silence. You may notice it on a limited plan."
+msgstr "Tor 和加密都会额外消耗流量，即使不收发消息，也会用掉少量流量。如果你的套餐有流量上限，可能会感觉比较明显。"
+
+#: first.rs
+msgid "Few people here yet"
+msgstr "这里人还不多"
+
+#: first.rs
+msgid "You will hardly find friends here: invite each of them with a link."
+msgstr "你认识的人很可能还没来这里，请用链接逐一邀请他们。"
+
+#: tongues.rs
+msgid "Afrikaans"
+msgstr "南非荷兰语"
+
+#: tongues.rs
+msgid "Arabic"
+msgstr "阿拉伯语"
+
+#: tongues.rs
+msgid "Azerbaijani"
+msgstr "阿塞拜疆语"
+
+#: tongues.rs
+msgid "Belarusian"
+msgstr "白俄罗斯语"
+
+#: tongues.rs
+msgid "Bulgarian"
+msgstr "保加利亚语"
+
+#: tongues.rs
+msgid "Bangla"
+msgstr "孟加拉语"
+
+#: tongues.rs
+msgid "Bosnian"
+msgstr "波斯尼亚语"
+
+#: tongues.rs
+msgid "Catalan"
+msgstr "加泰罗尼亚语"
+
+#: tongues.rs
+msgid "Czech"
+msgstr "捷克语"
+
+#: tongues.rs
+msgid "Danish"
+msgstr "丹麦语"
+
+#: tongues.rs
+msgid "German"
+msgstr "德语"
+
+#: tongues.rs
+msgid "Greek"
+msgstr "希腊语"
+
+#: tongues.rs
+msgid "English"
+msgstr "英语"
+
+#: tongues.rs
+msgid "Spanish"
+msgstr "西班牙语"
+
+#: tongues.rs
+msgid "Estonian"
+msgstr "爱沙尼亚语"
+
+#: tongues.rs
+msgid "Basque"
+msgstr "巴斯克语"
+
+#: tongues.rs
+msgid "Persian"
+msgstr "波斯语"
+
+#: tongues.rs
+msgid "Finnish"
+msgstr "芬兰语"
+
+#: tongues.rs
+msgid "French"
+msgstr "法语"
+
+#: tongues.rs
+msgid "Galician"
+msgstr "加利西亚语"
+
+#: tongues.rs
+msgid "Gujarati"
+msgstr "古吉拉特语"
+
+#: tongues.rs
+msgid "Hebrew"
+msgstr "希伯来语"
+
+#: tongues.rs
+msgid "Hindi"
+msgstr "印地语"
+
+#: tongues.rs
+msgid "Croatian"
+msgstr "克罗地亚语"
+
+#: tongues.rs
+msgid "Hungarian"
+msgstr "匈牙利语"
+
+#: tongues.rs
+msgid "Indonesian"
+msgstr "印度尼西亚语"
+
+#: tongues.rs
+msgid "Icelandic"
+msgstr "冰岛语"
+
+#: tongues.rs
+msgid "Italian"
+msgstr "意大利语"
+
+#: tongues.rs
+msgid "Japanese"
+msgstr "日语"
+
+#: tongues.rs
+msgid "Kannada"
+msgstr "卡纳达语"
+
+#: tongues.rs
+msgid "Korean"
+msgstr "韩语"
+
+#: tongues.rs
+msgid "Lithuanian"
+msgstr "立陶宛语"
+
+#: tongues.rs
+msgid "Latvian"
+msgstr "拉脱维亚语"
+
+#: tongues.rs
+msgid "Malayalam"
+msgstr "马拉雅拉姆语"
+
+#: tongues.rs
+msgid "Marathi"
+msgstr "马拉地语"
+
+#: tongues.rs
+msgid "Malay"
+msgstr "马来语"
+
+#: tongues.rs
+msgid "Maltese"
+msgstr "马耳他语"
+
+#: tongues.rs
+msgid "Norwegian Bokmål"
+msgstr "书面挪威语"
+
+#: tongues.rs
+msgid "Dutch"
+msgstr "荷兰语"
+
+#: tongues.rs
+msgid "Norwegian Nynorsk"
+msgstr "新挪威语"
+
+#: tongues.rs
+msgid "Polish"
+msgstr "波兰语"
+
+#: tongues.rs
+msgid "Portuguese"
+msgstr "葡萄牙语"
+
+#: tongues.rs
+msgid "Romanian"
+msgstr "罗马尼亚语"
+
+#: tongues.rs
+msgid "Russian"
+msgstr "俄语"
+
+#: tongues.rs
+msgid "Slovak"
+msgstr "斯洛伐克语"
+
+#: tongues.rs
+msgid "Slovenian"
+msgstr "斯洛文尼亚语"
+
+#: tongues.rs
+msgid "Albanian"
+msgstr "阿尔巴尼亚语"
+
+#: tongues.rs
+msgid "Serbian"
+msgstr "塞尔维亚语"
+
+#: tongues.rs
+msgid "Swedish"
+msgstr "瑞典语"
+
+#: tongues.rs
+msgid "Tamil"
+msgstr "泰米尔语"
+
+#: tongues.rs
+msgid "Telugu"
+msgstr "泰卢固语"
+
+#: tongues.rs
+msgid "Thai"
+msgstr "泰语"
+
+#: tongues.rs
+msgid "Filipino"
+msgstr "菲律宾语"
+
+#: tongues.rs
+msgid "Turkish"
+msgstr "土耳其语"
+
+#: tongues.rs
+msgid "Uyghur"
+msgstr "维吾尔语"
+
+#: tongues.rs
+msgid "Ukrainian"
+msgstr "乌克兰语"
+
+#: tongues.rs
+msgid "Urdu"
+msgstr "乌尔都语"
+
+#: tongues.rs
+msgid "Vietnamese"
+msgstr "越南语"
+
+#: tongues.rs
+msgid "Simplified Chinese"
+msgstr "简体中文"
+
+#: tongues.rs
+msgid "Traditional Chinese"
+msgstr "繁体中文"
+
+#: client.rs
+msgid "Wrong password"
+msgstr "密码错误"
+
+#: client.rs
+msgid "The real password and the duress password must differ"
+msgstr "真实密码和胁迫密码不能相同"
+
+#: client.rs
+msgid "Database not found"
+msgstr "未找到数据库"
+
+#: client.rs
+msgid "Database already exists"
+msgstr "数据库已存在"
+
+#: client.rs
+msgid "Another copy is using this database"
+msgstr "另一个运行中的程序实例正在使用此数据库"
+
+#: client.rs
+msgid "Database is damaged"
+msgstr "数据库已损坏"
+
+#: client.rs
+msgid "The database was made by another version of the program"
+msgstr "此数据库由其他版本的程序创建"
+
+#: client.rs
+msgid "The name of the file or the path to it is too long: choose a shorter one"
+msgstr "文件名或路径过长，请改用较短的文件名或路径"
+
+#: client.rs
+msgid "There is no room left on the disk"
+msgstr "磁盘空间已用尽"
+
+#: client.rs
+msgid "There is no permission to read or write here"
+msgstr "没有在此位置读写的权限"
+
+#: client.rs
+msgid "Disk error"
+msgstr "磁盘错误"
+
+#: client.rs
+msgid "Not recognized"
+msgstr "无法识别"
+
+#: client.rs
+msgid "The file is empty"
+msgstr "文件为空"
+
+#: client.rs
+msgid "This is not a set of stickers, or the file is damaged"
+msgstr "这不是贴纸包，或文件已损坏"
+
+#: client.rs
+msgid "The file of the language came damaged and is downloaded again"
+msgstr "下载的语言文件已损坏，正在重新下载"
+
+#: client.rs
+msgid "The site does not give this language now. It will be asked again"
+msgstr "网站暂时无法提供此语言，程序会重试"
+
+#: client.rs
+msgid "The language is still being downloaded"
+msgstr "此语言仍在下载中"
+
+#: client.rs
+msgid "This letter is in your language already, or its language cannot be told"
+msgstr "这条消息已经是你使用的语言，或无法识别其语言"
+
+#: client.rs
+msgid "The invitation has expired, or this device has a wrong date"
+msgstr "邀请已过期，或此设备的日期有误"
+
+#: client.rs
+msgid "The exchange was interrupted"
+msgstr "数据交换中断"
+
+#: client.rs
+msgid "This needs a mailbox: add its link first"
+msgstr "此操作需要消息暂存箱，请先添加消息暂存箱链接"
+
+#: client.rs
+msgid "Nobody is in the group yet: wait until someone accepts the invitation"
+msgstr "群聊里还没有其他人，请等待有人接受邀请"
+
+#: client.rs
+msgid "The group came back from a backup: look through its members and confirm the list first"
+msgstr "此群聊已从备份恢复，请先查看并确认成员名单"
+
+#: client.rs
+msgid "Add bridges first"
+msgstr "请先添加网桥"
+
+#: client.rs
+msgid "This is your own invitation"
+msgstr "这是你自己的邀请"
+
+#: client.rs
+msgid "Too large"
+msgstr "过大"
+
+#: client.rs
+msgid "There are too many already"
+msgstr "数量已经太多了"
+
+#: client.rs
+msgid "Nobody would see it: choose who is shown your stories"
+msgstr "没人能看到这条限时动态，请选择谁可以查看你的限时动态"
+
+#: client.rs
+msgid "Not found"
+msgstr "未找到"
+
+#: client.rs
+msgid "Only the owner can write here"
+msgstr "只有频道所有者可以在这里发帖"
+
+#: client.rs
+msgid "This invitation belongs to somebody else: the link you opened before may have been replaced on the way. Delete that contact and try again"
+msgstr "这份邀请来自另一个人。你之前打开的链接可能在传输途中被替换了。请删除之前的联系人，然后重试"
+
+#: client.rs
+msgid "A big file goes only directly: receiving without a mailbox must be on until it arrives"
+msgstr "大文件只能直接传输，在文件接收完毕前，必须保持开启“不通过消息暂存箱接收”"
+
+#: client.rs
+msgid "The backup did not open: the words are of another identity, or the file was changed"
+msgstr "无法打开备份。助记词属于另一个身份，或文件已被修改"
+
+#: client.rs
+msgid "Internal error"
+msgstr "内部错误"
+
+#: net.rs
+msgid "Looking for a way into Tor directly"
+msgstr "正在尝试直接接入 Tor"
+
+#: net.rs
+msgid "Looking for a way into Tor through bridges"
+msgstr "正在尝试通过网桥接入 Tor"
+
+#: net.rs
+msgid "Looking for a way into Tor through built-in bridges"
+msgstr "正在尝试通过内置网桥接入 Tor"
+
+#: net.rs
+msgid "Online"
+msgstr "在线"
+
+#: net.rs
+msgid "This way did not work"
+msgstr "通过此方式连接失败"
+
+#: net.rs
+msgid "The network went silent"
+msgstr "网络无响应"
+
+#: net.rs
+msgid "The connection was lost"
+msgstr "连接已断开"
+
+#: net.rs
+msgid "The network has changed"
+msgstr "网络已切换"
+
+#: net.rs
+msgid "Starting over at your request"
+msgstr "正在按你的要求重新开始"
+
+#: net.rs
+msgid "The program for bridges does not work"
+msgstr "网桥程序无法正常运行"
+
+#: net.rs
+msgid "There is no internet, waiting for it"
+msgstr "当前无法上网，正在等待互联网连接"
+
+#: net.rs
+msgid "Something is blocking Tor: sign in to this Wi-Fi or add bridges"
+msgstr "连接 Tor 受阻，请通过浏览器登录此 Wi-Fi 网络，或添加网桥"
+
+#: net.rs
+msgid "The clock is wrong: set the right date, time and time zone"
+msgstr "设备时间有误，请设置正确的日期、时间和时区"

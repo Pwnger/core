@@ -9,8 +9,9 @@ OUT    gets PwngerEmoji.ttf, emoji.txt and LICENSES/
 Needs Python 3.11+, git and cargo. The pictures are packed by the crate in pics/ next to this file.
 
 PwngerEmoji.ttf is the font for FreeType (GTK, CBDT/CBLC) and for AndroidX EmojiCompat ("meta" table).
-emoji.txt: "# <en>\t<ru>" starts a group, then one line for each emoji:
-<emoji>\t<alternatives separated by spaces>\t<en name|keywords>\t<ru name|keywords>
+emoji.txt: "# <name>\t<name>…" starts a group, then one line for each emoji:
+<emoji>\t<alternatives separated by spaces>\t<name|keywords>\t<name|keywords>…
+with a name in every one of LANGUAGES, in their order.
 Google's order has 36 emoji in two groups. The keycap # starts with "#" too, but not with "# ".
 """
 import collections
@@ -24,6 +25,8 @@ import sys
 import types
 import urllib.request
 
+LANGUAGES = ("en", "ru", "es", "hi", "ar", "zh")
+
 # Name: (repository, commit, files). git itself checks the content against the commit.
 REPOS = {
     "noto": ("https://github.com/googlefonts/noto-emoji", "3f09871afd5de7289104b2feb6192f5c196af32a",
@@ -35,7 +38,7 @@ REPOS = {
     # CLDR 49.1.0
     "cldr": ("https://github.com/unicode-org/cldr-json", "72ac80309c11b63a0a67f64211ac10274fa49bf7",
              ["/LICENSE", *(f"/cldr-json/cldr-annotations{kind}-full/annotations{kind.title()[1:]}/{lang}/"
-                            for kind in ("", "-derived") for lang in ("en", "ru"))]),
+                            for kind in ("", "-derived") for lang in LANGUAGES)]),
 }
 # The fonts are in git LFS, so not in the clone. Only the tables of this one are used, not its pictures.
 FILES = {
@@ -59,8 +62,18 @@ LICENSES = {
     "region-flags.txt": "noto/third_party/region-flags/LICENSE",
     "Unicode-3.0-cldr.txt": "cldr/LICENSE",
 }
-GROUPS = ["Смайлики и эмоции", "Люди", "Животные и природа", "Еда и напитки", "Путешествия и места",
-          "Занятия и события", "Предметы", "Символы", "Флаги"]
+# By language; the English names are Google's.
+GROUPS = {
+    "ru": ["Смайлики и эмоции", "Люди", "Животные и природа", "Еда и напитки", "Путешествия и места",
+           "Занятия и события", "Предметы", "Символы", "Флаги"],
+    "es": ["Caras y emociones", "Personas", "Animales y naturaleza", "Comida y bebida", "Viajes y lugares",
+           "Actividades y eventos", "Objetos", "Símbolos", "Banderas"],
+    "hi": ["चेहरे और भावनाएँ", "लोग", "जानवर और प्रकृति", "खाना-पीना", "यात्रा और जगहें",
+           "गतिविधियाँ और आयोजन", "चीज़ें", "चिह्न", "झंडे"],
+    "ar": ["الوجوه والمشاعر", "الأشخاص", "الحيوانات والطبيعة", "الطعام والشراب", "السفر والأماكن",
+           "الأنشطة والمناسبات", "الأشياء", "الرموز", "الأعلام"],
+    "zh": ["笑脸与情感", "人物", "动物与自然", "食物与饮料", "旅行与地点", "活动与节日", "物品", "符号", "旗帜"],
+}
 KEYWORDS = 8
 
 # The strike: 128 px pictures at 109 px per em, as in every Noto Color Emoji.
@@ -231,7 +244,8 @@ def words(cache, lang):
     count = collections.Counter(w for _, keys in found.values() for w in keys)
 
     def line(sequence):
-        name, keys = found[sequence]
+        # Some languages know nothing of the newest ones yet: the program says the English name then.
+        name, keys = found.get(sequence, ("", []))
         spaced = " " + "".join(c if c.isalnum() else " " for c in name) + " "
         keys = {w.replace("ё", "е"): w for w in keys if f" {w} " not in spaced}.values()
         result = "|".join([name, *sorted(keys, key=lambda w: -count[w])[:KEYWORDS]])
@@ -242,17 +256,17 @@ def words(cache, lang):
 
 
 def build_list(cache, drawn, target):
-    en, ru = words(cache, "en"), words(cache, "ru")
+    said = [words(cache, lang) for lang in LANGUAGES]
     groups = json.loads((cache / "order/emoji_18_0_ordering.json").read_text("utf-8"))
     lines = []
-    for group, russian in zip(groups, GROUPS, strict=True):
-        lines.append(f"# {group['group']}\t{russian}")
+    for group, *names in zip(groups, *(GROUPS[lang] for lang in LANGUAGES[1:]), strict=True):
+        lines.append("\t".join([f"# {group['group']}", *names]))
         for emoji in group["emoji"]:
             base = emoji["base"]
             if plain(base) in drawn:
                 others = [a for a in emoji["alternates"] if a != base and plain(a) in drawn]
                 lines.append("\t".join(["".join(map(chr, base)), " ".join("".join(map(chr, a)) for a in others),
-                                        en(plain(base)), ru(plain(base))]))
+                                        *(words_of(plain(base)) for words_of in said)]))
     target.write_text("\n".join(lines) + "\n", "utf-8", newline="\n")
     print(f"{len(lines) - len(groups)} emoji in {len(groups)} groups, {target.stat().st_size} bytes")
 
