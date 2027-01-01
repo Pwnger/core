@@ -18,6 +18,8 @@ pub const SEALED: usize = 1 + 48 + 12 + TIME;
 pub const TIME: usize = 4;
 /// This many numbers closed for writing fit into one request of the owner.
 pub const MAX_BLOCKED: usize = 256;
+/// Words about 50 posts of 15 bytes each, sealed: always of one length, or it would tell how many there are.
+pub const MARKS: usize = 1 + 50 * 15 + TAG;
 
 pub type Token = [u8; 32];
 pub type RecordId = [u8; 8];
@@ -91,6 +93,12 @@ pub enum Request {
         ticket: Ticket,
         id: ChunkId,
     },
+    /// A reader of a channel tells its owner which posts they have seen and what they think of them, without a name (§13).
+    Mark {
+        id: ChunkId,
+        nonce: [u8; 12],
+        body: Vec<u8>,
+    },
     /// Another request carried by an outsider: they see only the address of the service (§11).
     /// By `hint` the service finds the key.
     Sealed {
@@ -106,7 +114,7 @@ impl Request {
         match op {
             1 | 2 | 5 | 6 | 11 => Ok((SMALL, SMALL)),
             3 | 9 => Ok((LARGE, SMALL)),
-            4 | 10 => Ok((SMALL, LARGE)),
+            4 | 10 | 12 => Ok((SMALL, LARGE)),
             // Only the one who opened the request knows the size of the reply.
             7 => Ok((SEALED + SMALL + TAG, 0)),
             8 => Ok((SEALED + LARGE + TAG, 0)),
@@ -127,6 +135,7 @@ impl Request {
             Self::StoryPut { .. } => 9,
             Self::StoryGet { .. } => 10,
             Self::StoryDrop { .. } => 11,
+            Self::Mark { .. } => 12,
         }
     }
 
@@ -168,6 +177,9 @@ impl Request {
                 blocked.iter().for_each(|w| put(&[&w.to_be_bytes()]));
             }
             Self::Sealed { hint, nonce, body } => put(&[hint, nonce, body]),
+            // A shorter one would not open: the zeros behind it would belong to it.
+            Self::Mark { body, .. } if body.len() != MARKS => return Err(Error::Limit),
+            Self::Mark { id, nonce, body } => put(&[id, nonce, body]),
         }
         if raw.len() > size {
             return Err(Error::Limit);
@@ -208,6 +220,7 @@ impl Request {
             },
             10 => Self::StoryGet { owner: r.array()?, id: r.array()?, index: r.u16()? },
             11 => Self::StoryDrop { ticket: r.array()?, id: r.array()? },
+            12 => Self::Mark { id: r.array()?, nonce: r.array()?, body: r.take(MARKS)?.to_vec() },
             7 | 8 => Self::Sealed { hint: r.array()?, nonce: r.array()?, body: r.rest().to_vec() },
             6 => {
                 let (pass, ack, wait) = (r.array()?, r.array()?, r.u16()?);
@@ -296,6 +309,7 @@ mod tests {
             },
             Request::StoryGet { owner: [6; 16], id, index: 511 },
             Request::StoryDrop { ticket, id },
+            Request::Mark { id, nonce: [5; 12], body: vec![6; MARKS] },
             Request::Fetch { pass, ack: [4; 8], wait: 0, blocked: vec![], born: [7; 8] },
             Request::Fetch {
                 pass,
@@ -315,6 +329,7 @@ mod tests {
         }
         assert!(Request::decode(&[0; SMALL]).is_err() && Request::decode(&[]).is_err());
         assert!(Request::Put { ticket, tok, envelope: vec![0; SMALL] }.encode().is_err());
+        assert!(Request::Mark { id, nonce: [0; 12], body: vec![0; MARKS - 1] }.encode().is_err());
         let many = Request::Fetch {
             pass,
             ack: [4; 8],

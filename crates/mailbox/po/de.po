@@ -1,0 +1,59 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: de\n"
+"X-Name: Deutsch\n"
+
+#: main.rs
+msgid ""
+"pwnger-mailbox new                                a new mailbox secret: write it down\n"
+"pwnger-mailbox link [--days 365] [--megabytes 50] a link for one owner and its QR code\n"
+"pwnger-mailbox run [--megabytes 512]              keep the mailbox, all mail stays in memory\n"
+"The link works for that many days after today, by UTC.\n"
+"link and run ask for the secret or read it from the standard input."
+msgstr ""
+"pwnger-mailbox new                                neuer Geheimcode für die Nachrichtenbox: Schreib ihn dir auf\n"
+"pwnger-mailbox link [--days 365] [--megabytes 50] Link für einen Inhaber und der zugehörige QR-Code\n"
+"pwnger-mailbox run [--megabytes 512]              Nachrichtenbox betreiben, alle Nachrichten bleiben im Arbeitsspeicher\n"
+"Der Link gilt nach dem heutigen Tag noch so viele Tage lang. Maßgeblich ist UTC.\n"
+"„link“ und „run“ fragen nach dem Geheimcode oder lesen ihn aus der Standardeingabe."
+
+#: main.rs
+msgid "This is not a mailbox secret"
+msgstr "Das ist kein Geheimcode für eine Nachrichtenbox"
+
+#: main.rs
+msgid "Mailbox secret: "
+msgstr "Geheimcode der Nachrichtenbox: "
+
+#: main.rs
+msgid "--megabytes: at least 16, otherwise files do not fit"
+msgstr "--megabytes: mindestens 16, sonst ist nicht genug Platz für Dateien"
+
+#: main.rs
+msgid "the folder for temporary files cannot be written to"
+msgstr "in den Ordner für temporäre Dateien kann nicht geschrieben werden"
+
+#: main.rs
+msgid "online through Tor"
+msgstr "online über Tor"
+
+#: main.rs
+msgid "there is no internet, waiting for it"
+msgstr "kein Internet, wir warten auf eine Verbindung"
+
+#: main.rs
+msgid "cannot reach Tor, trying again"
+msgstr "keine Verbindung zu Tor möglich, neuer Versuch läuft"
+
+#: main.rs
+msgid "the clock is wrong: set the right date, time and time zone"
+msgstr "die Uhr geht falsch: Stell Datum, Uhrzeit und Zeitzone richtig ein"
+
+#: main.rs
+msgid "something on the way does not let Tor through"
+msgstr "irgendetwas blockiert unterwegs die Verbindung zu Tor"
+
+#: main.rs
+msgid "used: {size} MiB, owners with mail: {owners}"
+msgstr "belegt: {size} MiB, Inhaber mit Nachrichten: {owners}"

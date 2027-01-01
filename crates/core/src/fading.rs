@@ -135,6 +135,7 @@ fn nobody_reads(t: &mut Tx<'_>, chat: u32, seq: u64) -> Result<()> {
 /// Erases a letter and everything connected with it.
 pub(crate) fn erase(t: &mut Tx<'_>, chat: u32, msg: &Message) -> Result<()> {
     nobody_reads(t, chat, msg.seq)?;
+    crate::echoes::forget(t, chat, msg.post)?;
     if let Body::Media { blob, .. } = msg.body {
         attachments::forget(t, blob)?;
     }

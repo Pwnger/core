@@ -5,9 +5,10 @@
 use std::sync::LazyLock;
 
 use libfuzzer_sys::fuzz_target;
-use msgr_core::channels::{Post, open_head, seal_page};
+use msgr_core::channels::{Head, Post, open_head, seal_page};
 use msgr_core::client::{Client, Options};
 use msgr_core::content::{Body, Content, MediaKind, Roster};
+use msgr_core::echoes::parse_words;
 use msgr_core::envelope::{Assembly, parse_fragment};
 use msgr_core::handshake::{Pending, Prekey, accept, finish, respond};
 use msgr_core::identity::{Identity, Seed};
@@ -178,7 +179,8 @@ fn roster(d: &[u8]) {
     }
 }
 
-/// A channel record: by itself and on a page closed with the right key but without a right signature.
+/// What comes from a channel and its readers: a record by itself and on a page closed with the right key but without a right
+/// signature, a head, the words of a reader.
 fn post(d: &[u8]) {
     static OWNER: LazyLock<Identity> =
         LazyLock::new(|| Identity::from_seed(&Seed::from_bytes(&[1; 32])).unwrap());
@@ -191,6 +193,12 @@ fn post(d: &[u8]) {
             assert_eq!(again, d[..len]);
         }
         assert_eq!(Post::decode(&again).unwrap().0.encode().unwrap(), again);
+    }
+    if let Ok((head, _)) = Head::decode(d) {
+        assert!(head.first() >= 1 && Head::decode(&head.encode().unwrap()).unwrap().0 == head);
+    }
+    if let Ok(words) = parse_words(d) {
+        assert!(words.iter().all(|w| w.was <= 24 && w.now <= 24));
     }
     let read: Key = Zeroizing::new([2; 32]);
     let plain = [&OWNER.public()[..], &[0; 4723], d].concat();

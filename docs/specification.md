@@ -275,6 +275,7 @@ One request is one stream: a frame, a response, the end. The frame length is kno
 | 9 STORY_PUT | ticket[48] \| id[32] \| number[2] \| how many[2] \| start[8] \| chunk[16400] | L | S |
 | 10 STORY_GET | terms[16] \| id[32] \| number[2] | S | L |
 | 11 STORY_DROP | ticket[48] \| id[32] | S | S |
+| 12 MARK | id[32] \| nonce[12] \| AEAD[767], §13 | S | L |
 
 Response: status[1] (0 empty or accepted, 1 record, 2 refusal, 3 start of the mailbox, §8) | data | zeros. Operations 9–11 are carried out only by a mailbox. A person's service needs no ticket, zeros stand there. `ack` is `H8` of the last saved record, or zeros. If there is nothing to give, POLL on a person's service and FETCH on a mailbox hold the stream open for as long as was asked, but no longer than 600 s. A contact has one such wait: a new one closes the previous with the answer "empty". The previous one probably hangs on a dead connection, and a letter given to it would be lost for 20 seconds. For the same reason everything given before a parting is free again after the next meeting. An unknown name is refused only after a look at what is already saved: whoever asks may have got it a moment ago, and a refusal sends them away for long. For the steps of a handshake and for one mailbox owner there are no more than 4, and a new one closes the oldest: several people may have received the same link, and without a limit one could take the places of all.
 
@@ -354,7 +355,7 @@ The sender chooses the `id`, so the `id` alone is not enough: a member of a grou
 - A person has one reaction per letter. The later one by the sender's time wins, and the larger `id` if the times are equal. A time up to 2^20 s (12 days) ahead is kept as it is, so that a clock that is ahead does not mix up the order of one person's reactions; one further ahead is read as "now + 5 minutes". A removed reaction stays as an empty record: otherwise a late earlier one would come back.
 - An emoji is 1 to 10 characters and at most 40 bytes. The first is from the blocks 2190–23FF, 25A0–27BF, 2900–297F, 2B00–2BFF and 1F000–1FAFF or one of 00A9, 00AE, 203C, 2049, 2122, 2139, 24C2, 3030, 303D, 3297 and 3299, the others are the same or the joiners 200D, FE0F and E0020–E007F. A key is an emoji too: a digit, `#` or `*`, then FE0F and 20E3. Anything else is a parsing error: text cannot be passed in the reaction field.
 - A reaction to a letter the recipient does not have waits for it up to 40 days. No more than 64 such letters are waited for from one person in one chat; a reaction to a letter somebody else already waits for is accepted beyond that number as well, but it counts the next time. A letter that was here and has been deleted or has disappeared leaves an empty mark for the same 40 days: reactions to it are dropped and take nobody's places.
-- In a group the reaction goes inside type 8 to every member with whom there is a connection already; those met later will not see it. Channels have no reactions: the owner does not know the readers.
+- In a group the reaction goes inside type 8 to every member with whom there is a connection already; those met later will not see it. In a channel nobody learns who has reacted: reactions there go another way (§13).
 
 ### 9.3. Replies
 
@@ -392,7 +393,7 @@ The sender chooses the `id`, so the `id` alone is not enough: a member of a grou
 - Anybody in a chat of two or in a group pins a letter for everybody, and anybody takes it off, whoever pinned it. Several letters can be pinned at once.
 - Everybody's last word about a letter is kept, with the same rules for the time, for a letter that is not here and for a group as in §9.2, but the state is one for all: whoever said something last is right. For that the time of a new word is at least one more than that of every known one about this letter, and a time ahead of the clock is never cut, as everybody has to keep one and the same number. If the times are equal, the larger `id` decides, then the larger FP. A word more than 2^20 s ahead is dropped: only between clocks that far apart can the state differ.
 - When the state changes, a line in the chat says who did it. If the pin has overtaken its letter, the line comes together with the letter. Repeating the same changes nothing and leaves no line; a new word of the same person about the same letter takes the place of their line if that is the last thing in the chat. In a chat with a timer the line disappears by it.
-- A pinned letter disappears in its time like any other and leaves the top of the chat with that, and so does one that has been deleted here. Channels have no pinned letters: their posts have no tag.
+- A pinned letter disappears in its time like any other and leaves the top of the chat with that, and so does one that has been deleted here. In a channel only the owner pins, and it goes another way (§13).
 
 ### 9.8. Stickers
 
@@ -455,7 +456,7 @@ pictures one after another, each of weight × 65536 bytes
 
 ### 9.10. Translation on the device
 
-Nothing of it goes over the network to other people: the letter stays as it came, and what was made of it lies in its record in the database: `{from, to, text or none, original}`. "None" means that the program has tried by itself and nothing came of it: there was nothing to translate, or too much. Asking by hand tries again. `original` means that the person wants to see the letter as it came.
+Nothing of it goes over the network to other people: the letter stays as it came, and what was made of it lies in its record in the database: `{from, to, text or none, original}`. "None" means that it was tried and no other text came of it: the engine gave back the same words, or the program tried by itself and it was too much work. Asking by hand tries again. Of a letter whose language is unknown, missing or our own nothing is written down. `original` means that the person wants to see the letter as it came.
 
 A language takes one way or two, from it into English and from English into it; between two other languages letters go through English. The **general package** is the way from English into the language of the person, together with the detector that tells languages apart; for a person who reads English it is the detector alone. It comes with the first language if it is not there yet. The language of the person is the one their system or the program speaks, if there is a way into it; otherwise the program offers near ones to choose from.
 
@@ -463,7 +464,7 @@ A way is four files at most: the model itself, one or two vocabularies and a sho
 
 **Which language a letter is in** is told by the detector, a model for 176 languages. What it says weighs 3 times more for the languages that are at hand and 10 times more for the usual language of the chat: the one most of the last 5 text letters of the others are in, those in our own language left out. They are looked for among the last 200 letters of the chat. If all languages of the list together have less than a fifth of the likelihood, nobody can tell. If the files for the language are missing, the program says which are needed and never takes another language instead.
 
-The record of a chat keeps the number of the first letter that is translated by itself: the 20th from the end at the moment when that was switched on. These 20 are translated at once, wherever it was switched on. Letters before it and letters longer than 2048 bytes wait until the person asks; new ones wait until they are on the screen. So does a letter that falls into more than 800 pieces of words, which are counted before the work begins: an ordinary one of 2048 bytes has about 540 of them, and one of senseless signs 1900, which would keep the processor of the other person busy for a minute and a half.
+The record of a chat keeps the number of the first letter that is translated by itself: the 20th from the end at the moment when that was switched on. These 20 are translated at once, wherever it was switched on, and go on while the person is in the chat, also after they have left the screen. Letters before it and letters longer than 2048 bytes wait until the person asks; new ones wait until they are on the screen. A letter that falls into more than 800 pieces of words, which are counted before the work begins, is left to the person too: an ordinary one of 2048 bytes has about 540 of them, and one of senseless signs 1900, which would keep the processor of the other person busy for a minute and a half.
 
 ## 10. Attachments
 
@@ -536,7 +537,7 @@ Bluetooth LE: an advertisement with service data `8d0c41f7-53b2-4e6a-9b1e-f02c77
 
 ## 12. Groups
 
-Up to 32 people. There is no new cryptography: a letter to the group leaves for every member separately, through that member's ratchet (§5). The member list is kept by the creator of the group, the **leader**; nobody else can change it.
+Up to 64 people. There is no new cryptography: a letter to the group leaves for every member separately, through that member's ratchet (§5). The member list is kept by the creator of the group, the **leader**; nobody else can change it.
 
 | Type (§5) | Data |
 |---|---|
@@ -560,7 +561,7 @@ Members stand in the list in ascending order of FP, without repeats. Role 1 is t
 | 3 leaving | a member to the leader: refusal or leaving; the leader to a member: removal or dissolution | seat |
 | 4 introduction | a member to the leader: whom to introduce; the leader to a member: who wants to meet | FP \| the invite of §3 without the prefix, base64 and the check bytes, from the version through the place; empty means "send me an invite" |
 
-**Membership.** When a person agrees, the leader increases the epoch (Unix seconds, but at least one more than before) and sends the new list to everyone; it is repeated without a time limit until each member has acknowledged all its parts. The list is not signed: it proves nothing to a third party. It is accepted only from the contact with the leader's FP, only if it is newer than the previous one, only if it contains both the leader and us, and only after we have agreed. A repeated agreement with the same seat does not change the epoch: the leader sends the list once more to that person alone.
+**Membership.** When a person agrees, the leader lets them in: at once while the group has fewer than 16 members, later no more often than once in 10 minutes, everybody who has agreed by then with one list. For this the leader increases the epoch (Unix seconds, but at least one more than before) and sends the new list to everyone; it is repeated without a time limit until each member has acknowledged all its parts. The list is not signed: it proves nothing to a third party. It is accepted only from the contact with the leader's FP, only if it is newer than the previous one, only if it contains both the leader and us, and only after we have agreed. A repeated agreement with the same seat does not change the epoch: the leader sends the list once more to that person alone.
 
 - An invitation with a group number that belongs to someone else, with a seat not newer than the known one, or from a person we know only through a group is ignored; there are no more than 8 unanswered ones from one person. An invitation withdrawn before the answer is erased, only its seat stays: an invitation that comes after its own withdrawal is not shown. Up to 8 such seats of one leader are remembered, the oldest is forgotten. To an invitation not newer than the known one, whoever has already answered answers once more, with their own seat: the leader may have come back from an old copy.
 - Leaving counts if its seat is not older than the known one, an agreement if the seat is the same or newer: the leader gave the newer one out before coming back from a copy. Newer means with a larger number. A number in a leaving that is 1,048,576 or more ahead of the clock works but is not remembered: nothing larger could be given out after it.
@@ -570,7 +571,7 @@ Members stand in the list in ascending order of FP, without repeats. Role 1 is t
 
 **Introductions.** Every pair of members needs shared keys. If two do not know each other, the one with the smaller FP sends an invite of §3 through the leader (with several groups in common, the same one through each of the leaders: one of them may be away for long), and the handshake of §4 goes directly between them. Both sides know in advance whose FP they expect: another one does not fit, and this does not use up the invite. The one with the larger FP, if nothing came, asks for an invite after an hour and then once every 20 hours. A present introduction can be replaced with a new one no more often than once every 20 hours. Until they meet, letters to that person wait at the sender, up to 14 days.
 
-Such a contact is **hidden**: it is not in the contact list and no constant poll (§7.3) is held with it; it is visited once after coming online, and if it has a mailbox, again about every half hour: a letter that did not reach us directly waits there. If the person writes privately, the contact becomes an ordinary one. When no group needs it any more it is erased, and our address changes, no more often than once a day.
+Such a contact is **hidden**: it is not in the contact list and no constant poll (§7.3) is held with it; it is visited once after coming online, and if it has a mailbox, again about every half hour: a letter that did not reach us directly waits there. With more than 32 hidden contacts the half hour grows with their number, so that all together they are visited no more often. If the person writes privately, the contact becomes an ordinary one. When no group needs it any more it is erased, and our address changes, no more often than once a day.
 
 **Letters.**
 
@@ -582,7 +583,7 @@ Such a contact is **hidden**: it is not in the contact list and no constant poll
 
 ## 13. Channels
 
-One person writes, everyone who has the link reads. There are no new network requests: the log is handed out in the same chunks as attachments (CHUNK_GET, §7.2).
+One person writes, everyone who has the link reads. The log is handed out in the same chunks as attachments (CHUNK_GET, §7.2). What the readers say of it comes in a request of its own (MARK), without a name.
 
 A channel has 32 random bytes `Z` of its own, not linked to the identity of the owner:
 
@@ -593,12 +594,14 @@ R          = EXP(Z, "msgr/v1/channel/read", 32), the reading key
 link       = "msgrch:1:" + base64url(at[32] | FP of the channel[48] | R[32] | H4(all of it))
 log        = CHUNK_GET(id = EXP(R, "msgr/v2/chunk/id" | at, 32), page number)
 page       = nonce[12] | AEAD(EXP(R, "msgr/v1/channel/key", 32), nonce, data | zeros up to 16 372, aad = number[4])
-page 0       = public key of the channel[2689] | copy of the last post
+page 0       = public key of the channel[2689] | SIGN[4723] | head
 page i ≥ 1   = post i
 post       = SIGN[4723] | body
 body       = kind[1] | number[4] | hash of the previous post[48] | unix time, ms[8] | title (like a name in §12) | length[2] | data
 hash       = H384("msgr/v1/channel" | FP of the channel | body)
 SIGN       = signature of the channel identity with the label "channel" over the hash
+head       = version[8] | number of the last post[4] | its hash[48] | flags[1] | count[1] | pinned number[4]… | count[1] | (views[4] | count[1] | (emoji[1] | how many[4])…)…
+             signed with the label "channel/head" over H384("msgr/v1/channel/head" | FP of the channel | head)
 ```
 
 | Kind | Data |
@@ -609,15 +612,30 @@ SIGN       = signature of the channel identity with the label "channel" over the
 | 16 place | as in content of type 16 (§9.4) |
 | 24 sticker | as in content of type 24 (§9.8) |
 
-An unknown kind, text not in one part and data that cannot be parsed are not shown, but the hash of the post stays in the chain. Numbers go in a row from 1 to 65,535; the first post has zeros for the previous hash. A post together with its signature is up to 13,683 bytes (a page without the channel key), anything longer is "limit exceeded". Pages are sealed once, at publication, and are stored in the database as they are.
+An unknown kind, text not in one part and data that cannot be parsed are not shown, but the hash of the post stays in the chain. Numbers go in a row from 1 to 65,535; the first post has zeros for the previous hash. A post together with its signature is up to 16,372 bytes, anything longer is "limit exceeded". Pages of posts are sealed once, at publication, and are stored in the database as they are. Page 0 is signed and sealed anew after a post, a pin, a change of the flag, and after new views and reactions no more often than once a minute.
 
-- The reader takes page 0. The fingerprint of the key must match the link, and the signature must be valid. Then come the posts the reader does not have, in batches of 6; a new reader starts with the last 50.
+- The reader takes page 0. The fingerprint of the key must match the link, and the signature must be valid. Then come the posts the reader does not have, in batches of 6; a new reader starts with the last 50. The hash of the last one must be the one in the head.
+- **The head.** The version is the time in Unix ms, but at least 1 more than the previous one. Flag bit 0: the readers may react, other bits are skipped. Up to 32 pinned numbers stand in ascending order without repeats. Sums are given for the latest posts, up to 50, the last one stands last; the emoji is a place from 1 to 24 in the list the programs offer, in ascending order, those with nothing are left out. Sums from 1,000 on are rounded down to what a program shows: to 100, from 100,000 to 1,000, from a million to 100,000, from a hundred million to a million. Anything else is a parsing error.
+- What the head says besides the log is believed if it came straight from the service, or if its version is newer than the known one: a neighbour (§11) may bring one they have kept. A difference in the pinned numbers becomes a line in the chat, as in §9.7, except for a new reader. A pinned post older than those the reader has is fetched by its number: it is not in the chain of what was read, and only its signature vouches for it.
 - A last number above 65,535 is refused. A post is accepted if it opened, the signature is valid, the number is the one asked for, and the previous hash matches the post already read. A batch and the number of the last post go into the database together.
 - The hash does not match, or the owner's last post is older than what was read: reading stops with a warning. The owner restored an old copy or shows different things to different people. An old beginning brought by a neighbour (§11) does not count: they could have saved it earlier.
 - The reader comes once in 15 minutes, and once a minute while the channel is open on the screen, with a random spread. When the call fails, it is as in §7.3. Every channel has its own stream isolation (§7.1). Without a connection of one's own, errands through people nearby are used, with `R` in place of `Q`.
 - **A name works only at the address it was derived for.** At the address of a channel the service answers only for the log and the files of that channel; at the person's other addresses it does not answer for them. Otherwise an acquaintance could ask the channel for their own queue and learn who the owner is. A reader does not admit to knowing files from a channel at any address either.
 
-**What this does not give.** The log is handed out only by the owner's program: while it is closed there are no new posts, and when its database is lost only a fresh backup continues the channel (§14), the words alone are not enough. A post cannot be taken back from readers and a reader cannot be cut off: only a new channel helps. Whoever knows the link reads and can pass it on. There is no list of readers, but the service sees that someone came, when, and how much they took. The service of the channel and the service of the person run in one program and appear and disappear together: whoever knows both addresses will link them over time. A neighbour who carries errands notices by the constant hint that someone nearby reads one and the same channel, and if the neighbour has the link, which one.
+**What the readers say**. The owner gets sums and nothing that could tell one reader from another.
+
+```
+MARK  = id of the log[32] | nonce[12] | AEAD(EXP(R, "msgr/v1/channel/mark", 32), nonce, words | zeros up to 751)
+words = count[1] | (number of the post[4] | once[8] | seen[1] | reaction before[1] | reaction now[1])…
+```
+
+- A word says "one more has seen this post" (1) or "one reaction less, one more": places in the list of 24, 0 is none. `once` is random and new for every word; a word whose answer was lost is repeated with the same one, and the service counts it once.
+- The views of a channel leave together, up to 50. Every reaction leaves alone. Each request goes through Tor circuits of its own that nothing else uses, at a random moment within 10 minutes: neither the moment of reading nor the moment of coming online can be read from it. The answer is page 0, as to CHUNK_GET, so both look alike from outside.
+- People nearby do not carry MARK, and the service refuses one that came in SEALED: whoever carries it may have the link and would read it.
+- The service keeps up to 4,096 words in memory, refuses more (the reader comes again later), and counts them once a minute in one transaction. It counts only the last 50 posts, remembers `once` of the last 4,096 words, never goes below zero, and does not count reactions while the flag is off. A post that leaves the last 50 keeps its last sums.
+- A post is seen when its letter has been on the screen. Our own word stands in the sum on our screen at once; for a minute after it has arrived sums from a head do not replace it, since it may not be counted there yet.
+
+**What this does not give.** The sums are the word of the owner, who can sign any. Whoever has the link can send words without end, or take reactions off: numbers in a channel are not votes. In a channel with a few readers the owner can guess who has reacted. The log is handed out only by the owner's program: while it is closed there are no new posts, and when its database is lost only a fresh backup continues the channel (§14), the words alone are not enough. A post cannot be taken back from readers and a reader cannot be cut off: only a new channel helps. Whoever knows the link reads and can pass it on. There is no list of readers, but the service sees that someone came, when, and how much they took. The service of the channel and the service of the person run in one program and appear and disappear together: whoever knows both addresses will link them over time. A neighbour who carries errands notices by the constant hint that someone nearby reads one and the same channel, and if the neighbour has the link, which one.
 
 ## 14. Backup
 

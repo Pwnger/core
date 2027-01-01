@@ -1,0 +1,545 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: uk\n"
+"X-Name: Українська\n"
+
+#: lib.rs
+msgid "New contact {id}"
+msgstr "Новий контакт {id}"
+
+#: lib.rs
+msgid "{count} wk"
+msgstr "{count} тиж."
+
+#: lib.rs
+msgid "{count} d"
+msgstr "{count} дн."
+
+#: lib.rs
+msgid "{count} h"
+msgstr "{count} год"
+
+#: lib.rs
+msgid "{count} min"
+msgstr "{count} хв"
+
+#: lib.rs
+msgid "{count} s"
+msgstr "{count} с"
+
+#: first.rs
+msgid "Privacy policy"
+msgstr "Політика конфіденційності"
+
+#: first.rs
+msgid "Terms of use"
+msgstr "Умови використання"
+
+#: first.rs
+msgid "Talk without a middleman"
+msgstr "Розмова без посередників"
+
+#: first.rs
+msgid "By going on you confirm that you are 16 or older and accept the terms and the privacy policy. There is no warranty, and you alone are responsible for what you do and for obeying the law."
+msgstr "Продовжуючи, ви підтверджуєте, що вам уже виповнилося 16 років, і приймаєте умови використання та політику конфіденційності. Гарантій немає. За свої дії та дотримання законів відповідаєте лише ви."
+
+#: first.rs
+msgid "No ads"
+msgstr "Без реклами"
+
+#: first.rs
+msgid "There is no advertising in the app and no place for it."
+msgstr "У застосунку немає ні реклами, ні місця для неї."
+
+#: first.rs
+msgid "No tracking"
+msgstr "Без стеження"
+
+#: first.rs
+msgid "No analytics, no counters, no reports of what you do."
+msgstr "Ні аналітики, ні лічильників, ні звітів про ваші дії."
+
+#: first.rs
+msgid "No personal data collected"
+msgstr "Без збору особистих даних"
+
+#: first.rs
+msgid "No phone number, no e-mail, no account. Only your contacts see your profile."
+msgstr "Ні номера телефону, ні електронної пошти, ні облікового запису. Ваш профіль бачать лише ваші контакти."
+
+#: first.rs
+msgid "No centre"
+msgstr "Без центру"
+
+#: first.rs
+msgid "There is no main server: devices find each other through the Tor network."
+msgstr "Головного сервера немає. Пристрої знаходять один одного через мережу Tor."
+
+#: first.rs
+msgid "Military-class encryption"
+msgstr "Шифрування військового класу"
+
+#: first.rs
+msgid "Algorithms of CNSA 2.0, the set for US state secrets. Nobody independent has audited the app yet."
+msgstr "Алгоритми з набору CNSA 2.0 для захисту державних таємниць США. Застосунок ще не проходив незалежного аудиту."
+
+#: first.rs
+msgid "Slower than usual"
+msgstr "Повільніше, ніж зазвичай"
+
+#: first.rs
+msgid "The way through Tor is longer: messages, and files above all, can take noticeably more time."
+msgstr "Шлях через Tor довший, тому доставлення повідомлень, особливо файлів, може тривати помітно довше."
+
+#: first.rs
+msgid "Uses more battery"
+msgstr "Батарея швидше розряджається"
+
+#: first.rs
+msgid "There is no push server of somebody else: the device itself stays connected and waits for messages."
+msgstr "Стороннього сервера сповіщень немає. Пристрій сам підтримує з’єднання й чекає на повідомлення."
+
+#: first.rs
+msgid "Uses more data"
+msgstr "Більше трафіку"
+
+#: first.rs
+msgid "Tor and encryption add their own, and a little goes out even in silence. You may notice it on a limited plan."
+msgstr "Tor і шифрування збільшують обсяг трафіку. Трохи даних передається, навіть коли ви не спілкуєтеся. Якщо ваш тариф має ліміт, ви можете це помітити."
+
+#: first.rs
+msgid "Few people here yet"
+msgstr "Нас поки мало"
+
+#: first.rs
+msgid "You will hardly find friends here: invite each of them with a link."
+msgstr "Ваших знайомих тут, найімовірніше, ще немає. Запросіть кожного за посиланням."
+
+#: tongues.rs
+msgid "Afrikaans"
+msgstr "Африкаанс"
+
+#: tongues.rs
+msgid "Arabic"
+msgstr "Арабська"
+
+#: tongues.rs
+msgid "Azerbaijani"
+msgstr "Азербайджанська"
+
+#: tongues.rs
+msgid "Belarusian"
+msgstr "Білоруська"
+
+#: tongues.rs
+msgid "Bulgarian"
+msgstr "Болгарська"
+
+#: tongues.rs
+msgid "Bangla"
+msgstr "Бенгальська"
+
+#: tongues.rs
+msgid "Bosnian"
+msgstr "Боснійська"
+
+#: tongues.rs
+msgid "Catalan"
+msgstr "Каталанська"
+
+#: tongues.rs
+msgid "Czech"
+msgstr "Чеська"
+
+#: tongues.rs
+msgid "Danish"
+msgstr "Данська"
+
+#: tongues.rs
+msgid "German"
+msgstr "Німецька"
+
+#: tongues.rs
+msgid "Greek"
+msgstr "Грецька"
+
+#: tongues.rs
+msgid "English"
+msgstr "Англійська"
+
+#: tongues.rs
+msgid "Spanish"
+msgstr "Іспанська"
+
+#: tongues.rs
+msgid "Estonian"
+msgstr "Естонська"
+
+#: tongues.rs
+msgid "Basque"
+msgstr "Баскська"
+
+#: tongues.rs
+msgid "Persian"
+msgstr "Перська"
+
+#: tongues.rs
+msgid "Finnish"
+msgstr "Фінська"
+
+#: tongues.rs
+msgid "French"
+msgstr "Французька"
+
+#: tongues.rs
+msgid "Galician"
+msgstr "Галісійська"
+
+#: tongues.rs
+msgid "Gujarati"
+msgstr "Гуджараті"
+
+#: tongues.rs
+msgid "Hebrew"
+msgstr "Іврит"
+
+#: tongues.rs
+msgid "Hindi"
+msgstr "Гінді"
+
+#: tongues.rs
+msgid "Croatian"
+msgstr "Хорватська"
+
+#: tongues.rs
+msgid "Hungarian"
+msgstr "Угорська"
+
+#: tongues.rs
+msgid "Indonesian"
+msgstr "Індонезійська"
+
+#: tongues.rs
+msgid "Icelandic"
+msgstr "Ісландська"
+
+#: tongues.rs
+msgid "Italian"
+msgstr "Італійська"
+
+#: tongues.rs
+msgid "Japanese"
+msgstr "Японська"
+
+#: tongues.rs
+msgid "Kannada"
+msgstr "Каннада"
+
+#: tongues.rs
+msgid "Korean"
+msgstr "Корейська"
+
+#: tongues.rs
+msgid "Lithuanian"
+msgstr "Литовська"
+
+#: tongues.rs
+msgid "Latvian"
+msgstr "Латиська"
+
+#: tongues.rs
+msgid "Malayalam"
+msgstr "Малаялам"
+
+#: tongues.rs
+msgid "Marathi"
+msgstr "Маратхі"
+
+#: tongues.rs
+msgid "Malay"
+msgstr "Малайська"
+
+#: tongues.rs
+msgid "Maltese"
+msgstr "Мальтійська"
+
+#: tongues.rs
+msgid "Norwegian Bokmål"
+msgstr "Норвезька (букмол)"
+
+#: tongues.rs
+msgid "Dutch"
+msgstr "Нідерландська"
+
+#: tongues.rs
+msgid "Norwegian Nynorsk"
+msgstr "Норвезька (нюношк)"
+
+#: tongues.rs
+msgid "Polish"
+msgstr "Польська"
+
+#: tongues.rs
+msgid "Portuguese"
+msgstr "Португальська"
+
+#: tongues.rs
+msgid "Romanian"
+msgstr "Румунська"
+
+#: tongues.rs
+msgid "Russian"
+msgstr "Російська"
+
+#: tongues.rs
+msgid "Slovak"
+msgstr "Словацька"
+
+#: tongues.rs
+msgid "Slovenian"
+msgstr "Словенська"
+
+#: tongues.rs
+msgid "Albanian"
+msgstr "Албанська"
+
+#: tongues.rs
+msgid "Serbian"
+msgstr "Сербська"
+
+#: tongues.rs
+msgid "Swedish"
+msgstr "Шведська"
+
+#: tongues.rs
+msgid "Tamil"
+msgstr "Тамільська"
+
+#: tongues.rs
+msgid "Telugu"
+msgstr "Телугу"
+
+#: tongues.rs
+msgid "Thai"
+msgstr "Тайська"
+
+#: tongues.rs
+msgid "Filipino"
+msgstr "Філіппінська"
+
+#: tongues.rs
+msgid "Turkish"
+msgstr "Турецька"
+
+#: tongues.rs
+msgid "Uyghur"
+msgstr "Уйгурська"
+
+#: tongues.rs
+msgid "Ukrainian"
+msgstr "Українська"
+
+#: tongues.rs
+msgid "Urdu"
+msgstr "Урду"
+
+#: tongues.rs
+msgid "Vietnamese"
+msgstr "В’єтнамська"
+
+#: tongues.rs
+msgid "Simplified Chinese"
+msgstr "Китайська (спрощене письмо)"
+
+#: tongues.rs
+msgid "Traditional Chinese"
+msgstr "Китайська (традиційне письмо)"
+
+#: client.rs
+msgid "Wrong password"
+msgstr "Неправильний пароль"
+
+#: client.rs
+msgid "The real password and the duress password must differ"
+msgstr "Справжній пароль і пароль на випадок примусу мають відрізнятися"
+
+#: client.rs
+msgid "Database not found"
+msgstr "Базу даних не знайдено"
+
+#: client.rs
+msgid "Database already exists"
+msgstr "База даних уже існує"
+
+#: client.rs
+msgid "Another copy is using this database"
+msgstr "Програму вже запущено з цією базою даних"
+
+#: client.rs
+msgid "Database is damaged"
+msgstr "Базу даних пошкоджено"
+
+#: client.rs
+msgid "The database was made by another version of the program"
+msgstr "Цю базу даних створено в іншій версії програми"
+
+#: client.rs
+msgid "The name of the file or the path to it is too long: choose a shorter one"
+msgstr "Ім’я файлу або шлях до нього задовгі. Виберіть коротше ім’я чи коротший шлях"
+
+#: client.rs
+msgid "There is no room left on the disk"
+msgstr "На диску не залишилося місця"
+
+#: client.rs
+msgid "There is no permission to read or write here"
+msgstr "Тут немає прав на читання або запис"
+
+#: client.rs
+msgid "Disk error"
+msgstr "Помилка диска"
+
+#: client.rs
+msgid "Not recognized"
+msgstr "Не вдалося розпізнати"
+
+#: client.rs
+msgid "The file is empty"
+msgstr "Файл порожній"
+
+#: client.rs
+msgid "This is not a set of stickers, or the file is damaged"
+msgstr "Це не набір наліпок, або файл пошкоджено"
+
+#: client.rs
+msgid "The file of the language came damaged and is downloaded again"
+msgstr "Завантажений мовний файл пошкоджено. Завантажуємо його ще раз"
+
+#: client.rs
+msgid "The site does not give this language now. It will be asked again"
+msgstr "Зараз ця мова недоступна на сайті. Програма спробує ще раз"
+
+#: client.rs
+msgid "The language is still being downloaded"
+msgstr "Мова ще завантажується"
+
+#: client.rs
+msgid "This letter is in your language already, or its language cannot be told"
+msgstr "Це повідомлення вже написано вашою мовою, або його мову неможливо визначити"
+
+#: client.rs
+msgid "The invitation has expired, or this device has a wrong date"
+msgstr "Термін дії запрошення минув, або на цьому пристрої встановлено неправильну дату"
+
+#: client.rs
+msgid "The exchange was interrupted"
+msgstr "Обмін перервався"
+
+#: client.rs
+msgid "This needs a mailbox: add its link first"
+msgstr "Для цього потрібна скринька повідомлень. Спочатку додайте посилання на неї"
+
+#: client.rs
+msgid "Nobody is in the group yet: wait until someone accepts the invitation"
+msgstr "У групі ще нікого немає. Зачекайте, поки хтось прийме запрошення"
+
+#: client.rs
+msgid "The group came back from a backup: look through its members and confirm the list first"
+msgstr "Групу відновлено з резервної копії. Спочатку перегляньте й підтвердьте список учасників"
+
+#: client.rs
+msgid "Add bridges first"
+msgstr "Спочатку додайте мости"
+
+#: client.rs
+msgid "This is your own invitation"
+msgstr "Це ваше власне запрошення"
+
+#: client.rs
+msgid "Too large"
+msgstr "Завеликий розмір"
+
+#: client.rs
+msgid "There are too many already"
+msgstr "Їх уже забагато"
+
+#: client.rs
+msgid "Nobody would see it: choose who is shown your stories"
+msgstr "Цю історію ніхто не побачить. Виберіть, кому показувати ваші історії"
+
+#: client.rs
+msgid "Not found"
+msgstr "Не знайдено"
+
+#: client.rs
+msgid "Only the owner can write here"
+msgstr "Тут може писати лише власник каналу"
+
+#: client.rs
+msgid "This invitation belongs to somebody else: the link you opened before may have been replaced on the way. Delete that contact and try again"
+msgstr "Це запрошення від іншої людини. Посилання, яке ви відкрили раніше, могли підмінити під час передавання. Видаліть той контакт і спробуйте ще раз"
+
+#: client.rs
+msgid "A big file goes only directly: receiving without a mailbox must be on until it arrives"
+msgstr "Великий файл передається лише безпосередньо. Доки він не надійде, приймання без скриньки повідомлень має залишатися ввімкненим"
+
+#: client.rs
+msgid "The backup did not open: the words are of another identity, or the file was changed"
+msgstr "Не вдалося відкрити резервну копію. Ці слова призначені для відновлення іншої ідентичності, або файл змінено"
+
+#: client.rs
+msgid "Internal error"
+msgstr "Внутрішня помилка"
+
+#: net.rs
+msgid "Looking for a way into Tor directly"
+msgstr "Шукаємо спосіб під’єднатися до Tor безпосередньо"
+
+#: net.rs
+msgid "Looking for a way into Tor through bridges"
+msgstr "Шукаємо спосіб під’єднатися до Tor через мости"
+
+#: net.rs
+msgid "Looking for a way into Tor through built-in bridges"
+msgstr "Шукаємо спосіб під’єднатися до Tor через вбудовані мости"
+
+#: net.rs
+msgid "Online"
+msgstr "У мережі"
+
+#: net.rs
+msgid "This way did not work"
+msgstr "Цим шляхом під’єднатися не вдалося"
+
+#: net.rs
+msgid "The network went silent"
+msgstr "Мережа не відповідає"
+
+#: net.rs
+msgid "The connection was lost"
+msgstr "З’єднання втрачено"
+
+#: net.rs
+msgid "The network has changed"
+msgstr "Мережа змінилася"
+
+#: net.rs
+msgid "Starting over at your request"
+msgstr "На ваше прохання починаємо спочатку"
+
+#: net.rs
+msgid "The program for bridges does not work"
+msgstr "Програма для мостів не працює"
+
+#: net.rs
+msgid "There is no internet, waiting for it"
+msgstr "Немає інтернету, чекаємо на з’єднання"
+
+#: net.rs
+msgid "Something is blocking Tor: sign in to this Wi-Fi or add bridges"
+msgstr "Щось блокує доступ до Tor. Увійдіть у цю мережу Wi-Fi через браузер або додайте мости"
+
+#: net.rs
+msgid "The clock is wrong: set the right date, time and time zone"
+msgstr "Годинник показує неправильний час. Установіть правильні дату, час і часовий пояс"

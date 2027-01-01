@@ -90,20 +90,23 @@ async fn neighbours_exchange_over_bluetooth() {
     let at_b = b.join(&link, "Анна").unwrap();
     a.send_text(at_a, "по радио").unwrap();
     a.send_media(at_a, vec![9; 60_000], Kind::Voice { ms: 1000 }).unwrap();
-    for c in [&a, &b] {
-        c.set_offline(true).unwrap();
-    }
     let default = session.default_adapter().await.unwrap();
     let (mut tasks, mut whole) = (Vec::new(), None);
     for (c, adapter) in [&a, &b].into_iter().zip(adapters) {
         let c = c.clone();
         // One side works as in clients where the system picks the adapter. The real one is not touched.
         if adapter.name() == default.name() {
-            // The mode is on already, and then it is for the person to switch the radio on.
-            adapter.set_powered(true).await.unwrap();
+            adapter.set_powered(false).await.unwrap();
             whole = Some(c.clone());
-            runs.push(tokio::spawn(msgr_bluetooth::run(c)));
+            runs.push(tokio::spawn(msgr_bluetooth::run(c.clone())));
+            tokio::time::sleep(Duration::from_secs(1)).await;
+            assert!(!adapter.is_powered().await.unwrap(), "nobody has asked for it yet");
+            // The radio comes on together with the mode.
+            c.set_offline(true).unwrap();
         } else {
+            // With the mode off nothing begins.
+            serve(&c, &adapter).await.unwrap();
+            c.set_offline(true).unwrap();
             let task = |c: Arc<Client>, on: bluer::Adapter| {
                 tokio::spawn(async move {
                     on.set_powered(true).await?;

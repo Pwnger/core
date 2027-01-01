@@ -22,7 +22,7 @@ def advised(people: int) -> float:
 
 if __name__ == "__main__":
     print("people | advised, MiB | the whole limit, hours")
-    for people in (1, 2, 5, 10, 31):
+    for people in (1, 2, 5, 10, 31, 63):
         print(f"{people:6} | {advised(people):12.1f} | {LIMIT * 2**20 * people / SPEED / 3.6e6:5.1f}")
     print(f"a circle of 60 s: {CIRCLE * 60 / 1e6:.1f} MB")
     for name, rate in VIDEO.items():

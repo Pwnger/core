@@ -1,5 +1,7 @@
 //! Records of the local database. A record key is the kind letter and big-endian numbers, so that the order is right.
 
+use std::ops::RangeInclusive;
+
 use msgr_net::crypto::{Bytes, Digest, Key, expand};
 use msgr_net::net::Onion;
 use msgr_net::store::{Born, ChunkId, Pass, Ticket};
@@ -8,8 +10,10 @@ use msgr_translate::Listed;
 use serde::{Deserialize, Serialize};
 use zeroize::Zeroizing;
 
+use crate::channels::WINDOW;
 use crate::content::{Entry, GroupId, MAX_POINTS, Media, MediaKind, MessageId, Seat, clean_point};
 use crate::db::{DbError, Name, Tx};
+use crate::echoes::Once;
 use crate::envelope::{Assembly, Queue};
 use crate::handshake::{Pending, Prekey};
 use crate::identity::Fingerprint;
@@ -158,6 +162,8 @@ keys! {
     my(id: u64) = b'M';
     tongues() = b'N';
     tongue(way: &Name) = b'N';
+    echoes(channel: u32) = b'E';
+    echo(channel: u32, post: u32) = b'E';
 }
 
 /// Bytes of files: these records have no structure of their own.
@@ -577,6 +583,12 @@ pub struct Channel {
     pub hash: Digest,
     pub broken: bool,
     pub unread: u32,
+    /// Of the last head made or believed: a later one has a larger number.
+    pub version: u64,
+    /// The readers may react.
+    pub reactions: bool,
+    /// Numbers of the pinned posts, in order.
+    pub pins: Vec<u32>,
 }
 
 impl Channel {
@@ -592,8 +604,51 @@ impl Channel {
             hash: Bytes([0; 48]),
             broken: false,
             unread: 0,
+            version: 0,
+            reactions: false,
+            pins: Vec::new(),
         }
     }
+
+    /// The posts that are still counted.
+    pub(crate) fn recent(&self) -> RangeInclusive<u32> {
+        self.last.saturating_sub(WINDOW - 1).max(1)..=self.last
+    }
+}
+
+/// As many kinds of reactions as there are in `reactions::USUAL`.
+pub const KINDS: usize = 24;
+
+/// What the readers of a channel think of one post: how many, and never who.
+#[derive(Clone, Default, PartialEq, Eq, Debug, Serialize, Deserialize)]
+pub struct Tally {
+    pub views: u32,
+    pub kinds: [u32; KINDS],
+}
+
+/// A post of a channel apart from its letter. It stays after the letter was deleted, or a pinned one would come again.
+#[derive(Clone, Default, Serialize, Deserialize)]
+pub struct Echo {
+    /// Its letter here, zero if there is none.
+    pub seq: u64,
+    pub tally: Tally,
+    /// What we say: whether we have seen it, and our reaction as in `echoes::Word`.
+    pub said: (bool, u8),
+    /// What of it the owner has got.
+    pub known: (bool, u8),
+    /// What of it is in `tally`.
+    pub counted: (bool, u8),
+    /// What is on its way, until it is clear that it has arrived.
+    pub going: Option<(Once, (bool, u8))>,
+    pub told_ms: u64,
+}
+
+/// What stands under a post of a channel besides the reactions.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Echoed {
+    pub views: u32,
+    /// One may react to it.
+    pub open: bool,
 }
 
 /// An invitee or a member as the admin sees them.
@@ -635,6 +690,9 @@ pub struct Group {
     pub guests: Vec<Guest>,
     /// When one may ask again to get acquainted, or answer such a request.
     pub asks: Vec<(Fingerprint, u64)>,
+    /// Those who have agreed and wait for the next list, and when the last one for such people was made.
+    pub coming: Vec<Entry>,
+    pub given_ms: u64,
 }
 
 impl Group {
@@ -920,6 +978,8 @@ pub struct Message {
     pub missed: u8,
     /// It goes together with the letter: whatever erases one erases the other.
     pub translation: Option<Translation>,
+    /// The number of a post in the log of its channel. Zero: it is not one.
+    pub post: u32,
     /// The rest is stored separately, `Client::messages` adds it.
     #[serde(skip)]
     pub fading: Option<Fading>,
@@ -943,6 +1003,9 @@ pub struct Message {
     /// A one-time file that is no longer here: seen, or, if it was ours, delivered to everyone.
     #[serde(skip)]
     pub spent: bool,
+    /// Of posts alone.
+    #[serde(skip)]
+    pub echo: Option<Echoed>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
@@ -1005,6 +1068,11 @@ pub struct Corner {
 }
 
 impl Message {
+    /// Whether one may react to it: to a post only while its channel lets, and it is one of the latest.
+    pub fn may_react(&self) -> bool {
+        self.post == 0 || self.echo.is_some_and(|echo| echo.open)
+    }
+
     /// What stands on the screen in place of the letter.
     pub fn translated(&self) -> Option<&Styled> {
         self.translation.as_ref().filter(|t| !t.original)?.text.as_ref()
@@ -1044,6 +1112,7 @@ impl Message {
             people,
             missed: 0,
             translation: None,
+            post: 0,
             fading: None,
             reactions: Vec::new(),
             ticks: Vec::new(),
@@ -1052,6 +1121,7 @@ impl Message {
             progress: None,
             held: false,
             spent: false,
+            echo: None,
         }
     }
 

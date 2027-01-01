@@ -1,0 +1,545 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: ja\n"
+"X-Name: 日本語\n"
+
+#: lib.rs
+msgid "New contact {id}"
+msgstr "新しい連絡先 {id}"
+
+#: lib.rs
+msgid "{count} wk"
+msgstr "{count}週間"
+
+#: lib.rs
+msgid "{count} d"
+msgstr "{count}日"
+
+#: lib.rs
+msgid "{count} h"
+msgstr "{count}時間"
+
+#: lib.rs
+msgid "{count} min"
+msgstr "{count}分"
+
+#: lib.rs
+msgid "{count} s"
+msgstr "{count}秒"
+
+#: first.rs
+msgid "Privacy policy"
+msgstr "プライバシーポリシー"
+
+#: first.rs
+msgid "Terms of use"
+msgstr "利用規約"
+
+#: first.rs
+msgid "Talk without a middleman"
+msgstr "誰も介さず、直接話せる"
+
+#: first.rs
+msgid "By going on you confirm that you are 16 or older and accept the terms and the privacy policy. There is no warranty, and you alone are responsible for what you do and for obeying the law."
+msgstr "続行すると、16歳以上であることを確認し、利用規約とプライバシーポリシーに同意したことになります。いかなる保証もありません。ご自身の行動と法令の遵守については、ご自身のみが責任を負います。"
+
+#: first.rs
+msgid "No ads"
+msgstr "広告なし"
+
+#: first.rs
+msgid "There is no advertising in the app and no place for it."
+msgstr "アプリには広告も、広告を表示するスペースもありません。"
+
+#: first.rs
+msgid "No tracking"
+msgstr "トラッキングなし"
+
+#: first.rs
+msgid "No analytics, no counters, no reports of what you do."
+msgstr "利用状況の分析も、利用回数の集計も、操作内容の報告も行いません。"
+
+#: first.rs
+msgid "No personal data collected"
+msgstr "個人情報の収集なし"
+
+#: first.rs
+msgid "No phone number, no e-mail, no account. Only your contacts see your profile."
+msgstr "電話番号もメールアドレスもアカウントも不要です。プロフィールを見ることができるのは、連絡先に登録した相手だけです。"
+
+#: first.rs
+msgid "No centre"
+msgstr "中央サーバーなし"
+
+#: first.rs
+msgid "There is no main server: devices find each other through the Tor network."
+msgstr "中央サーバーはありません。端末同士がTorネットワークを通じてお互いを見つけます。"
+
+#: first.rs
+msgid "Military-class encryption"
+msgstr "軍事レベルの暗号化"
+
+#: first.rs
+msgid "Algorithms of CNSA 2.0, the set for US state secrets. Nobody independent has audited the app yet."
+msgstr "米国の国家機密を保護するための暗号スイート「CNSA 2.0」に含まれるアルゴリズムを使用しています。このアプリはまだ独立した第三者による監査を受けていません。"
+
+#: first.rs
+msgid "Slower than usual"
+msgstr "通常より遅い通信速度"
+
+#: first.rs
+msgid "The way through Tor is longer: messages, and files above all, can take noticeably more time."
+msgstr "Torを経由すると通信経路が長くなるため、メッセージ、特にファイルが届くまでに通常よりかなり時間がかかることがあります。"
+
+#: first.rs
+msgid "Uses more battery"
+msgstr "バッテリーの消耗が早い"
+
+#: first.rs
+msgid "There is no push server of somebody else: the device itself stays connected and waits for messages."
+msgstr "第三者のプッシュ通知サーバーを使わないため、端末自体が接続を維持してメッセージの到着を待ちます。"
+
+#: first.rs
+msgid "Uses more data"
+msgstr "データ通信量の増加"
+
+#: first.rs
+msgid "Tor and encryption add their own, and a little goes out even in silence. You may notice it on a limited plan."
+msgstr "Torの使用と暗号化でデータ通信量が増え、やり取りがないときも少量の通信が発生します。通信量に上限のあるプランでは、増加が気になるかもしれません。"
+
+#: first.rs
+msgid "Few people here yet"
+msgstr "利用者はまだ少ない"
+
+#: first.rs
+msgid "You will hardly find friends here: invite each of them with a link."
+msgstr "知り合いはまだほとんどいないでしょう。リンクで1人ずつ招待してください。"
+
+#: tongues.rs
+msgid "Afrikaans"
+msgstr "アフリカーンス語"
+
+#: tongues.rs
+msgid "Arabic"
+msgstr "アラビア語"
+
+#: tongues.rs
+msgid "Azerbaijani"
+msgstr "アゼルバイジャン語"
+
+#: tongues.rs
+msgid "Belarusian"
+msgstr "ベラルーシ語"
+
+#: tongues.rs
+msgid "Bulgarian"
+msgstr "ブルガリア語"
+
+#: tongues.rs
+msgid "Bangla"
+msgstr "ベンガル語"
+
+#: tongues.rs
+msgid "Bosnian"
+msgstr "ボスニア語"
+
+#: tongues.rs
+msgid "Catalan"
+msgstr "カタルーニャ語"
+
+#: tongues.rs
+msgid "Czech"
+msgstr "チェコ語"
+
+#: tongues.rs
+msgid "Danish"
+msgstr "デンマーク語"
+
+#: tongues.rs
+msgid "German"
+msgstr "ドイツ語"
+
+#: tongues.rs
+msgid "Greek"
+msgstr "ギリシャ語"
+
+#: tongues.rs
+msgid "English"
+msgstr "英語"
+
+#: tongues.rs
+msgid "Spanish"
+msgstr "スペイン語"
+
+#: tongues.rs
+msgid "Estonian"
+msgstr "エストニア語"
+
+#: tongues.rs
+msgid "Basque"
+msgstr "バスク語"
+
+#: tongues.rs
+msgid "Persian"
+msgstr "ペルシャ語"
+
+#: tongues.rs
+msgid "Finnish"
+msgstr "フィンランド語"
+
+#: tongues.rs
+msgid "French"
+msgstr "フランス語"
+
+#: tongues.rs
+msgid "Galician"
+msgstr "ガリシア語"
+
+#: tongues.rs
+msgid "Gujarati"
+msgstr "グジャラート語"
+
+#: tongues.rs
+msgid "Hebrew"
+msgstr "ヘブライ語"
+
+#: tongues.rs
+msgid "Hindi"
+msgstr "ヒンディー語"
+
+#: tongues.rs
+msgid "Croatian"
+msgstr "クロアチア語"
+
+#: tongues.rs
+msgid "Hungarian"
+msgstr "ハンガリー語"
+
+#: tongues.rs
+msgid "Indonesian"
+msgstr "インドネシア語"
+
+#: tongues.rs
+msgid "Icelandic"
+msgstr "アイスランド語"
+
+#: tongues.rs
+msgid "Italian"
+msgstr "イタリア語"
+
+#: tongues.rs
+msgid "Japanese"
+msgstr "日本語"
+
+#: tongues.rs
+msgid "Kannada"
+msgstr "カンナダ語"
+
+#: tongues.rs
+msgid "Korean"
+msgstr "韓国語"
+
+#: tongues.rs
+msgid "Lithuanian"
+msgstr "リトアニア語"
+
+#: tongues.rs
+msgid "Latvian"
+msgstr "ラトビア語"
+
+#: tongues.rs
+msgid "Malayalam"
+msgstr "マラヤーラム語"
+
+#: tongues.rs
+msgid "Marathi"
+msgstr "マラーティー語"
+
+#: tongues.rs
+msgid "Malay"
+msgstr "マレー語"
+
+#: tongues.rs
+msgid "Maltese"
+msgstr "マルタ語"
+
+#: tongues.rs
+msgid "Norwegian Bokmål"
+msgstr "ノルウェー語（ブークモール）"
+
+#: tongues.rs
+msgid "Dutch"
+msgstr "オランダ語"
+
+#: tongues.rs
+msgid "Norwegian Nynorsk"
+msgstr "ノルウェー語（ニーノシュク）"
+
+#: tongues.rs
+msgid "Polish"
+msgstr "ポーランド語"
+
+#: tongues.rs
+msgid "Portuguese"
+msgstr "ポルトガル語"
+
+#: tongues.rs
+msgid "Romanian"
+msgstr "ルーマニア語"
+
+#: tongues.rs
+msgid "Russian"
+msgstr "ロシア語"
+
+#: tongues.rs
+msgid "Slovak"
+msgstr "スロバキア語"
+
+#: tongues.rs
+msgid "Slovenian"
+msgstr "スロベニア語"
+
+#: tongues.rs
+msgid "Albanian"
+msgstr "アルバニア語"
+
+#: tongues.rs
+msgid "Serbian"
+msgstr "セルビア語"
+
+#: tongues.rs
+msgid "Swedish"
+msgstr "スウェーデン語"
+
+#: tongues.rs
+msgid "Tamil"
+msgstr "タミル語"
+
+#: tongues.rs
+msgid "Telugu"
+msgstr "テルグ語"
+
+#: tongues.rs
+msgid "Thai"
+msgstr "タイ語"
+
+#: tongues.rs
+msgid "Filipino"
+msgstr "フィリピン語"
+
+#: tongues.rs
+msgid "Turkish"
+msgstr "トルコ語"
+
+#: tongues.rs
+msgid "Uyghur"
+msgstr "ウイグル語"
+
+#: tongues.rs
+msgid "Ukrainian"
+msgstr "ウクライナ語"
+
+#: tongues.rs
+msgid "Urdu"
+msgstr "ウルドゥー語"
+
+#: tongues.rs
+msgid "Vietnamese"
+msgstr "ベトナム語"
+
+#: tongues.rs
+msgid "Simplified Chinese"
+msgstr "中国語（簡体字）"
+
+#: tongues.rs
+msgid "Traditional Chinese"
+msgstr "中国語（繁体字）"
+
+#: client.rs
+msgid "Wrong password"
+msgstr "パスワードが正しくありません"
+
+#: client.rs
+msgid "The real password and the duress password must differ"
+msgstr "強要時のパスワードは、通常のパスワードとは別のものにしてください"
+
+#: client.rs
+msgid "Database not found"
+msgstr "データベースが見つかりません"
+
+#: client.rs
+msgid "Database already exists"
+msgstr "データベースはすでに存在します"
+
+#: client.rs
+msgid "Another copy is using this database"
+msgstr "このデータベースを使ってアプリがすでに起動しています"
+
+#: client.rs
+msgid "Database is damaged"
+msgstr "データベースが破損しています"
+
+#: client.rs
+msgid "The database was made by another version of the program"
+msgstr "このデータベースは別のバージョンのアプリで作成されました"
+
+#: client.rs
+msgid "The name of the file or the path to it is too long: choose a shorter one"
+msgstr "ファイル名またはパスが長すぎます。もっと短いものを選んでください"
+
+#: client.rs
+msgid "There is no room left on the disk"
+msgstr "ディスクの空き容量がありません"
+
+#: client.rs
+msgid "There is no permission to read or write here"
+msgstr "この場所での読み取りまたは書き込みの権限がありません"
+
+#: client.rs
+msgid "Disk error"
+msgstr "ディスクエラー"
+
+#: client.rs
+msgid "Not recognized"
+msgstr "認識できませんでした"
+
+#: client.rs
+msgid "The file is empty"
+msgstr "ファイルが空です"
+
+#: client.rs
+msgid "This is not a set of stickers, or the file is damaged"
+msgstr "スタンプパックではないか、ファイルが破損しています"
+
+#: client.rs
+msgid "The file of the language came damaged and is downloaded again"
+msgstr "ダウンロードした言語ファイルが破損していたため、ダウンロードし直しています"
+
+#: client.rs
+msgid "The site does not give this language now. It will be asked again"
+msgstr "現在、サイトからこの言語をダウンロードできません。もう一度試します"
+
+#: client.rs
+msgid "The language is still being downloaded"
+msgstr "この言語はまだダウンロード中です"
+
+#: client.rs
+msgid "This letter is in your language already, or its language cannot be told"
+msgstr "このメッセージはすでにお使いの言語で書かれているか、言語を判別できません"
+
+#: client.rs
+msgid "The invitation has expired, or this device has a wrong date"
+msgstr "招待の有効期限が切れているか、この端末の日付が正しくありません"
+
+#: client.rs
+msgid "The exchange was interrupted"
+msgstr "通信が途切れました"
+
+#: client.rs
+msgid "This needs a mailbox: add its link first"
+msgstr "この操作にはメッセージボックスが必要です。先にメッセージボックスのリンクを追加してください"
+
+#: client.rs
+msgid "Nobody is in the group yet: wait until someone accepts the invitation"
+msgstr "グループにはまだ誰も参加していません。誰かが招待を承諾するまでお待ちください"
+
+#: client.rs
+msgid "The group came back from a backup: look through its members and confirm the list first"
+msgstr "グループがバックアップから復元されました。まずメンバーを確認し、一覧を承認してください"
+
+#: client.rs
+msgid "Add bridges first"
+msgstr "先にブリッジを追加してください"
+
+#: client.rs
+msgid "This is your own invitation"
+msgstr "これは自分で作成した招待です"
+
+#: client.rs
+msgid "Too large"
+msgstr "サイズが大きすぎます"
+
+#: client.rs
+msgid "There are too many already"
+msgstr "すでに数が多すぎます"
+
+#: client.rs
+msgid "Nobody would see it: choose who is shown your stories"
+msgstr "このままでは誰もストーリーを見ることができません。ストーリーの公開相手を選んでください"
+
+#: client.rs
+msgid "Not found"
+msgstr "見つかりませんでした"
+
+#: client.rs
+msgid "Only the owner can write here"
+msgstr "ここに投稿できるのはチャンネルのオーナーだけです"
+
+#: client.rs
+msgid "This invitation belongs to somebody else: the link you opened before may have been replaced on the way. Delete that contact and try again"
+msgstr "これは別の人からの招待です。以前開いたリンクが途中ですり替えられた可能性があります。そのとき追加した連絡先を削除して、もう一度お試しください"
+
+#: client.rs
+msgid "A big file goes only directly: receiving without a mailbox must be on until it arrives"
+msgstr "大きなファイルは直接送信しかできません。ファイルが届くまで、メッセージボックスなしでの受信をオンにしておく必要があります"
+
+#: client.rs
+msgid "The backup did not open: the words are of another identity, or the file was changed"
+msgstr "バックアップを開けませんでした。復元用の単語が別のアカウントのものか、ファイルが変更されています"
+
+#: client.rs
+msgid "Internal error"
+msgstr "内部エラー"
+
+#: net.rs
+msgid "Looking for a way into Tor directly"
+msgstr "Torに直接接続できる経路を探しています"
+
+#: net.rs
+msgid "Looking for a way into Tor through bridges"
+msgstr "ブリッジ経由でTorに接続できる経路を探しています"
+
+#: net.rs
+msgid "Looking for a way into Tor through built-in bridges"
+msgstr "内蔵ブリッジ経由でTorに接続できる経路を探しています"
+
+#: net.rs
+msgid "Online"
+msgstr "オンライン"
+
+#: net.rs
+msgid "This way did not work"
+msgstr "この経路では接続できませんでした"
+
+#: net.rs
+msgid "The network went silent"
+msgstr "ネットワークからの応答がなくなりました"
+
+#: net.rs
+msgid "The connection was lost"
+msgstr "接続が切れました"
+
+#: net.rs
+msgid "The network has changed"
+msgstr "ネットワークが切り替わりました"
+
+#: net.rs
+msgid "Starting over at your request"
+msgstr "リクエストに応じて、接続を最初からやり直します"
+
+#: net.rs
+msgid "The program for bridges does not work"
+msgstr "ブリッジ用のプログラムが動作しません"
+
+#: net.rs
+msgid "There is no internet, waiting for it"
+msgstr "インターネットに接続されていません。接続を待っています"
+
+#: net.rs
+msgid "Something is blocking Tor: sign in to this Wi-Fi or add bridges"
+msgstr "Torへの接続がブロックされています。ブラウザでこのWi-Fiにログインするか、ブリッジを追加してください"
+
+#: net.rs
+msgid "The clock is wrong: set the right date, time and time zone"
+msgstr "端末の時計が正しくありません。日付、時刻、タイムゾーンを正しく設定してください"

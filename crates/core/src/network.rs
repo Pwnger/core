@@ -195,6 +195,11 @@ impl To {
         Self { whose: self.whose.map(|id| id | 1 << 31), ..self.clone() }
     }
 
+    /// By a way that nothing else has used or will use.
+    pub(crate) fn once(self) -> Self {
+        Self { whose: None, ..self }
+    }
+
     pub(crate) fn is_apart(&self) -> bool {
         self.whose.is_some_and(|id| id & 1 << 31 != 0) && !self.is_ours()
     }
@@ -418,12 +423,15 @@ impl Client {
         opened: impl FnOnce(),
     ) -> std::result::Result<Response, Failure> {
         if self.alone() {
-            // Stories are too much to ask of others.
-            let story = matches!(
+            // Stories are too much to ask of others, and what somebody thinks of a post is not for others to see.
+            let ours = matches!(
                 request,
-                Request::StoryPut { .. } | Request::StoryGet { .. } | Request::StoryDrop { .. }
+                Request::StoryPut { .. }
+                    | Request::StoryGet { .. }
+                    | Request::StoryDrop { .. }
+                    | Request::Mark { .. }
             );
-            return if story {
+            return if ours {
                 Err(Failure::Unreachable)
             } else {
                 self.errands.ask(to, request, &|| self.alone()).await
@@ -906,6 +914,13 @@ fn mailboxes(
     his.map(|to| (to, false)).into_iter().chain(own.into_iter().map(|to| (to, spare))).collect()
 }
 
+/// How often we look into the mailbox of somebody. Those known only from groups may be very many: all together they are visited
+/// no more often than a group of 32 would be.
+fn glances(book: &Book, route: &Route) -> Duration {
+    let quiet = book.routes.values().filter(|r| r.quiet).count().div_ceil(32);
+    if route.quiet { MAX_PAUSE * quiet.max(1) as u32 } else { MAX_PAUSE }
+}
+
 /// Waits for letters from a contact: keeps a poll at them until they come to us themselves.
 async fn listen(client: &Client, id: u32) {
     let _asking = Asking(client, id);
@@ -959,7 +974,7 @@ async fn listen(client: &Client, id: u32) {
                 apart |= look.take().is_some();
             }
             if online && wanted && visiting && std::mem::take(&mut apart) {
-                look_at = again(MAX_PAUSE);
+                look_at = again(glances(&book, &route));
                 meanwhile(client, id, check_mailbox(client, id, route)).await;
                 continue;
             }
@@ -977,7 +992,7 @@ async fn listen(client: &Client, id: u32) {
         }
         if apart && look.is_none() {
             look = Some(Box::pin(check_mailbox(client, id, route.clone())));
-            look_at = again(MAX_PAUSE);
+            look_at = again(glances(&book, &route));
         }
         let (mut found, mut made) = (false, client.sets_out());
         let work = async {

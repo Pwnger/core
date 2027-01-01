@@ -6,10 +6,10 @@ use crate::db::{Db, DbError, Name, Tx};
 use crate::identity::Fingerprint;
 use crate::inbox::{After, SEEN_MS};
 use crate::model::{
-    self as m, Body, Fading, Group, Message, Outgoing, Payload, Reacted, Reaction, Reactions, Said,
-    Ticked,
+    self as m, Body, Channel, Echo, Fading, Group, Message, Outgoing, Payload, Reacted, Reaction,
+    Reactions, Said, Ticked,
 };
-use crate::{fading, groups, outbox};
+use crate::{echoes, fading, groups, outbox};
 
 /// What the clients offer. Any emoji may come over the network.
 pub const USUAL: [&str; 24] = [
@@ -85,6 +85,17 @@ fn note(
     let group = t.get::<Group>(&m::group(chat))?.filter(|_| !mine);
     let from =
         group.map(|g| (*peer, g.member(peer).map(|e| member_name(&e.name)).unwrap_or_default()));
+    line(t, chat, seq, on, (mine, from))
+}
+
+/// The same for a letter that is here.
+pub(crate) fn line(
+    t: &mut Tx<'_>,
+    chat: u32,
+    seq: u64,
+    on: bool,
+    (mine, from): (bool, Option<(Fingerprint, String)>),
+) -> Result<()> {
     let at = t.next(m::COUNTER)?;
     let now = now_ms();
     if let Some(key) = t.keys(&m::messages(chat))?.last()
@@ -230,6 +241,9 @@ impl Client {
         if !emoji.is_empty() && !is_emoji(emoji) {
             return Err(ClientError::BadInput);
         }
+        if self.on_post(chat, |t, c| echoes::react(t, c, seq, emoji))? {
+            return Ok(());
+        }
         self.say(chat, seq, |_, _| Ok(Said::Smile(emoji.to_owned())))
     }
 
@@ -249,7 +263,28 @@ impl Client {
 
     /// Pins a letter to the top of the chat for everybody, or takes it off, whoever pinned it.
     pub fn pin_letter(&self, chat: u32, seq: u64, on: bool) -> Result<()> {
+        if self.on_post(chat, |t, c| echoes::pin(t, c, seq, on))? {
+            return Ok(());
+        }
         self.say(chat, seq, |_, _| Ok(Said::Pin(on)))
+    }
+
+    /// In a channel nobody knows who says something of a post. `false`: this is not one.
+    fn on_post(
+        &self,
+        chat: u32,
+        what: impl FnOnce(&mut Tx<'_>, Channel) -> Result<()>,
+    ) -> Result<bool> {
+        if !self.db.has(&m::channel(chat))? {
+            return Ok(false);
+        }
+        self.shown(chat)?;
+        self.db.write(|t| {
+            what(t, t.get::<Channel>(&m::channel(chat))?.ok_or(ClientError::NotFound)?)
+        })?;
+        self.said.notify_one();
+        self.emit(Event::Messages(chat));
+        Ok(true)
     }
 
     /// The pinned letters of a chat in the order they came.
@@ -257,6 +292,9 @@ impl Client {
     pub fn pinned(&self, chat: u32) -> Result<Vec<Message>> {
         self.shown(chat)?;
         let mut seqs = Vec::new();
+        for post in self.db.get::<Channel>(&m::channel(chat))?.map(|c| c.pins).unwrap_or_default() {
+            seqs.extend(self.db.get::<Echo>(&m::echo(chat, post))?.map(|echo| echo.seq));
+        }
         for (key, row) in self.db.scan::<Reactions>(&m::reactions_in(chat))? {
             if row.lost.is_none() && !row.gone && pin(&row).is_some_and(|(_, on)| on) {
                 seqs.extend(self.db.get::<u64>(&m::named(chat, &m::name_of(&key)))?);

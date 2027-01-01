@@ -1,0 +1,59 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: uk\n"
+"X-Name: Українська\n"
+
+#: main.rs
+msgid ""
+"pwnger-mailbox new                                a new mailbox secret: write it down\n"
+"pwnger-mailbox link [--days 365] [--megabytes 50] a link for one owner and its QR code\n"
+"pwnger-mailbox run [--megabytes 512]              keep the mailbox, all mail stays in memory\n"
+"The link works for that many days after today, by UTC.\n"
+"link and run ask for the secret or read it from the standard input."
+msgstr ""
+"pwnger-mailbox new                                новий секрет скриньки повідомлень: запишіть його\n"
+"pwnger-mailbox link [--days 365] [--megabytes 50] посилання для одного власника та QR-код посилання\n"
+"pwnger-mailbox run [--megabytes 512]              запустити скриньку повідомлень, усі повідомлення зберігаються в пам’яті\n"
+"Посилання діє вказану кількість діб після завершення поточної доби за UTC.\n"
+"Команди link і run запитують секрет або зчитують його зі стандартного вводу."
+
+#: main.rs
+msgid "This is not a mailbox secret"
+msgstr "Це не секрет скриньки повідомлень"
+
+#: main.rs
+msgid "Mailbox secret: "
+msgstr "Секрет скриньки повідомлень: "
+
+#: main.rs
+msgid "--megabytes: at least 16, otherwise files do not fit"
+msgstr "--megabytes: щонайменше 16, інакше файли не вмістяться"
+
+#: main.rs
+msgid "the folder for temporary files cannot be written to"
+msgstr "папка для тимчасових файлів недоступна для запису"
+
+#: main.rs
+msgid "online through Tor"
+msgstr "у мережі через Tor"
+
+#: main.rs
+msgid "there is no internet, waiting for it"
+msgstr "інтернету немає, чекаємо"
+
+#: main.rs
+msgid "cannot reach Tor, trying again"
+msgstr "не вдається з’єднатися з мережею Tor, пробуємо ще раз"
+
+#: main.rs
+msgid "the clock is wrong: set the right date, time and time zone"
+msgstr "годинник показує неправильний час: установіть правильні дату, час і часовий пояс"
+
+#: main.rs
+msgid "something on the way does not let Tor through"
+msgstr "щось на шляху не пропускає трафік Tor"
+
+#: main.rs
+msgid "used: {size} MiB, owners with mail: {owners}"
+msgstr "зайнято: {size} МіБ, власників із повідомленнями: {owners}"

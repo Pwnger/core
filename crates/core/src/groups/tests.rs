@@ -4,6 +4,8 @@ use super::*;
 use crate::content::Content;
 use crate::db::DbError;
 use crate::identity::Seed;
+use msgr_net::crypto::Bytes;
+
 use crate::model::{Attached, Kind, MessageStatus, Place, Settings, Spot, Upload};
 use crate::offline::parse_bundle;
 use crate::testkit::{Dir, bundle, carry, options, outbox as queue, people};
@@ -163,6 +165,49 @@ fn strangers_meet_through_the_leader_and_everyone_hears_everyone() {
     crate::testkit::read(&all[0], id, u64::MAX);
     assert_eq!(view(&all[0]).unread, 0);
     assert!(load(&all[0]).guests.iter().all(|x| x.told == load(&all[0]).epoch));
+}
+
+/// Every list goes to every member: in a big group those who agree within a few minutes come with one list.
+#[test]
+fn a_crowd_is_let_in_together() {
+    let (_dir, all) = company("crowd", 4);
+    let (a, id) = (&all[0], all[0].create_group("Поход", "Аня").unwrap());
+    let join = |n: usize| {
+        a.invite_to_group(id, n as u32).unwrap();
+        carry(a, &all[n]);
+        all[n].join_group(view(&all[n]).id, NAMES[n]).unwrap();
+        direct(&all[n], a);
+    };
+    join(1);
+    assert_eq!(view(a).members.len(), 2, "a small one does not wait");
+    change(a, |g| {
+        let one = |n| Entry { peer: Bytes([n; 48]), leader: false, name: "Кто-то".into() };
+        g.members.extend((0..CROWD as u8).map(one));
+    });
+    let epoch = load(a).epoch;
+    join(2);
+    join(3);
+    let g = view(a);
+    assert_eq!((g.members.len(), g.invited.len()), (CROWD + 2, 2), "they have agreed and wait");
+    assert_eq!((load(a).epoch, view(&all[2]).standing), (epoch, Standing::Agreed));
+    a.remove_member(id, &all[3].fingerprint()).unwrap();
+    assert_eq!(load(a).coming.len(), 1);
+    join(3);
+    change(a, |g| g.given_ms -= 3_600_000);
+    tend(a).unwrap();
+    assert_eq!((view(a).members.len(), view(a).invited.len()), (CROWD + 4, 0));
+    let lines = said(a);
+    assert_eq!(lines[lines.len() - 2..], ["+Вера", "+Глеб"]);
+    for n in [2, 3] {
+        direct(a, &all[n]);
+        assert_eq!(view(&all[n]).members.len(), CROWD + 4);
+    }
+    // The clock was ahead and has been put right: nobody waits for it.
+    change(a, |g| (g.given_ms, g.coming) = (u64::MAX / 2, vec![g.members[0].clone()]));
+    let peer = load(a).coming[0].peer;
+    change(a, |g| g.members.retain(|e| e.peer != peer));
+    tend(a).unwrap();
+    assert!(load(a).coming.is_empty());
 }
 
 #[test]

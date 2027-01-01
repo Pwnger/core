@@ -39,6 +39,10 @@ const MAX_AHEAD: u32 = 1 << 20;
 /// What is believed from others than the leader is half of that: the lists that follow must not reach the limit themselves.
 const MAX_HEARD: u32 = MAX_AHEAD / 2;
 const HOUR_MS: u64 = 3_600_000;
+/// From so many members on, those who agree are let in together, once in so many pauses: ten minutes. Every list goes to
+/// every member, and a hundred of them in an hour would be more than all the letters.
+const CROWD: usize = 16;
+const ROUND: u32 = 40;
 /// We do not ask for an acquaintance with one person, or send them new invitations, more often than this.
 const ASK_MS: u64 = 20 * HOUR_MS;
 /// This many completed hidden contacts with one person we keep: their last one may not be the same as ours if the two got
@@ -173,7 +177,7 @@ impl Client {
             invited: g
                 .guests
                 .iter()
-                .filter(|x| x.standing == Standing::Invited)
+                .filter(|x| matches!(x.standing, Standing::Invited | Standing::Agreed))
                 // Whoever has been deleted from the contacts has no name here, and two of them must not look alike.
                 .map(|x| {
                     let name = titled(&x.peer).unwrap_or_else(|| format!("? {}", hex(&x.peer)));
@@ -516,6 +520,8 @@ fn blank(t: &mut Tx<'_>, group: GroupId, name: String, leader: Fingerprint) -> R
         shown: true,
         guests: Vec::new(),
         asks: Vec::new(),
+        coming: Vec::new(),
+        given_ms: 0,
     })
 }
 
@@ -668,6 +674,7 @@ fn expel(
     let seat = next_seat(Some(guest), g.epoch)?;
     guest.seat = seat;
     silence(client, t, g.id, Some(peer), after)?;
+    g.coming.retain(|e| e.peer != *peer);
     if let Some(at) = g.members.iter().position(|e| e.peer == *peer) {
         let left = g.members.remove(at);
         publish(t, g)?;
@@ -1173,17 +1180,13 @@ pub(crate) fn affair(
             guest.seat = seat;
             // They are already in the group, but the list did not reach them: we repeat it to them alone, not bothering the rest.
             guest.told = 0;
+            if first {
+                guest.standing = Standing::Agreed;
+            }
             if first || newer {
-                guest.standing = Standing::Member;
-                // They may have come back under another name.
-                let new = Entry { peer: from, leader: false, name };
-                if first {
-                    note(t, g.id, Body::Joined, &new)?;
-                }
-                g.members.retain(|e| e.peer != from);
-                g.members.push(new);
-                g.epoch = g.epoch.max(turn(&seat));
-                publish(t, &mut g)?;
+                // `tend` lets them in.
+                g.coming.retain(|e| e.peer != from);
+                g.coming.push(Entry { peer: from, leader: false, name });
             }
         }
         Affair::Leave { seat } if leads => {
@@ -1451,6 +1454,13 @@ pub(crate) fn tend(client: &Client) -> Result<()> {
                     publish(t, &mut g)?;
                     after.events.push(Event::Contacts);
                 }
+                if !g.coming.is_empty() {
+                    if let_in(client, t, &mut g, now)? {
+                        after.events.extend([Event::Contacts, Event::Messages(g.id)]);
+                    } else {
+                        client.coming.notify_one();
+                    }
+                }
                 spread(client, t, &mut g, &contacts, &mut after)?;
                 g.save(t)?;
                 continue;
@@ -1509,6 +1519,39 @@ pub(crate) fn tend(client: &Client) -> Result<()> {
         let _ = inbox::again(client, &key);
     }
     Ok(())
+}
+
+/// Lets in everybody who has agreed, with one list for all of them. `false`: it is too early for the next one.
+fn let_in(client: &Client, t: &mut Tx<'_>, g: &mut Group, now: u64) -> Result<bool> {
+    let round = u64::try_from((client.options.pause * ROUND).as_millis()).unwrap_or(u64::MAX);
+    let early = (g.given_ms..g.given_ms.saturating_add(round)).contains(&now);
+    // Somebody who was in already has come back from a copy: without a new list they hear nobody.
+    let back = g.coming.iter().any(|e| g.member(&e.peer).is_some());
+    if early && g.members.len() >= CROWD && !back {
+        return Ok(false);
+    }
+    for new in std::mem::take(&mut g.coming) {
+        let Some(guest) = g.guests.iter_mut().find(|x| x.peer == new.peer) else { continue };
+        g.epoch = g.epoch.max(turn(&guest.seat));
+        if std::mem::replace(&mut guest.standing, Standing::Member) != Standing::Member {
+            note(t, g.id, Body::Joined, &new)?;
+        }
+        // They may have come back under another name.
+        g.members.retain(|e| e.peer != new.peer);
+        g.members.push(new);
+    }
+    g.given_ms = now;
+    publish(t, g)?;
+    Ok(true)
+}
+
+/// Comes back to those who wait to be let in.
+pub(crate) async fn run(client: &Client) {
+    loop {
+        client.coming.notified().await;
+        tokio::time::sleep(client.options.pause * ROUND).await;
+        let _ = tend(client);
+    }
 }
 
 /// The list to everyone who has not confirmed it: whoever has the old one writes to removed people too.

@@ -2,13 +2,13 @@
 
 use std::path::Path;
 
-use msgr_core::channels::Post;
+use msgr_core::channels::{Head, Post};
 use msgr_core::content::{Affair, Body, Content, Entry, Media, MediaKind, Profile, Roster};
 use msgr_core::envelope::fragments;
 use msgr_core::media::{encode_voice, prepare_face, prepare_photo};
-use msgr_core::model::{MailTo, Place, Spot, Sticker};
+use msgr_core::model::{KINDS, MailTo, Place, Spot, Sticker, Tally};
 use msgr_net::crypto::Bytes;
-use msgr_net::store::{CHUNK, ENVELOPE, Request, SEALED, SMALL};
+use msgr_net::store::{CHUNK, ENVELOPE, MARKS, Request, SEALED, SMALL};
 use zeroize::Zeroizing;
 
 fn save(target: &str, name: &str, data: &[u8]) {
@@ -42,6 +42,7 @@ fn main() {
         ),
         ("sget", Request::StoryGet { owner: [2; 16], id, index: 1 }),
         ("sdrop", Request::StoryDrop { ticket, id }),
+        ("mark", Request::Mark { id, nonce: [8; 12], body: vec![9; MARKS] }),
         ("sealed", Request::Sealed { hint: [7; 48], nonce: [8; 12], body: vec![9; SMALL + 16] }),
     ];
     for (name, request) in requests {
@@ -151,6 +152,11 @@ fn main() {
         &post(Body::Text { part: 0, parts: 1, bytes: "привет".into() }).encode().unwrap(),
     );
     save("post", "first", &post(Body::Unknown).encode().unwrap());
+    let tallies = vec![Tally { views: 9, kinds: [3; KINDS] }, Tally::default()];
+    let (hash, pins) = (Bytes([3; 48]), vec![1, 2]);
+    let head = Head { version: 5, last: 3, hash, reactions: true, pins, tallies };
+    save("post", "head", &head.encode().unwrap());
+    save("post", "words", &[2, 0, 0, 0, 2, 7, 7, 7, 7, 7, 7, 7, 7, 1, 0, 0]);
     save("fragment", "first", &fragments(1, &[5; 3000]).unwrap()[0][..200]);
     for i in [0, 1, 40, 80] {
         let mut mask = vec![0; 100];

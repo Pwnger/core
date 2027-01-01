@@ -57,7 +57,7 @@ Session, Signal and WhatsApp do not work without the internet.
 | | Pwnger | Tox | Briar | Session | Knit | Signal | WhatsApp |
 |---|---|---|---|---|---|---|---|
 | Calls | no | voice, video, voice groups | no | for two, beta | voice for two, walkie-talkie for groups | groups up to 75 | up to 32 |
-| Groups | up to 32 | with roles | yes, the creator invites | up to 100 | yes | up to 1000 | up to 1024 |
+| Groups | up to 64 | with roles | yes, the creator invites | up to 100 | yes | up to 1000 | up to 1024 |
 | Channels | yes | no | blogs, forums | open communities | a room nearby | no | yes |
 | Attachments | voice, photos, video, files up to 256 MB | files without a limit while both are online | photos | up to 10 MB | up to 8 MB, directly up to 8 GB | up to 100 MB | up to 2 GB |
 | Stories | yes | no | no | no | not found | yes | yes |

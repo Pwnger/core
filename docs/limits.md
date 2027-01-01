@@ -28,6 +28,7 @@ What Pwnger does not protect from, and what does not work the way people may exp
 - Over a connection slower than about 100 kbit/s the first start takes more than ten minutes.
 - Files over 2 MB move only while both are online, and go on from where they stopped.
 - A channel is handed out only by its owner's device.
+- Views and reactions in a channel carry no names, so whoever has the link can add to them. They are not votes. Only the latest 50 posts are counted, and a reaction reaches the other readers after up to 20 minutes.
 - Only the creator of a group changes its membership. If the creator is gone, it stays as it is.
 
 ## Blocking

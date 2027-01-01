@@ -1266,7 +1266,7 @@ def encode_name(name):
 def parse_roster(raw):
     p = Reader(raw)
     group, epoch, title, count = p.take(32), p.uint(4), read_name(p), p.uint()
-    require(1 <= count <= 32, "1 to 32 members", count)
+    require(1 <= count <= 64, "1 to 64 members", count)
     members = [(p.take(48), p.uint(), read_name(p)) for _ in range(count)]
     prints = [m[0] for m in members]
     require(prints == sorted(set(prints)), "ascending fingerprints without repeats", prints)
@@ -1842,6 +1842,7 @@ OPERATIONS = {
     "story_put":  (9, L, S),
     "story_get":  (10, S, L),
     "story_drop": (11, S, S),
+    "mark":       (12, S, L),
 }
 
 
@@ -1876,7 +1877,7 @@ def fetch_body(access, ack_wait, born, blocked):
             + b"".join(U(w, 8) for w in blocked))
 
 
-def verify_store(v, queue, mailbox):
+def verify_store(v, queue, mailbox, words):
     fields(v, "envelope record_id chunk chunk_id index count ack wait blocked "
               "born owner_ticket requests")
     fields(v["requests"], OPERATIONS)
@@ -1905,6 +1906,7 @@ def verify_store(v, queue, mailbox):
         "story_put": own + name + index + U(v["count"], 2) + B(v["born"]) + chunk,
         "story_get": access[:16] + name + index,
         "story_drop": own + name,
+        "mark": name + bytes([28]) * 12 + B(words["sealed"]),
     }
     for op, body in bodies.items():
         entry = v["requests"][op]
@@ -3007,13 +3009,27 @@ def post_hash(print_, raw):
     return H(b"msgr/v1/channel" + size(print_, 48) + raw)
 
 
+def head_hash(print_, raw):
+    return H(b"msgr/v1/channel/head" + size(print_, 48) + raw)
+
+
+def encode_head(version, last, last_hash, pins, tallies):
+    """The flag says that the readers may react."""
+    raw = U(version, 8) + U(last, 4) + size(last_hash, 48) + U(1) + U(len(pins))
+    raw += b"".join(U(number, 4) for number in pins) + U(len(tallies))
+    for views, kinds in tallies:
+        some = [(place, count) for place, count in enumerate(kinds, 1) if count]
+        raw += U(views, 4) + U(len(some)) + b"".join(U(p) + U(count, 4) for p, count in some)
+    return raw
+
+
 def channel_identity(seed):
     return identity_public(exp(size(seed, 32), b"msgr/v1/channel/id", 32))
 
 
 def verify_channel(v):
     # The inputs are the seed (Z), the time, the name and the data of the records.
-    fields(v, "seed fingerprint service read link id posts last_hash")
+    fields(v, "seed fingerprint service read link id posts last_hash head words")
     seed = B(v["seed"])
     print_, at = fingerprint(channel_identity(seed)), service_address(exp(seed, b"msgr/v1/channel/service", 32))
     read = exp(seed, b"msgr/v1/channel/read", 32)
@@ -3029,11 +3045,23 @@ def verify_channel(v):
         check(f"channel.chain_{i}", equal, (i, previous), post[1:3])
         previous = post_hash(print_, raw)
     check("channel.last_hash", equal, previous, B(v["last_hash"]))
+    head = v["head"]
+    fields(head, "raw version pins tallies")
+    check("channel.head", lambda: equal(B(head["raw"]), encode_head(
+        head["version"], len(v["posts"]), previous, head["pins"], head["tallies"])))
+    words = v["words"]
+    fields(words, "said nonce sealed")
+    raw = U(len(words["said"])) + b"".join(
+        U(number, 4) + fixed(once, 8) + U(int(seen)) + U(was) + U(now)
+        for number, once, seen, was, now in words["said"])
+    key = exp(read, b"msgr/v1/channel/mark", 32)
+    check("channel.words", lambda: equal(
+        open_aead(key, size(B(words["sealed"]), 767), b"", fixed(words["nonce"], 12)), pad(raw, 751)))
 
 
 def verify_channel_pages(v, known):
     # The inputs are the seed, the page nonces and the signatures.
-    fields(v, "seed page_0 page_2")
+    fields(v, "seed page_0 page_2 page_3")
     public, posts = channel_identity(B(v["seed"])), [B(x) for x in known["posts"]]
     key = exp(B(known["read"]), b"msgr/v1/channel/key", 32)
 
@@ -3041,17 +3069,18 @@ def verify_channel_pages(v, known):
         raw = size(B(v[f"page_{index}"]), 16400)
         return size(open_aead(key, raw[12:], U(index, 4), raw[:12]), 16372)
 
-    def signed(raw, body):
+    def signed(raw, body, label=b"channel", of=post_hash):
         signature, rest = raw[:4723], raw[4723:]
         equal(pad(body, len(rest)), rest)
-        message = signature_message(b"channel", post_hash(fingerprint(public), body))
+        message = signature_message(label, of(fingerprint(public), body))
         require(verify_ecdsa(public[:97], message, signature[:96]), "a valid ECDSA signature", False)
         require(dsa_verify(public[97:], message, signature[96:]), "a valid ML-DSA signature", False)
 
     head = page(0)
     check("channel.public", equal, public, head[:2689])
-    check("channel.last_post", signed, head[2689:], posts[2])
+    check("channel.signed_head", signed, head[2689:], B(known["head"]["raw"]), b"channel/head", head_hash)
     check("channel.page", signed, page(2), posts[1])
+    check("channel.last_page", signed, page(3), posts[2])
 
 
 def refuses(parse, value, reason=""):
@@ -3123,7 +3152,7 @@ def verify_rejected(v):
         }),
         "roster": (parse_roster, {
             "twice": "without repeats", "out_of_order": "without repeats",
-            "nobody": "1 to 32 members", "too_many": "1 to 32 members",
+            "nobody": "1 to 64 members", "too_many": "1 to 64 members",
             "torn": "48 bytes at offset 90, got 0",
             "torn_record": "4 bytes at offset 92, got 2",
         }),
@@ -3180,7 +3209,7 @@ def verify_vectors(vectors):
     check("group", verify_group, f["group"], f["content"], f["identity"], group=True)
     check("invite", verify_invite, f["invite"], f["identity"],
           queue, mailbox, address, group=True)
-    check("store", verify_store, f["store"], queue, mailbox, group=True)
+    check("store", verify_store, f["store"], queue, mailbox, f["channel"]["words"], group=True)
     check("self.network", network_self_check, address, mailbox, f["content"])
     check("rejected", verify_rejected, vectors["rejected"], group=True)
     check("channel.recorded", verify_channel_pages, recorded["channel"], f["channel"], group=True)

@@ -1,0 +1,545 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: cs\n"
+"X-Name: Čeština\n"
+
+#: lib.rs
+msgid "New contact {id}"
+msgstr "Nový kontakt {id}"
+
+#: lib.rs
+msgid "{count} wk"
+msgstr "{count} týd."
+
+#: lib.rs
+msgid "{count} d"
+msgstr "{count} d"
+
+#: lib.rs
+msgid "{count} h"
+msgstr "{count} h"
+
+#: lib.rs
+msgid "{count} min"
+msgstr "{count} min"
+
+#: lib.rs
+msgid "{count} s"
+msgstr "{count} s"
+
+#: first.rs
+msgid "Privacy policy"
+msgstr "Zásady ochrany osobních údajů"
+
+#: first.rs
+msgid "Terms of use"
+msgstr "Podmínky používání"
+
+#: first.rs
+msgid "Talk without a middleman"
+msgstr "Rozhovor bez prostředníků"
+
+#: first.rs
+msgid "By going on you confirm that you are 16 or older and accept the terms and the privacy policy. There is no warranty, and you alone are responsible for what you do and for obeying the law."
+msgstr "Pokračováním potvrzujete, že je vám alespoň 16 let, a přijímáte podmínky používání a zásady ochrany osobních údajů. Na aplikaci se nevztahují žádné záruky. Za své jednání a dodržování zákonů odpovídáte výhradně vy."
+
+#: first.rs
+msgid "No ads"
+msgstr "Bez reklam"
+
+#: first.rs
+msgid "There is no advertising in the app and no place for it."
+msgstr "V aplikaci není žádná reklama ani místo pro ni."
+
+#: first.rs
+msgid "No tracking"
+msgstr "Bez sledování"
+
+#: first.rs
+msgid "No analytics, no counters, no reports of what you do."
+msgstr "Žádná analytika, žádná počítadla ani hlášení o tom, co děláte."
+
+#: first.rs
+msgid "No personal data collected"
+msgstr "Bez sběru osobních údajů"
+
+#: first.rs
+msgid "No phone number, no e-mail, no account. Only your contacts see your profile."
+msgstr "Žádné telefonní číslo, žádný e-mail, žádný účet. Váš profil vidí jen vaše kontakty."
+
+#: first.rs
+msgid "No centre"
+msgstr "Bez centra"
+
+#: first.rs
+msgid "There is no main server: devices find each other through the Tor network."
+msgstr "Žádný hlavní server tu není. Zařízení se navzájem najdou přes síť Tor."
+
+#: first.rs
+msgid "Military-class encryption"
+msgstr "Šifrování na vojenské úrovni"
+
+#: first.rs
+msgid "Algorithms of CNSA 2.0, the set for US state secrets. Nobody independent has audited the app yet."
+msgstr "Algoritmy ze sady CNSA 2.0 určené k ochraně státních tajemství USA. Aplikace zatím neprošla nezávislým auditem."
+
+#: first.rs
+msgid "Slower than usual"
+msgstr "Pomalejší než obvykle"
+
+#: first.rs
+msgid "The way through Tor is longer: messages, and files above all, can take noticeably more time."
+msgstr "Cesta přes Tor je delší, takže doručení zpráv a zejména souborů může trvat znatelně déle."
+
+#: first.rs
+msgid "Uses more battery"
+msgstr "Rychlejší vybíjení baterie"
+
+#: first.rs
+msgid "There is no push server of somebody else: the device itself stays connected and waits for messages."
+msgstr "Aplikace nepoužívá server třetí strany pro zasílání oznámení. Zařízení samo udržuje připojení a čeká na zprávy."
+
+#: first.rs
+msgid "Uses more data"
+msgstr "Vyšší spotřeba dat"
+
+#: first.rs
+msgid "Tor and encryption add their own, and a little goes out even in silence. You may notice it on a limited plan."
+msgstr "Tor a šifrování zvyšují spotřebu dat. Trocha dat se spotřebuje, i když si s nikým nepíšete. U tarifu s datovým limitem to může být znát."
+
+#: first.rs
+msgid "Few people here yet"
+msgstr "Zatím je nás málo"
+
+#: first.rs
+msgid "You will hardly find friends here: invite each of them with a link."
+msgstr "Vaši známí tu nejspíš ještě nejsou. Pozvěte každého z nich pomocí odkazu."
+
+#: tongues.rs
+msgid "Afrikaans"
+msgstr "Afrikánština"
+
+#: tongues.rs
+msgid "Arabic"
+msgstr "Arabština"
+
+#: tongues.rs
+msgid "Azerbaijani"
+msgstr "Ázerbájdžánština"
+
+#: tongues.rs
+msgid "Belarusian"
+msgstr "Běloruština"
+
+#: tongues.rs
+msgid "Bulgarian"
+msgstr "Bulharština"
+
+#: tongues.rs
+msgid "Bangla"
+msgstr "Bengálština"
+
+#: tongues.rs
+msgid "Bosnian"
+msgstr "Bosenština"
+
+#: tongues.rs
+msgid "Catalan"
+msgstr "Katalánština"
+
+#: tongues.rs
+msgid "Czech"
+msgstr "Čeština"
+
+#: tongues.rs
+msgid "Danish"
+msgstr "Dánština"
+
+#: tongues.rs
+msgid "German"
+msgstr "Němčina"
+
+#: tongues.rs
+msgid "Greek"
+msgstr "Řečtina"
+
+#: tongues.rs
+msgid "English"
+msgstr "Angličtina"
+
+#: tongues.rs
+msgid "Spanish"
+msgstr "Španělština"
+
+#: tongues.rs
+msgid "Estonian"
+msgstr "Estonština"
+
+#: tongues.rs
+msgid "Basque"
+msgstr "Baskičtina"
+
+#: tongues.rs
+msgid "Persian"
+msgstr "Perština"
+
+#: tongues.rs
+msgid "Finnish"
+msgstr "Finština"
+
+#: tongues.rs
+msgid "French"
+msgstr "Francouzština"
+
+#: tongues.rs
+msgid "Galician"
+msgstr "Galicijština"
+
+#: tongues.rs
+msgid "Gujarati"
+msgstr "Gudžarátština"
+
+#: tongues.rs
+msgid "Hebrew"
+msgstr "Hebrejština"
+
+#: tongues.rs
+msgid "Hindi"
+msgstr "Hindština"
+
+#: tongues.rs
+msgid "Croatian"
+msgstr "Chorvatština"
+
+#: tongues.rs
+msgid "Hungarian"
+msgstr "Maďarština"
+
+#: tongues.rs
+msgid "Indonesian"
+msgstr "Indonéština"
+
+#: tongues.rs
+msgid "Icelandic"
+msgstr "Islandština"
+
+#: tongues.rs
+msgid "Italian"
+msgstr "Italština"
+
+#: tongues.rs
+msgid "Japanese"
+msgstr "Japonština"
+
+#: tongues.rs
+msgid "Kannada"
+msgstr "Kannadština"
+
+#: tongues.rs
+msgid "Korean"
+msgstr "Korejština"
+
+#: tongues.rs
+msgid "Lithuanian"
+msgstr "Litevština"
+
+#: tongues.rs
+msgid "Latvian"
+msgstr "Lotyština"
+
+#: tongues.rs
+msgid "Malayalam"
+msgstr "Malajálamština"
+
+#: tongues.rs
+msgid "Marathi"
+msgstr "Maráthština"
+
+#: tongues.rs
+msgid "Malay"
+msgstr "Malajština"
+
+#: tongues.rs
+msgid "Maltese"
+msgstr "Maltština"
+
+#: tongues.rs
+msgid "Norwegian Bokmål"
+msgstr "Norština (bokmål)"
+
+#: tongues.rs
+msgid "Dutch"
+msgstr "Nizozemština"
+
+#: tongues.rs
+msgid "Norwegian Nynorsk"
+msgstr "Norština (nynorsk)"
+
+#: tongues.rs
+msgid "Polish"
+msgstr "Polština"
+
+#: tongues.rs
+msgid "Portuguese"
+msgstr "Portugalština"
+
+#: tongues.rs
+msgid "Romanian"
+msgstr "Rumunština"
+
+#: tongues.rs
+msgid "Russian"
+msgstr "Ruština"
+
+#: tongues.rs
+msgid "Slovak"
+msgstr "Slovenština"
+
+#: tongues.rs
+msgid "Slovenian"
+msgstr "Slovinština"
+
+#: tongues.rs
+msgid "Albanian"
+msgstr "Albánština"
+
+#: tongues.rs
+msgid "Serbian"
+msgstr "Srbština"
+
+#: tongues.rs
+msgid "Swedish"
+msgstr "Švédština"
+
+#: tongues.rs
+msgid "Tamil"
+msgstr "Tamilština"
+
+#: tongues.rs
+msgid "Telugu"
+msgstr "Telugština"
+
+#: tongues.rs
+msgid "Thai"
+msgstr "Thajština"
+
+#: tongues.rs
+msgid "Filipino"
+msgstr "Filipínština"
+
+#: tongues.rs
+msgid "Turkish"
+msgstr "Turečtina"
+
+#: tongues.rs
+msgid "Uyghur"
+msgstr "Ujgurština"
+
+#: tongues.rs
+msgid "Ukrainian"
+msgstr "Ukrajinština"
+
+#: tongues.rs
+msgid "Urdu"
+msgstr "Urdština"
+
+#: tongues.rs
+msgid "Vietnamese"
+msgstr "Vietnamština"
+
+#: tongues.rs
+msgid "Simplified Chinese"
+msgstr "Čínština (zjednodušené písmo)"
+
+#: tongues.rs
+msgid "Traditional Chinese"
+msgstr "Čínština (tradiční písmo)"
+
+#: client.rs
+msgid "Wrong password"
+msgstr "Nesprávné heslo"
+
+#: client.rs
+msgid "The real password and the duress password must differ"
+msgstr "Skutečné heslo a heslo pro případ nátlaku se musí lišit"
+
+#: client.rs
+msgid "Database not found"
+msgstr "Databáze nebyla nalezena"
+
+#: client.rs
+msgid "Database already exists"
+msgstr "Databáze už existuje"
+
+#: client.rs
+msgid "Another copy is using this database"
+msgstr "S touto databází už běží jiná instance programu"
+
+#: client.rs
+msgid "Database is damaged"
+msgstr "Databáze je poškozená"
+
+#: client.rs
+msgid "The database was made by another version of the program"
+msgstr "Databázi vytvořila jiná verze programu"
+
+#: client.rs
+msgid "The name of the file or the path to it is too long: choose a shorter one"
+msgstr "Název souboru nebo cesta k němu přesahuje povolenou délku. Zvolte kratší název nebo cestu"
+
+#: client.rs
+msgid "There is no room left on the disk"
+msgstr "Na disku už není místo"
+
+#: client.rs
+msgid "There is no permission to read or write here"
+msgstr "V tomto umístění chybí oprávnění ke čtení nebo zápisu"
+
+#: client.rs
+msgid "Disk error"
+msgstr "Chyba disku"
+
+#: client.rs
+msgid "Not recognized"
+msgstr "Nepodařilo se rozpoznat"
+
+#: client.rs
+msgid "The file is empty"
+msgstr "Soubor je prázdný"
+
+#: client.rs
+msgid "This is not a set of stickers, or the file is damaged"
+msgstr "Toto není balíček samolepek nebo je soubor poškozený"
+
+#: client.rs
+msgid "The file of the language came damaged and is downloaded again"
+msgstr "Stažený jazykový soubor je poškozený a stahuje se znovu"
+
+#: client.rs
+msgid "The site does not give this language now. It will be asked again"
+msgstr "Tento jazyk teď na webu není k dispozici. Program ho zkusí stáhnout znovu"
+
+#: client.rs
+msgid "The language is still being downloaded"
+msgstr "Jazyk se ještě stahuje"
+
+#: client.rs
+msgid "This letter is in your language already, or its language cannot be told"
+msgstr "Tato zpráva už je ve vašem jazyce nebo se její jazyk nedá určit"
+
+#: client.rs
+msgid "The invitation has expired, or this device has a wrong date"
+msgstr "Platnost pozvánky vypršela nebo je na tomto zařízení nastavené nesprávné datum"
+
+#: client.rs
+msgid "The exchange was interrupted"
+msgstr "Výměna byla přerušena"
+
+#: client.rs
+msgid "This needs a mailbox: add its link first"
+msgstr "K tomu potřebujete schránku zpráv. Nejprve přidejte odkaz na ni"
+
+#: client.rs
+msgid "Nobody is in the group yet: wait until someone accepts the invitation"
+msgstr "Ve skupině zatím nikdo není. Počkejte, až někdo přijme pozvánku"
+
+#: client.rs
+msgid "The group came back from a backup: look through its members and confirm the list first"
+msgstr "Skupina byla obnovena ze zálohy. Nejprve zkontrolujte seznam členů a potvrďte ho"
+
+#: client.rs
+msgid "Add bridges first"
+msgstr "Nejprve přidejte mosty"
+
+#: client.rs
+msgid "This is your own invitation"
+msgstr "Toto je vaše vlastní pozvánka"
+
+#: client.rs
+msgid "Too large"
+msgstr "Překročen limit velikosti"
+
+#: client.rs
+msgid "There are too many already"
+msgstr "Už jich je příliš mnoho"
+
+#: client.rs
+msgid "Nobody would see it: choose who is shown your stories"
+msgstr "Tento příběh by nikdo neviděl. Vyberte, komu se mají vaše příběhy zobrazovat"
+
+#: client.rs
+msgid "Not found"
+msgstr "Nenalezeno"
+
+#: client.rs
+msgid "Only the owner can write here"
+msgstr "Psát sem může jen vlastník kanálu"
+
+#: client.rs
+msgid "This invitation belongs to somebody else: the link you opened before may have been replaced on the way. Delete that contact and try again"
+msgstr "Tato pozvánka je od někoho jiného. Odkaz, který jste otevřeli dříve, mohl někdo během přenosu nahradit jiným. Smažte daný kontakt a zkuste to znovu"
+
+#: client.rs
+msgid "A big file goes only directly: receiving without a mailbox must be on until it arrives"
+msgstr "Velký soubor se přenáší jen přímo. Dokud nedorazí, musí zůstat zapnutý příjem bez schránky zpráv"
+
+#: client.rs
+msgid "The backup did not open: the words are of another identity, or the file was changed"
+msgstr "Zálohu se nepodařilo otevřít. Slova pro obnovení patří k jiné identitě nebo byl soubor změněn"
+
+#: client.rs
+msgid "Internal error"
+msgstr "Vnitřní chyba"
+
+#: net.rs
+msgid "Looking for a way into Tor directly"
+msgstr "Hledáme přímou cestu do sítě Tor"
+
+#: net.rs
+msgid "Looking for a way into Tor through bridges"
+msgstr "Hledáme cestu do sítě Tor přes mosty"
+
+#: net.rs
+msgid "Looking for a way into Tor through built-in bridges"
+msgstr "Hledáme cestu do sítě Tor přes vestavěné mosty"
+
+#: net.rs
+msgid "Online"
+msgstr "Online"
+
+#: net.rs
+msgid "This way did not work"
+msgstr "Touto cestou se nepodařilo připojit"
+
+#: net.rs
+msgid "The network went silent"
+msgstr "Síť přestala odpovídat"
+
+#: net.rs
+msgid "The connection was lost"
+msgstr "Spojení se přerušilo"
+
+#: net.rs
+msgid "The network has changed"
+msgstr "Síť se změnila"
+
+#: net.rs
+msgid "Starting over at your request"
+msgstr "Na vaši žádost začínáme znovu"
+
+#: net.rs
+msgid "The program for bridges does not work"
+msgstr "Program pro připojení přes mosty nefunguje"
+
+#: net.rs
+msgid "There is no internet, waiting for it"
+msgstr "Internet není dostupný, čekáme na připojení"
+
+#: net.rs
+msgid "Something is blocking Tor: sign in to this Wi-Fi or add bridges"
+msgstr "Něco blokuje přístup k síti Tor. Přihlaste se k této síti Wi-Fi přes prohlížeč nebo přidejte mosty"
+
+#: net.rs
+msgid "The clock is wrong: set the right date, time and time zone"
+msgstr "Hodiny ukazují nesprávný čas. Nastavte správné datum, čas a časové pásmo"

@@ -19,20 +19,22 @@ use crate::attachments::{self, File, chunk_id};
 use crate::client::{Client, ClientError, Event, Result, clean_name, now_ms};
 use crate::content::{Body as Wire, SPOT, STICKER, put_name, read_name};
 use crate::db::Tx;
+use crate::echoes::{MAX_PINS, rough};
 use crate::envelope::Queue;
 use crate::groups::wipe;
 use crate::identity::{Fingerprint, Identity, Seed, fingerprint};
-use crate::model::{self as m, Body, Channel, Message, Upload};
+use crate::model::{self as m, Body, Channel, Echo, KINDS, Message, Tally, Upload};
 use crate::network::{MAX_PAUSE, To};
 use crate::styled::Styled;
-use crate::{fading, files};
+use crate::{echoes, fading, files};
 
 pub(crate) const PREFIX: &str = "msgrch:1:";
 const NONCE: usize = 12;
 /// The plaintext of a page: signature, record and zeros.
 const PAGE: usize = CHUNK - NONCE - TAG;
-/// A new reader gets this many of the latest records: they will not see earlier ones.
-const HISTORY: u32 = 50;
+/// A new reader gets this many of the latest records, and only these are still counted. Of the earlier ones they see those
+/// that are pinned.
+pub(crate) const WINDOW: u32 = 50;
 /// Records at once: each one is 17 KB over the same circuit.
 const BATCH: usize = 6;
 /// How many times longer than the usual pause we wait between visits: while the channel is open and while it is not.
@@ -52,6 +54,8 @@ pub struct ChannelView {
     /// The log does not continue what we have already read: we read no further.
     pub broken: bool,
     pub pinned: bool,
+    /// The readers may react.
+    pub reactions: bool,
     /// Hidden, and visible now only because its password was given.
     pub hidden: bool,
 }
@@ -111,14 +115,95 @@ pub fn digest(print: &Fingerprint, raw: &[u8]) -> Digest {
     h384(&[b"msgr/v1/channel", &print[..], raw])
 }
 
-/// Signature and record. A copy of the last record also travels together with the public key, so the room for it is
-/// without the key.
+/// The head of the log: where it ends and what stands around it. It is signed anew with every change.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Head {
+    /// Larger in every next one.
+    pub version: u64,
+    pub last: u32,
+    pub hash: Digest,
+    pub reactions: bool,
+    /// In order.
+    pub pins: Vec<u32>,
+    /// Of the latest posts, up to the last one.
+    pub tallies: Vec<Tally>,
+}
+
+impl Head {
+    /// The number of the first post that is counted.
+    pub fn first(&self) -> u32 {
+        self.last - self.tallies.len() as u32 + 1
+    }
+
+    /// `version[8] | last[4] | H of the last[48] | flags[1] | count[1] | pinned[4]… | count[1] | (views[4] | count[1] |
+    /// (kind[1] | count[4])…)…`.
+    pub fn encode(&self) -> Result<Vec<u8>> {
+        let count = |n: usize| u8::try_from(n).map_err(|_| ClientError::TooLarge);
+        let mut out = self.version.to_be_bytes().to_vec();
+        out.extend(self.last.to_be_bytes());
+        out.extend(&self.hash[..]);
+        out.extend([u8::from(self.reactions), count(self.pins.len())?]);
+        out.extend(self.pins.iter().flat_map(|pin| pin.to_be_bytes()));
+        out.push(count(self.tallies.len())?);
+        for tally in &self.tallies {
+            out.extend(tally.views.to_be_bytes());
+            let kinds = || (1..).zip(tally.kinds).filter(|(_, count)| *count > 0);
+            out.push(count(kinds().count())?);
+            for (kind, count) in kinds() {
+                out.push(kind);
+                out.extend(count.to_be_bytes());
+            }
+        }
+        Ok(out)
+    }
+
+    pub fn decode(raw: &[u8]) -> Result<(Self, usize)> {
+        let mut r = Reader::new(raw);
+        let (version, last, hash) = (r.u64()?, r.u32()?, Bytes(r.array()?));
+        let (flags, count) = (r.u8()?, r.u8()?);
+        let pins = (0..count).map(|_| r.u32()).collect::<std::result::Result<Vec<_>, _>>()?;
+        let mut tallies = Vec::new();
+        for _ in 0..r.u8()? {
+            let mut tally = Tally { views: r.u32()?, ..Tally::default() };
+            let mut before = 0;
+            for _ in 0..r.u8()? {
+                let (kind, count) = (r.u8()?, r.u32()?);
+                let place = tally.kinds.get_mut(usize::from(kind).wrapping_sub(1));
+                *place.filter(|_| kind > before).ok_or(ClientError::BadInput)? = count;
+                before = kind;
+            }
+            tallies.push(tally);
+        }
+        let ordered =
+            pins.is_sorted_by(|a, b| a < b) && pins.iter().all(|n| (1..=last).contains(n));
+        // There are no larger numbers, and the list of missing posts would take all the memory.
+        let counted = (1..=WINDOW.min(last) as usize).contains(&tallies.len());
+        if !ordered || pins.len() > MAX_PINS || !counted || last > u16::MAX.into() {
+            return Err(ClientError::BadInput);
+        }
+        let head = Self { version, last, hash, reactions: flags & 1 == 1, pins, tallies };
+        Ok((head, raw.len() - r.rest().len()))
+    }
+}
+
+fn head_digest(print: &Fingerprint, raw: &[u8]) -> Digest {
+    h384(&[b"msgr/v1/channel/head", &print[..], raw])
+}
+
+/// Page zero before it is closed: the public key, the signature and the head.
+pub fn sign_head(own: &Identity, head: &Head) -> Result<Vec<u8>> {
+    let raw = head.encode()?;
+    let sig = own.sign("channel/head", &head_digest(&own.fingerprint(), &raw)[..])?;
+    Ok([&own.public()[..], &sig, &raw].concat())
+}
+
+/// Signature and record.
 pub fn sign(own: &Identity, post: &Post) -> Result<(Vec<u8>, Digest)> {
     let raw = post.encode()?;
     let digest = digest(&own.fingerprint(), &raw);
     let mut out = own.sign("channel", &digest[..])?;
     out.extend(raw);
-    if out.len() > PAGE - IDPK {
+    if out.len() > PAGE {
         return Err(ClientError::TooLarge);
     }
     Ok((out, digest))
@@ -128,8 +213,7 @@ fn page_key(read: &Key) -> Result<Key> {
     Ok(expand(&read[..], &[b"msgr/v1/channel/key"])?)
 }
 
-/// Closes a page for those who have the link. Page zero is the public key and the last record, the others are records by
-/// their numbers.
+/// Closes a page for those who have the link. Page zero is the head, the others are records by their numbers.
 pub fn seal_page(read: &Key, index: u32, plain: Vec<u8>, nonce: [u8; NONCE]) -> Result<Vec<u8>> {
     let page = seal(&*page_key(read)?, nonce, &index.to_be_bytes(), pad(plain, PAGE)?)?;
     Ok([&nonce[..], &page].concat())
@@ -144,7 +228,7 @@ fn unseal(read: &Key, index: u32, page: &[u8]) -> Result<Vec<u8>> {
 fn check(public: &[u8; IDPK], signed: &[u8]) -> Result<(Post, Digest)> {
     let (sig, raw) = signed.split_at_checked(SIG).ok_or(ClientError::BadInput)?;
     let (post, len) = Post::decode(raw)?;
-    if post.number == 0 || SIG + len > PAGE - IDPK {
+    if post.number == 0 {
         return Err(ClientError::BadInput);
     }
     let digest = digest(&fingerprint(public), raw.get(..len).unwrap_or_default());
@@ -154,15 +238,18 @@ fn check(public: &[u8; IDPK], signed: &[u8]) -> Result<(Post, Digest)> {
 
 pub type Public = Box<[u8; IDPK]>;
 
-/// Page zero: the channel key from the link and the last record.
-pub fn open_head(read: &Key, print: &Fingerprint, page: &[u8]) -> Result<(Public, Post, Digest)> {
+/// Page zero: the channel key from the link and the head.
+pub fn open_head(read: &Key, print: &Fingerprint, page: &[u8]) -> Result<(Public, Head)> {
     let page = unseal(read, 0, page)?;
     let (public, signed) = page.split_first_chunk().ok_or(ClientError::BadInput)?;
     if fingerprint(public) != *print {
         return Err(ClientError::BadInput);
     }
-    let (post, digest) = check(public, signed)?;
-    Ok((Box::new(*public), post, digest))
+    let (sig, raw) = signed.split_at_checked(SIG).ok_or(ClientError::BadInput)?;
+    let (head, len) = Head::decode(raw)?;
+    let digest = head_digest(print, raw.get(..len).unwrap_or_default());
+    verify(public, "channel/head", &digest[..], sig)?;
+    Ok((Box::new(*public), head))
 }
 
 pub fn open_page(
@@ -259,6 +346,7 @@ impl Client {
             unread: c.unread,
             broken: c.broken,
             pinned: shelf.pinned(c.id),
+            reactions: c.reactions,
             hidden: shelf.hidden(c.id),
         };
         Ok(all.into_iter().filter(|(_, c)| !shelf.veiled(c.id)).map(view).collect())
@@ -281,7 +369,7 @@ impl Client {
                     files::drop_blob(t, u.blob)?;
                 }
             }
-            for key in [m::pages(id), m::seen_by(&m::who(id, None))] {
+            for key in [m::pages(id), m::echoes(id), m::seen_by(&m::who(id, None))] {
                 for key in t.keys(&key)? {
                     t.del(&key)?;
                 }
@@ -318,12 +406,14 @@ pub(crate) fn publish(
         _ => return Err(ClientError::BadInput),
     };
     let id = c.id;
-    let time_ms = append(client, t, c, wire)?;
-    Ok(t.put(&m::message(id, seq), &Message::new(seq, time_ms, body, None))?)
+    let (post, time_ms) = append(client, t, c, wire)?;
+    t.put(&m::echo(id, post), &Echo { seq, ..Echo::default() })?;
+    let msg = Message { post, ..Message::new(seq, time_ms, body, None) };
+    Ok(t.put(&m::message(id, seq), &msg)?)
 }
 
-/// The next record of the log; returns its time.
-fn append(client: &Client, t: &mut Tx<'_>, mut c: Channel, body: Wire) -> Result<u64> {
+/// The next record of the log; returns its number and time.
+fn append(client: &Client, t: &mut Tx<'_>, mut c: Channel, body: Wire) -> Result<(u32, u64)> {
     let own = owner(c.seed.as_ref().ok_or(ClientError::ReadOnly)?)?;
     // The number travels in a request as two bytes.
     if c.last >= u16::MAX.into() {
@@ -331,12 +421,28 @@ fn append(client: &Client, t: &mut Tx<'_>, mut c: Channel, body: Wire) -> Result
     }
     let (number, prev, time_ms) = (c.last + 1, c.hash, client.mark(c.id)?.time_ms);
     let (signed, digest) = sign(&own, &Post { number, prev, time_ms, name: c.name.clone(), body })?;
-    let head = [&own.public()[..], &signed].concat();
-    t.put(&m::page(c.id, 0), &seal_page(&c.read, 0, head, random()?)?)?;
     t.put(&m::page(c.id, number), &seal_page(&c.read, number, signed, random()?)?)?;
     (c.last, c.hash) = (number, digest);
-    t.put(&m::channel(c.id), &c)?;
-    Ok(time_ms)
+    head(t, &mut c)?;
+    Ok((number, time_ms))
+}
+
+/// Writes down our channel and its new head: after every post, pin, change of the switch and count.
+pub(crate) fn head(t: &mut Tx<'_>, c: &mut Channel) -> Result<()> {
+    let own = owner(c.seed.as_ref().ok_or(ClientError::ReadOnly)?)?;
+    // Whatever the clock does, the next one is later.
+    c.version = now_ms().max(c.version + 1);
+    let mut tallies = Vec::new();
+    for number in c.recent() {
+        let Tally { views, kinds } =
+            t.get::<Echo>(&m::echo(c.id, number))?.unwrap_or_default().tally;
+        let kinds = if c.reactions { kinds.map(rough) } else { [0; KINDS] };
+        tallies.push(Tally { views: rough(views), kinds });
+    }
+    let (version, last, hash, pins) = (c.version, c.last, c.hash, c.pins.clone());
+    let head = Head { version, last, hash, reactions: c.reactions, pins, tallies };
+    t.put(&m::page(c.id, 0), &seal_page(&c.read, 0, sign_head(&own, &head)?, random()?)?)?;
+    Ok(t.put(&m::channel(c.id), c)?)
 }
 
 /// A page of the log for someone who came for it.
@@ -402,33 +508,42 @@ async fn read(client: &Client, c: Channel) -> Result<()> {
             _ => Err(ClientError::NoNetwork),
         }
     };
-    let (public, last, digest) = open_head(&c.read, &c.print, &get(0).await?)?;
-    // There are no such numbers, and the list of missing ones would take all the memory.
-    if last.number > u16::MAX.into() {
-        return Err(ClientError::BadInput);
-    }
-    if last.number < c.last && (carried || client.alone()) {
-        // Whoever carried it could have slipped in an old head: that is signed too. We believe this only from the service.
+    let (public, head) = open_head(&c.read, &c.print, &get(0).await?)?;
+    // Whoever carried it could have slipped in an old head: that is signed too. We believe this only from the service.
+    let direct = || !carried && !client.alone();
+    if head.last < c.last && !direct() {
         return Ok(());
     }
-    if last.number <= c.last {
-        return if last.number == c.last && digest == c.hash {
-            Ok(())
-        } else {
-            // The owner has fewer records now, or a different one lies at the same place.
-            accept(client, c.id, None).map(drop)
-        };
+    if head.last < c.last || head.last == c.last && head.hash != c.hash {
+        // The owner has fewer records now, or a different one lies at the same place.
+        return accept(client, c.id, None).map(drop);
     }
-    let first =
-        if c.last == 0 { last.number.saturating_sub(HISTORY - 1).max(1) } else { c.last + 1 };
-    let numbers: Vec<u32> = (first..last.number).collect();
+    let first = if c.last == 0 { head.first() } else { c.last + 1 };
+    let one = async |number: &u32| open_page(&c.read, &public, *number, &get(*number).await?);
+    // Pinned before we came. They are not in the chain of those we read, so they stand on the signature alone.
+    let mut old = Vec::new();
+    for number in head.pins.iter().filter(|n| **n < first) {
+        if !client.db.has(&m::echo(c.id, *number))? {
+            old.push(*number);
+        }
+    }
+    for batch in old.chunks(BATCH) {
+        let posts = try_join_all(batch.iter().map(one)).await?;
+        client.db.write(|t| {
+            let Some(mut c) = t.get::<Channel>(&m::channel(c.id))? else { return Ok(()) };
+            for (post, digest) in posts {
+                c.unread += u32::from(show(t, c.id, post, &digest)?);
+            }
+            Ok::<_, ClientError>(t.put(&m::channel(c.id), &c)?)
+        })?;
+    }
+    let numbers: Vec<u32> = (first..=head.last).collect();
     for batch in numbers.chunks(BATCH) {
-        let one = async |number: &u32| open_page(&c.read, &public, *number, &get(*number).await?);
         if !accept(client, c.id, Some(try_join_all(batch.iter().map(one)).await?))? {
             return Ok(());
         }
     }
-    accept(client, c.id, Some(vec![(last, digest)])).map(drop)
+    echoes::apply(client, c.id, &head, direct())
 }
 
 /// Saves the checked records if they continue what was read. `None`: it is already clear that they do not.
@@ -465,6 +580,8 @@ fn accept(client: &Client, id: u32, posts: Option<Vec<(Post, Digest)>>) -> Resul
 
 /// Puts a record into the chat. `false` means there is nothing to show.
 fn show(t: &mut Tx<'_>, id: u32, post: Post, digest: &Digest) -> Result<bool> {
+    let key = m::echo(id, post.number);
+    t.put(&key, &Echo::default())?;
     let body = match post.body {
         Wire::Text { bytes, .. } => match String::from_utf8(bytes) {
             Ok(text) => Body::Text(Styled::read(&text)),
@@ -487,10 +604,12 @@ fn show(t: &mut Tx<'_>, id: u32, post: Post, digest: &Digest) -> Result<bool> {
     };
     // For an attachment the message number is already taken together with the file number.
     let seq = if let Body::Media { blob, .. } = body { blob } else { t.next(m::COUNTER)? };
-    t.put(&m::message(id, seq), &Message::new(seq, post.time_ms.min(now_ms()), body, None))?;
+    let msg = Message::new(seq, post.time_ms.min(now_ms()), body, None);
+    t.put(&m::message(id, seq), &Message { post: post.number, ..msg })?;
+    t.put(&key, &Echo { seq, ..Echo::default() })?;
     fading::unread(t, id, seq)?;
     Ok(true)
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

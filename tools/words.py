@@ -19,7 +19,7 @@ import sys
 import unicodedata
 import xml.etree.ElementTree as ET
 
-COMPLETE = {"ru", "es", "hi", "ar", "zh"}  # we write these ourselves
+COMPLETE = {"ru", "es", "hi", "ar", "zh", "fr", "pt", "uk", "cs", "de", "vi", "ja", "sw", "it"}  # we write these ourselves
 PAPERS = {"ru"}  # with the policy and the terms; the others show them in English
 STR = r'"((?:[^"\\]|\\.)*)"'
 CALL = re.compile(r"(?<![\w!.])tr\(\s*" + STR + r"\s*,?\s*\)", re.S)

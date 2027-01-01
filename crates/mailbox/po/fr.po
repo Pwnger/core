@@ -1,0 +1,59 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: fr\n"
+"X-Name: Français\n"
+
+#: main.rs
+msgid ""
+"pwnger-mailbox new                                a new mailbox secret: write it down\n"
+"pwnger-mailbox link [--days 365] [--megabytes 50] a link for one owner and its QR code\n"
+"pwnger-mailbox run [--megabytes 512]              keep the mailbox, all mail stays in memory\n"
+"The link works for that many days after today, by UTC.\n"
+"link and run ask for the secret or read it from the standard input."
+msgstr ""
+"pwnger-mailbox new                                nouveau secret de la boîte à messages : notez-le\n"
+"pwnger-mailbox link [--days 365] [--megabytes 50] un lien pour un seul propriétaire et son code QR\n"
+"pwnger-mailbox run [--megabytes 512]              héberger la boîte à messages, tous les messages restent en mémoire\n"
+"Le lien reste valable pendant le nombre de jours indiqué après la journée en cours (UTC).\n"
+"Les commandes link et run demandent le secret ou le lisent depuis l’entrée standard."
+
+#: main.rs
+msgid "This is not a mailbox secret"
+msgstr "Ce n’est pas un secret de boîte à messages"
+
+#: main.rs
+msgid "Mailbox secret: "
+msgstr "Secret de la boîte à messages : "
+
+#: main.rs
+msgid "--megabytes: at least 16, otherwise files do not fit"
+msgstr "--megabytes : au moins 16, sinon il n’y aura pas assez de place pour les fichiers"
+
+#: main.rs
+msgid "the folder for temporary files cannot be written to"
+msgstr "impossible d’écrire dans le dossier des fichiers temporaires"
+
+#: main.rs
+msgid "online through Tor"
+msgstr "en ligne via Tor"
+
+#: main.rs
+msgid "there is no internet, waiting for it"
+msgstr "pas de connexion Internet, en attente de son rétablissement"
+
+#: main.rs
+msgid "cannot reach Tor, trying again"
+msgstr "impossible de joindre le réseau Tor, nouvelle tentative"
+
+#: main.rs
+msgid "the clock is wrong: set the right date, time and time zone"
+msgstr "l’horloge est déréglée : réglez la date, l’heure et le fuseau horaire"
+
+#: main.rs
+msgid "something on the way does not let Tor through"
+msgstr "quelque chose bloque le trafic Tor en chemin"
+
+#: main.rs
+msgid "used: {size} MiB, owners with mail: {owners}"
+msgstr "espace utilisé : {size} Mio, propriétaires ayant des messages en attente : {owners}"

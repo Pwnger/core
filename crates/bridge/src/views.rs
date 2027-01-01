@@ -329,6 +329,8 @@ pub struct Channel {
     pub online: bool,
     pub broken: bool,
     pub pinned: bool,
+    /// The readers may react.
+    pub reactions: bool,
     pub hidden: bool,
 }
 
@@ -343,6 +345,7 @@ impl From<ChannelView> for Channel {
             online: c.online,
             broken: c.broken,
             pinned: c.pinned,
+            reactions: c.reactions,
             hidden: c.hidden,
         }
     }
@@ -533,6 +536,10 @@ pub struct Letter {
     /// It is about a story.
     pub tale: Option<Tale>,
     pub turned: Turned,
+    /// Of a post in a channel: how many have seen it. `brief` makes it short.
+    pub views: Option<i32>,
+    /// One may react to it: to a post only while its channel lets and it is one of the latest.
+    pub open: bool,
 }
 
 /// What the device has made of a letter in another language.
@@ -647,6 +654,7 @@ impl From<Body> for Content {
 impl From<Message> for Letter {
     fn from(m: Message) -> Self {
         Self {
+            open: m.may_react(),
             seq: m.seq.cast_signed(),
             time_ms: m.time_ms.cast_signed(),
             outgoing: m.outgoing,
@@ -665,6 +673,7 @@ impl From<Message> for Letter {
                 _ => false,
             },
             spent: m.spent,
+            views: m.echo.map(|echo| count(echo.views)),
             tale: m.story.map(|about| Tale {
                 reaction: about.reaction,
                 scene: m.scene.map(|s| shown(s.kind, s.blob, 0, true)),

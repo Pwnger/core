@@ -1,0 +1,545 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: sw\n"
+"X-Name: Kiswahili\n"
+
+#: lib.rs
+msgid "New contact {id}"
+msgstr "Mwasiliani mpya {id}"
+
+#: lib.rs
+msgid "{count} wk"
+msgstr "wiki {count}"
+
+#: lib.rs
+msgid "{count} d"
+msgstr "siku {count}"
+
+#: lib.rs
+msgid "{count} h"
+msgstr "saa {count}"
+
+#: lib.rs
+msgid "{count} min"
+msgstr "dak {count}"
+
+#: lib.rs
+msgid "{count} s"
+msgstr "sek {count}"
+
+#: first.rs
+msgid "Privacy policy"
+msgstr "Sera ya faragha"
+
+#: first.rs
+msgid "Terms of use"
+msgstr "Masharti ya matumizi"
+
+#: first.rs
+msgid "Talk without a middleman"
+msgstr "Zungumza bila mtu wa kati"
+
+#: first.rs
+msgid "By going on you confirm that you are 16 or older and accept the terms and the privacy policy. There is no warranty, and you alone are responsible for what you do and for obeying the law."
+msgstr "Kwa kuendelea, unathibitisha kuwa una umri wa miaka 16 au zaidi na unakubali masharti ya matumizi na sera ya faragha. Hakuna dhamana. Wewe pekee ndiye unayewajibika kwa matendo yako na kwa kutii sheria."
+
+#: first.rs
+msgid "No ads"
+msgstr "Hakuna matangazo"
+
+#: first.rs
+msgid "There is no advertising in the app and no place for it."
+msgstr "Programu haina matangazo wala nafasi ya kuyaweka."
+
+#: first.rs
+msgid "No tracking"
+msgstr "Hakuna ufuatiliaji"
+
+#: first.rs
+msgid "No analytics, no counters, no reports of what you do."
+msgstr "Hakuna uchanganuzi, vihesabu wala ripoti kuhusu unachofanya."
+
+#: first.rs
+msgid "No personal data collected"
+msgstr "Data binafsi haikusanywi"
+
+#: first.rs
+msgid "No phone number, no e-mail, no account. Only your contacts see your profile."
+msgstr "Huhitaji nambari ya simu, barua pepe wala akaunti. Ni wawasiliani wako tu wanaoona wasifu wako."
+
+#: first.rs
+msgid "No centre"
+msgstr "Hakuna kituo kikuu"
+
+#: first.rs
+msgid "There is no main server: devices find each other through the Tor network."
+msgstr "Hakuna seva kuu. Vifaa hutafutana na kupatana kupitia mtandao wa Tor."
+
+#: first.rs
+msgid "Military-class encryption"
+msgstr "Usimbaji fiche wa kiwango cha kijeshi"
+
+#: first.rs
+msgid "Algorithms of CNSA 2.0, the set for US state secrets. Nobody independent has audited the app yet."
+msgstr "Programu hutumia algoriti za CNSA 2.0, seti ya algoriti za kulinda siri za serikali ya Marekani. Bado haijafanyiwa ukaguzi huru."
+
+#: first.rs
+msgid "Slower than usual"
+msgstr "Polepole kuliko kawaida"
+
+#: first.rs
+msgid "The way through Tor is longer: messages, and files above all, can take noticeably more time."
+msgstr "Njia ya kupitia Tor ni ndefu zaidi. Huenda ukaona kuwa ujumbe, na hasa faili, huchukua muda mrefu zaidi kufika."
+
+#: first.rs
+msgid "Uses more battery"
+msgstr "Chaji huisha haraka zaidi"
+
+#: first.rs
+msgid "There is no push server of somebody else: the device itself stays connected and waits for messages."
+msgstr "Hakuna seva ya arifa ya mtu mwingine. Kifaa chenyewe hudumisha muunganisho na kusubiri ujumbe."
+
+#: first.rs
+msgid "Uses more data"
+msgstr "Inatumia data zaidi"
+
+#: first.rs
+msgid "Tor and encryption add their own, and a little goes out even in silence. You may notice it on a limited plan."
+msgstr "Tor na usimbaji fiche huongeza matumizi ya data. Data kidogo hutumika hata usipotuma wala kupokea ujumbe. Huenda ukagundua tofauti ikiwa una kifurushi cha data chenye kikomo."
+
+#: first.rs
+msgid "Few people here yet"
+msgstr "Bado tuko wachache"
+
+#: first.rs
+msgid "You will hardly find friends here: invite each of them with a link."
+msgstr "Huenda watu unaowajua bado hawapo hapa. Mwalike kila mmoja kwa kiungo."
+
+#: tongues.rs
+msgid "Afrikaans"
+msgstr "Kiafrikana"
+
+#: tongues.rs
+msgid "Arabic"
+msgstr "Kiarabu"
+
+#: tongues.rs
+msgid "Azerbaijani"
+msgstr "Kiazabajani"
+
+#: tongues.rs
+msgid "Belarusian"
+msgstr "Kibelarusi"
+
+#: tongues.rs
+msgid "Bulgarian"
+msgstr "Kibulgaria"
+
+#: tongues.rs
+msgid "Bangla"
+msgstr "Kibengali"
+
+#: tongues.rs
+msgid "Bosnian"
+msgstr "Kibosnia"
+
+#: tongues.rs
+msgid "Catalan"
+msgstr "Kikatalani"
+
+#: tongues.rs
+msgid "Czech"
+msgstr "Kicheki"
+
+#: tongues.rs
+msgid "Danish"
+msgstr "Kidenmaki"
+
+#: tongues.rs
+msgid "German"
+msgstr "Kijerumani"
+
+#: tongues.rs
+msgid "Greek"
+msgstr "Kigiriki"
+
+#: tongues.rs
+msgid "English"
+msgstr "Kiingereza"
+
+#: tongues.rs
+msgid "Spanish"
+msgstr "Kihispania"
+
+#: tongues.rs
+msgid "Estonian"
+msgstr "Kiestonia"
+
+#: tongues.rs
+msgid "Basque"
+msgstr "Kibaski"
+
+#: tongues.rs
+msgid "Persian"
+msgstr "Kiajemi"
+
+#: tongues.rs
+msgid "Finnish"
+msgstr "Kifini"
+
+#: tongues.rs
+msgid "French"
+msgstr "Kifaransa"
+
+#: tongues.rs
+msgid "Galician"
+msgstr "Kigalisi"
+
+#: tongues.rs
+msgid "Gujarati"
+msgstr "Kigujarati"
+
+#: tongues.rs
+msgid "Hebrew"
+msgstr "Kiebrania"
+
+#: tongues.rs
+msgid "Hindi"
+msgstr "Kihindi"
+
+#: tongues.rs
+msgid "Croatian"
+msgstr "Kikroeshia"
+
+#: tongues.rs
+msgid "Hungarian"
+msgstr "Kihungaria"
+
+#: tongues.rs
+msgid "Indonesian"
+msgstr "Kiindonesia"
+
+#: tongues.rs
+msgid "Icelandic"
+msgstr "Kiaislandi"
+
+#: tongues.rs
+msgid "Italian"
+msgstr "Kiitaliano"
+
+#: tongues.rs
+msgid "Japanese"
+msgstr "Kijapani"
+
+#: tongues.rs
+msgid "Kannada"
+msgstr "Kikannada"
+
+#: tongues.rs
+msgid "Korean"
+msgstr "Kikorea"
+
+#: tongues.rs
+msgid "Lithuanian"
+msgstr "Kilithuania"
+
+#: tongues.rs
+msgid "Latvian"
+msgstr "Kilatvia"
+
+#: tongues.rs
+msgid "Malayalam"
+msgstr "Kimalayalam"
+
+#: tongues.rs
+msgid "Marathi"
+msgstr "Kimarathi"
+
+#: tongues.rs
+msgid "Malay"
+msgstr "Kimalei"
+
+#: tongues.rs
+msgid "Maltese"
+msgstr "Kimalta"
+
+#: tongues.rs
+msgid "Norwegian Bokmål"
+msgstr "Kinorwe cha Bokmål"
+
+#: tongues.rs
+msgid "Dutch"
+msgstr "Kiholanzi"
+
+#: tongues.rs
+msgid "Norwegian Nynorsk"
+msgstr "Kinorwe cha Nynorsk"
+
+#: tongues.rs
+msgid "Polish"
+msgstr "Kipolandi"
+
+#: tongues.rs
+msgid "Portuguese"
+msgstr "Kireno"
+
+#: tongues.rs
+msgid "Romanian"
+msgstr "Kiromania"
+
+#: tongues.rs
+msgid "Russian"
+msgstr "Kirusi"
+
+#: tongues.rs
+msgid "Slovak"
+msgstr "Kislovakia"
+
+#: tongues.rs
+msgid "Slovenian"
+msgstr "Kislovenia"
+
+#: tongues.rs
+msgid "Albanian"
+msgstr "Kialbania"
+
+#: tongues.rs
+msgid "Serbian"
+msgstr "Kiserbia"
+
+#: tongues.rs
+msgid "Swedish"
+msgstr "Kiswidi"
+
+#: tongues.rs
+msgid "Tamil"
+msgstr "Kitamili"
+
+#: tongues.rs
+msgid "Telugu"
+msgstr "Kitelugu"
+
+#: tongues.rs
+msgid "Thai"
+msgstr "Kithai"
+
+#: tongues.rs
+msgid "Filipino"
+msgstr "Kifilipino"
+
+#: tongues.rs
+msgid "Turkish"
+msgstr "Kituruki"
+
+#: tongues.rs
+msgid "Uyghur"
+msgstr "Kiuyghur"
+
+#: tongues.rs
+msgid "Ukrainian"
+msgstr "Kiukraini"
+
+#: tongues.rs
+msgid "Urdu"
+msgstr "Kiurdu"
+
+#: tongues.rs
+msgid "Vietnamese"
+msgstr "Kivietinamu"
+
+#: tongues.rs
+msgid "Simplified Chinese"
+msgstr "Kichina kilichorahisishwa"
+
+#: tongues.rs
+msgid "Traditional Chinese"
+msgstr "Kichina cha jadi"
+
+#: client.rs
+msgid "Wrong password"
+msgstr "Nenosiri si sahihi"
+
+#: client.rs
+msgid "The real password and the duress password must differ"
+msgstr "Lazima nenosiri halisi litofautiane na nenosiri la kutumia ukilazimishwa"
+
+#: client.rs
+msgid "Database not found"
+msgstr "Hifadhidata haikupatikana"
+
+#: client.rs
+msgid "Database already exists"
+msgstr "Hifadhidata tayari ipo"
+
+#: client.rs
+msgid "Another copy is using this database"
+msgstr "Nakala nyingine ya programu inatumia hifadhidata hii"
+
+#: client.rs
+msgid "Database is damaged"
+msgstr "Hifadhidata imeharibika"
+
+#: client.rs
+msgid "The database was made by another version of the program"
+msgstr "Hifadhidata iliundwa na toleo jingine la programu"
+
+#: client.rs
+msgid "The name of the file or the path to it is too long: choose a shorter one"
+msgstr "Jina la faili ni refu sana au njia ya kulifikia ni ndefu sana. Chagua jina au njia fupi zaidi"
+
+#: client.rs
+msgid "There is no room left on the disk"
+msgstr "Hakuna nafasi iliyobaki kwenye diski"
+
+#: client.rs
+msgid "There is no permission to read or write here"
+msgstr "Huna ruhusa ya kusoma au kuandika hapa"
+
+#: client.rs
+msgid "Disk error"
+msgstr "Hitilafu ya diski"
+
+#: client.rs
+msgid "Not recognized"
+msgstr "Haikuweza kutambuliwa"
+
+#: client.rs
+msgid "The file is empty"
+msgstr "Faili ni tupu"
+
+#: client.rs
+msgid "This is not a set of stickers, or the file is damaged"
+msgstr "Hiki si kifurushi cha vibandiko au faili limeharibika"
+
+#: client.rs
+msgid "The file of the language came damaged and is downloaded again"
+msgstr "Faili la lugha lilifika likiwa limeharibika na sasa linapakuliwa upya"
+
+#: client.rs
+msgid "The site does not give this language now. It will be asked again"
+msgstr "Tovuti haitoi lugha hii kwa sasa. Programu itajaribu tena"
+
+#: client.rs
+msgid "The language is still being downloaded"
+msgstr "Lugha bado inapakuliwa"
+
+#: client.rs
+msgid "This letter is in your language already, or its language cannot be told"
+msgstr "Ujumbe huu tayari uko katika lugha yako au lugha yake haiwezi kutambuliwa"
+
+#: client.rs
+msgid "The invitation has expired, or this device has a wrong date"
+msgstr "Muda wa mwaliko umeisha au tarehe kwenye kifaa hiki si sahihi"
+
+#: client.rs
+msgid "The exchange was interrupted"
+msgstr "Mabadilishano yamekatika"
+
+#: client.rs
+msgid "This needs a mailbox: add its link first"
+msgstr "Unahitaji kisanduku cha ujumbe ili kufanya hivi. Ongeza kiungo chake kwanza"
+
+#: client.rs
+msgid "Nobody is in the group yet: wait until someone accepts the invitation"
+msgstr "Bado hakuna mtu kwenye kikundi. Subiri hadi mtu akubali mwaliko"
+
+#: client.rs
+msgid "The group came back from a backup: look through its members and confirm the list first"
+msgstr "Kikundi kimerejeshwa kutoka kwenye nakala rudufu. Kwanza kagua orodha ya wanakikundi na uithibitishe"
+
+#: client.rs
+msgid "Add bridges first"
+msgstr "Ongeza madaraja kwanza"
+
+#: client.rs
+msgid "This is your own invitation"
+msgstr "Huu ni mwaliko wako mwenyewe"
+
+#: client.rs
+msgid "Too large"
+msgstr "Ukubwa umezidi"
+
+#: client.rs
+msgid "There are too many already"
+msgstr "Tayari kuna vingi mno"
+
+#: client.rs
+msgid "Nobody would see it: choose who is shown your stories"
+msgstr "Hakuna atakayeiona stori hii. Chagua watakaoona stori zako"
+
+#: client.rs
+msgid "Not found"
+msgstr "Haikupatikana"
+
+#: client.rs
+msgid "Only the owner can write here"
+msgstr "Mmiliki wa chaneli pekee ndiye anayeweza kuandika hapa"
+
+#: client.rs
+msgid "This invitation belongs to somebody else: the link you opened before may have been replaced on the way. Delete that contact and try again"
+msgstr "Mwaliko huu umetoka kwa mtu mwingine. Huenda kiungo ulichofungua awali kilibadilishwa na kingine kabla hakijakufikia. Futa mwasiliani huyo na ujaribu tena"
+
+#: client.rs
+msgid "A big file goes only directly: receiving without a mailbox must be on until it arrives"
+msgstr "Faili kubwa hutumwa moja kwa moja tu. Chaguo la kupokea bila kisanduku cha ujumbe lazima liwe limewashwa hadi faili lifike"
+
+#: client.rs
+msgid "The backup did not open: the words are of another identity, or the file was changed"
+msgstr "Nakala rudufu haikufunguka. Maneno ni ya utambulisho mwingine au faili limebadilishwa"
+
+#: client.rs
+msgid "Internal error"
+msgstr "Hitilafu ya ndani"
+
+#: net.rs
+msgid "Looking for a way into Tor directly"
+msgstr "Tunatafuta njia ya kuingia moja kwa moja kwenye Tor"
+
+#: net.rs
+msgid "Looking for a way into Tor through bridges"
+msgstr "Tunatafuta njia ya kuingia kwenye Tor kupitia madaraja"
+
+#: net.rs
+msgid "Looking for a way into Tor through built-in bridges"
+msgstr "Tunatafuta njia ya kuingia kwenye Tor kupitia madaraja yaliyojumuishwa kwenye programu"
+
+#: net.rs
+msgid "Online"
+msgstr "Mtandaoni"
+
+#: net.rs
+msgid "This way did not work"
+msgstr "Njia hii haikufanya kazi"
+
+#: net.rs
+msgid "The network went silent"
+msgstr "Mtandao umeacha kujibu"
+
+#: net.rs
+msgid "The connection was lost"
+msgstr "Muunganisho umekatika"
+
+#: net.rs
+msgid "The network has changed"
+msgstr "Mtandao umebadilika"
+
+#: net.rs
+msgid "Starting over at your request"
+msgstr "Tunaanza upya kama ulivyoomba"
+
+#: net.rs
+msgid "The program for bridges does not work"
+msgstr "Programu ya madaraja haifanyi kazi"
+
+#: net.rs
+msgid "There is no internet, waiting for it"
+msgstr "Hakuna intaneti. Tunasubiri ipatikane"
+
+#: net.rs
+msgid "Something is blocking Tor: sign in to this Wi-Fi or add bridges"
+msgstr "Kuna kitu kinazuia muunganisho wa Tor. Ingia kwenye Wi-Fi hii kupitia kivinjari au ongeza madaraja"
+
+#: net.rs
+msgid "The clock is wrong: set the right date, time and time zone"
+msgstr "Saa haiko sawa. Weka tarehe, saa na saa za eneo kwa usahihi"

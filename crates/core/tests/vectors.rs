@@ -7,16 +7,17 @@
 #![recursion_limit = "256"]
 
 use msgr_core::attachments::{chunk_id, mailbox_chunk_id, seal_chunk};
-use msgr_core::channels::{self, Post, open_head, open_page, seal_page, sign};
+use msgr_core::channels::{self, Head, Post, open_head, open_page, seal_page, sign, sign_head};
 use msgr_core::content::{
     Affair, Body, CONTENT, Content, Entry, Glimpse, Media, MediaKind, Profile, Roster, clean_about,
     clean_own_name, group_id, letter_tag,
 };
+use msgr_core::echoes::{Word, seal_words};
 use msgr_core::envelope::{PLAIN, Queue, fragments, parse_fragment};
 use msgr_core::handshake::{Pending, Prekey, Session, accept, finish, respond};
 use msgr_core::identity::{Identity, Seed, safety_code};
 use msgr_core::invite::Invite;
-use msgr_core::model::{MailTo, Place, Spot, Sticker};
+use msgr_core::model::{KINDS, MailTo, Place, Spot, Sticker, Tally};
 use msgr_core::ratchet::Ratchet;
 use msgr_net::crypto::{Bytes, EcSecret, encapsulate, h384};
 use msgr_net::link::{open_reply, open_request, seal_reply, seal_request};
@@ -103,6 +104,21 @@ fn posts() -> Vec<Post> {
         post
     };
     (0u32..).zip(bodies).map(post).collect()
+}
+
+/// What stands around the log: the last two of its three posts have been seen, the text has reactions and is pinned.
+fn head() -> Head {
+    let print = channels::owner(&key(25)).unwrap().fingerprint();
+    let mut kinds = [0; KINDS];
+    (kinds[0], kinds[23]) = (7, 1_200);
+    Head {
+        version: u64::from(NOW) * 1000 + 9,
+        last: 3,
+        hash: channels::digest(&print, &posts()[2].encode().unwrap()),
+        reactions: true,
+        pins: vec![2],
+        tallies: vec![Tally { views: 10_400, kinds }, Tally { views: 3, kinds: [0; KINDS] }],
+    }
 }
 
 /// Everything that has no randomness.
@@ -389,6 +405,9 @@ fn fixed() -> Value {
     };
     let queues = Invite::queues(&invite.secret).unwrap();
     let envelope = vec![14; store::ENVELOPE];
+    let word = |number, once, seen, was, now| Word { number, once: [once; 8], seen, was, now };
+    let words = [word(2, 30, true, 0, 0), word(3, 31, false, 1, 24), word(3, 32, false, 24, 0)];
+    let marks = seal_words(&read, [28; 12], &words).unwrap();
     let requests = [
         ("put", Request::Put { ticket: *mail.ticket, tok: token, envelope: envelope.clone() }),
         ("poll", Request::Poll { tok: token, ack: [17; 8], wait: 300 }),
@@ -424,6 +443,7 @@ fn fixed() -> Value {
             Request::StoryGet { owner: *pass.first_chunk().unwrap(), id: [18; 32], index: 127 },
         ),
         ("story_drop", Request::StoryDrop { ticket: ticket(&pass, OWNER).unwrap(), id: [18; 32] }),
+        ("mark", Request::Mark { id: [18; 32], nonce: [28; 12], body: marks.clone() }),
     ];
     let requests: serde_json::Map<_, _> = requests
         .iter()
@@ -473,6 +493,15 @@ fn fixed() -> Value {
             "id": hex(&chunk_id(&read, &log).unwrap()),
             "posts": posts().iter().map(|p| hex(&p.encode().unwrap())).collect::<Vec<_>>(),
             "last_hash": hex(&channels::digest(&print, &posts()[2].encode().unwrap())[..]),
+            "head": {
+                "raw": hex(&head().encode().unwrap()), "version": head().version, "pins": head().pins,
+                "tallies": head().tallies.iter().map(|t| json!([t.views, t.kinds])).collect::<Vec<_>>(),
+            },
+            "words": {
+                "said": words.iter().map(|w| json!([w.number, hex(&w.once), w.seen, w.was, w.now]))
+                    .collect::<Vec<_>>(),
+                "nonce": hex(&[28; 12]), "sealed": hex(&marks),
+            },
         },
         "invite": {
             "link": *invite.encode(),
@@ -587,7 +616,7 @@ fn rejects() -> Value {
             "twice": hex(&roster(2, &[[1; 48], [1; 48]])),
             "out_of_order": hex(&roster(2, &[[2; 48], [1; 48]])),
             "nobody": hex(&roster(0, &[])),
-            "too_many": hex(&roster(33, &(0..33).map(|n| [n; 48]).collect::<Vec<_>>())),
+            "too_many": hex(&roster(65, &(0..65).map(|n| [n; 48]).collect::<Vec<_>>())),
             "torn": hex(&roster(2, &[[1; 48]])),
             "torn_record": hex(&[roster(1, &[[1; 48]]), vec![1, 4, 0, 1]].concat()),
         },
@@ -654,16 +683,17 @@ fn record() -> Value {
     let (sealed, nonce) = seal_request(&errand, hint, &request, NOW).unwrap();
     let response = Response::Record(vec![19; store::CHUNK]);
     let reply = seal_reply(&errand, &nonce, request.reply_size(), &response).unwrap();
-    // A channel: page zero with the last post and the page of the one before.
+    // A channel: page zero with the head and the pages of the last two posts.
     let (owner, read, posts) =
         (channels::owner(&key(25)).unwrap(), channels::reading(&key(25)).unwrap(), posts());
     let signed = |i: usize| sign(&owner, &posts[i]).unwrap().0;
-    let head = [&owner.public()[..], &signed(2)].concat();
+    let head = sign_head(&owner, &head()).unwrap();
     json!({
         "channel": {
             "seed": hex(&key(25)[..]),
             "page_0": hex(&seal_page(&read, 0, head, [26; 12]).unwrap()),
             "page_2": hex(&seal_page(&read, 2, signed(1), [27; 12]).unwrap()),
+            "page_3": hex(&seal_page(&read, 3, signed(2), [29; 12]).unwrap()),
         },
         "handshake": {
             "inviter_seed": hex(&[1; 32]), "invitee_seed": hex(&[2; 32]), "time": NOW,
@@ -723,9 +753,11 @@ fn protocol_vectors() {
     let v = &all["recorded"]["channel"];
     let (print, read) =
         (channels::owner(&key(25)).unwrap().fingerprint(), channels::reading(&key(25)).unwrap());
-    let (public, last, _) = open_head(&read, &print, &unhex(&v["page_0"])).unwrap();
+    let (public, got) = open_head(&read, &print, &unhex(&v["page_0"])).unwrap();
     let (post, digest) = open_page(&read, &public, 2, &unhex(&v["page_2"])).unwrap();
+    let (last, hash) = open_page(&read, &public, 3, &unhex(&v["page_3"])).unwrap();
     assert!(last == posts()[2] && post == posts()[1] && last.prev == digest);
+    assert!(got == head() && got.hash == hash);
 
     let v = &all["recorded"]["errand"];
     let (key, frame) =

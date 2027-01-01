@@ -75,6 +75,25 @@ pub async fn serve(client: &Arc<Client>, adapter: &Adapter) -> bluer::Result<()>
         return Ok(());
     }
     let _advertised = adapter.advertise(advertisement).await?;
+    // Nothing stays on the air once the mode is off, whatever BlueZ is busy with.
+    let off = async {
+        while client.offline() == Ok(true) {
+            client.woken(Duration::from_secs(2)).await;
+        }
+    };
+    tokio::select! {
+        biased;
+        () = off => Ok(()),
+        done = exchange(client, adapter, listener, own) => done,
+    }
+}
+
+async fn exchange(
+    client: &Arc<Client>,
+    adapter: &Adapter,
+    listener: StreamListener,
+    own: PeerId,
+) -> bluer::Result<()> {
     let filter = DiscoveryFilter {
         transport: DiscoveryTransport::Le,
         duplicate_data: true,
@@ -91,9 +110,6 @@ pub async fn serve(client: &Arc<Client>, adapter: &Adapter) -> bluer::Result<()>
     loop {
         tokio::select! {
             _ = check.tick() => {
-                if !client.offline().unwrap_or(false) {
-                    return Ok(());
-                }
                 old = client.nearby_name().is_ok_and(|name| name != own);
                 if old && sessions.is_empty() {
                     return Ok(());
@@ -107,9 +123,6 @@ pub async fn serve(client: &Arc<Client>, adapter: &Adapter) -> bluer::Result<()>
                 }
             }
             Some(_) = sessions.join_next() => {
-                if !client.offline().unwrap_or(false) {
-                    return Ok(());
-                }
                 if sessions.is_empty() {
                     found = adapter.discover_devices_with_changes().await?.boxed();
                     heard = Instant::now();

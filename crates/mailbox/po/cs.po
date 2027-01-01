@@ -1,0 +1,59 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: cs\n"
+"X-Name: Čeština\n"
+
+#: main.rs
+msgid ""
+"pwnger-mailbox new                                a new mailbox secret: write it down\n"
+"pwnger-mailbox link [--days 365] [--megabytes 50] a link for one owner and its QR code\n"
+"pwnger-mailbox run [--megabytes 512]              keep the mailbox, all mail stays in memory\n"
+"The link works for that many days after today, by UTC.\n"
+"link and run ask for the secret or read it from the standard input."
+msgstr ""
+"pwnger-mailbox new                                nový tajný klíč schránky zpráv: zapište si ho\n"
+"pwnger-mailbox link [--days 365] [--megabytes 50] odkaz pro jednoho vlastníka a jeho QR kód\n"
+"pwnger-mailbox run [--megabytes 512]              provozovat schránku zpráv, všechny zprávy zůstávají v paměti\n"
+"Odkaz platí uvedený počet dní po dnešku podle času UTC.\n"
+"Příkazy link a run si vyžádají tajný klíč nebo ho načtou ze standardního vstupu."
+
+#: main.rs
+msgid "This is not a mailbox secret"
+msgstr "Toto není tajný klíč schránky zpráv"
+
+#: main.rs
+msgid "Mailbox secret: "
+msgstr "Tajný klíč schránky zpráv: "
+
+#: main.rs
+msgid "--megabytes: at least 16, otherwise files do not fit"
+msgstr "--megabytes: alespoň 16, jinak se soubory nevejdou"
+
+#: main.rs
+msgid "the folder for temporary files cannot be written to"
+msgstr "do složky pro dočasné soubory nelze zapisovat"
+
+#: main.rs
+msgid "online through Tor"
+msgstr "online přes Tor"
+
+#: main.rs
+msgid "there is no internet, waiting for it"
+msgstr "bez internetu, čekáme na připojení"
+
+#: main.rs
+msgid "cannot reach Tor, trying again"
+msgstr "nelze se připojit k síti Tor, zkoušíme to znovu"
+
+#: main.rs
+msgid "the clock is wrong: set the right date, time and time zone"
+msgstr "hodiny jdou špatně, nastavte správné datum, čas a časové pásmo"
+
+#: main.rs
+msgid "something on the way does not let Tor through"
+msgstr "něco po cestě blokuje připojení k síti Tor"
+
+#: main.rs
+msgid "used: {size} MiB, owners with mail: {owners}"
+msgstr "obsazeno: {size} MiB, počet vlastníků se zprávami: {owners}"

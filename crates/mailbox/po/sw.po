@@ -1,0 +1,59 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: sw\n"
+"X-Name: Kiswahili\n"
+
+#: main.rs
+msgid ""
+"pwnger-mailbox new                                a new mailbox secret: write it down\n"
+"pwnger-mailbox link [--days 365] [--megabytes 50] a link for one owner and its QR code\n"
+"pwnger-mailbox run [--megabytes 512]              keep the mailbox, all mail stays in memory\n"
+"The link works for that many days after today, by UTC.\n"
+"link and run ask for the secret or read it from the standard input."
+msgstr ""
+"pwnger-mailbox new                                siri mpya ya kisanduku cha ujumbe: iandike mahali\n"
+"pwnger-mailbox link [--days 365] [--megabytes 50] kiungo cha mmiliki mmoja na msimbo wake wa QR\n"
+"pwnger-mailbox run [--megabytes 512]              endesha kisanduku cha ujumbe, ujumbe wote hubaki kwenye kumbukumbu\n"
+"Kiungo hutumika kwa idadi hiyo ya siku baada ya leo, kulingana na UTC.\n"
+"link na run huomba siri au huisoma kutoka kwenye ingizo la kawaida."
+
+#: main.rs
+msgid "This is not a mailbox secret"
+msgstr "Hii si siri ya kisanduku cha ujumbe"
+
+#: main.rs
+msgid "Mailbox secret: "
+msgstr "Siri ya kisanduku cha ujumbe: "
+
+#: main.rs
+msgid "--megabytes: at least 16, otherwise files do not fit"
+msgstr "--megabytes: angalau 16, vinginevyo faili hazitatoshea"
+
+#: main.rs
+msgid "the folder for temporary files cannot be written to"
+msgstr "haiwezekani kuandika kwenye folda ya faili za muda"
+
+#: main.rs
+msgid "online through Tor"
+msgstr "mtandaoni kupitia Tor"
+
+#: main.rs
+msgid "there is no internet, waiting for it"
+msgstr "hakuna intaneti, tunasubiri ipatikane"
+
+#: main.rs
+msgid "cannot reach Tor, trying again"
+msgstr "imeshindwa kufikia Tor, inajaribu tena"
+
+#: main.rs
+msgid "the clock is wrong: set the right date, time and time zone"
+msgstr "saa si sahihi: weka tarehe, saa na saa za eneo kwa usahihi"
+
+#: main.rs
+msgid "something on the way does not let Tor through"
+msgstr "kuna kitu kinachozuia Tor kupita njiani"
+
+#: main.rs
+msgid "used: {size} MiB, owners with mail: {owners}"
+msgstr "nafasi iliyotumika: {size} MiB, wamiliki wenye ujumbe: {owners}"

@@ -12,6 +12,7 @@ pub mod channels;
 pub mod client;
 pub mod content;
 pub mod db;
+pub mod echoes;
 pub mod envelope;
 mod errand;
 pub mod fading;

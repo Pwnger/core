@@ -36,8 +36,8 @@ use crate::offline::Hash;
 use crate::places::Book;
 use crate::styled::Styled;
 use crate::{
-    Error, attachments, audience, backup, cards, channels, fading, files, groups, inbox, lan,
-    network, offline, outbox, places, reactions, service, stories, tongues,
+    Error, attachments, audience, backup, cards, channels, echoes, fading, files, groups, inbox,
+    lan, network, offline, outbox, places, reactions, service, stories, tongues,
 };
 
 const CHORES: Duration = Duration::from_secs(3600);
@@ -313,6 +313,7 @@ pub(crate) struct Live {
     /// Chunks of files that have arrived but are not in the database yet.
     pub arriving: HashMap<u64, usize>,
     pub drops: Vec<Unwanted>,
+    pub heard: echoes::Heard,
     /// How many chunks of each upload its reader already has.
     pub given: HashMap<u64, u16>,
     /// Hashes of the encrypted chunks of each upload, for the exchange with people nearby.
@@ -363,6 +364,11 @@ pub struct Client {
     pub(crate) wake: Notify,
     /// A letter appeared that is already aging.
     pub(crate) aging: Notify,
+    /// The readers of our channels have said something, and we have something to say in those of others: see `echoes`.
+    pub(crate) heeds: Notify,
+    pub(crate) said: Notify,
+    /// Somebody waits to be let into a group of ours.
+    pub(crate) coming: Notify,
     pub(crate) errands: Arc<Errands>,
     /// One portion from the people nearby at a time.
     pub(crate) taking: Mutex<()>,
@@ -461,6 +467,9 @@ impl Client {
             events: broadcast::Sender::new(256),
             wake: Notify::new(),
             aging: Notify::new(),
+            heeds: Notify::new(),
+            said: Notify::new(),
+            coming: Notify::new(),
             taking: Mutex::default(),
             translator: tongues::Translator::default(),
             errands: Arc::default(),
@@ -1254,6 +1263,7 @@ impl Client {
             let Some(msg) = msg.filter(wanted) else { return Ok(()) };
             if t.get::<Channel>(&m::channel(chat))?.is_some_and(|c| c.seed.is_some()) {
                 // The post stays in the journal, and its file with it: new readers still come for them.
+                echoes::forget(t, chat, msg.post)?;
                 return Ok(t.del(&m::message(chat, seq))?);
             }
             let file = matches!(msg.body, Body::Media { .. });
@@ -1354,8 +1364,13 @@ impl Client {
     /// What is shown with a letter but does not lie in it.
     fn dress(&self, chat: u32, all: &mut [Message], now: u64) -> Result<()> {
         let me = self.fingerprint();
+        let channel = self.db.get::<Channel>(&m::channel(chat))?;
         for msg in all.iter_mut().filter(|m| m.body.is_letter()) {
-            msg.reactions = reactions::of(&self.db, chat, &msg.tag, &me)?;
+            if let Some(c) = &channel {
+                echoes::of(&self.db, c, msg)?;
+            } else {
+                msg.reactions = reactions::of(&self.db, chat, &msg.tag, &me)?;
+            }
             if let Body::List(list) = &msg.body {
                 msg.ticks = reactions::ticks(&self.db, chat, &msg.tag, list.points.len(), &me)?;
             }
@@ -1707,6 +1722,8 @@ impl Client {
             network::run(self),
             attachments::run(self),
             channels::run(self),
+            echoes::run(self),
+            groups::run(self),
             lan::run(self),
             fading::run(self),
             stories::run(self),

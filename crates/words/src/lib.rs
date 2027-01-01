@@ -214,7 +214,7 @@ mod tests {
 
     #[test]
     fn our_own_languages_are_there() {
-        assert_eq!(languages(SHARED).len(), 6);
+        assert_eq!(languages(SHARED).len(), 15);
         for (wanted, got) in [
             ("es_MX.UTF-8", "es"),
             ("hi_IN", "hi"),
@@ -222,6 +222,9 @@ mod tests {
             ("zh_CN.UTF-8", "zh"),
             ("zh-Hans", "zh"),
             ("zh_TW", "zh"),
+            ("pt_PT.UTF-8", "pt"),
+            ("uk_UA", "uk"),
+            ("sw-TZ", "sw"),
         ] {
             assert_eq!(closest(SHARED, wanted), got, "{wanted}");
         }

@@ -21,7 +21,7 @@ use msgr_core::model::{Attached, Draft, Spot};
 use msgr_core::nearby::Near;
 use msgr_core::sets::Pack;
 use msgr_core::stories::OURS;
-use msgr_core::{content, fading, reactions, shelf, stories};
+use msgr_core::{content, echoes, fading, reactions, shelf, stories};
 use msgr_net::crypto::Bytes;
 use msgr_net::tor::{
     Country, EYES, Rules, missing, parse_bridges, parse_countries, show_countries,
@@ -81,6 +81,12 @@ pub fn speak(language: &str) {
 #[uniffi::export]
 pub fn usual_reactions() -> Vec<String> {
     reactions::USUAL.map(Into::into).into()
+}
+
+/// A number of views or reactions as it stands under a post: 999, 1k, 10.4k.
+#[uniffi::export]
+pub fn brief(count: i32) -> String {
+    echoes::brief(count.try_into().unwrap_or(0))
 }
 
 /// All emoji of a kind, in the language of the screen.
@@ -1354,6 +1360,11 @@ impl Session {
 
     pub fn follow(&self, link: &str) -> Result<i64> {
         Ok(self.client.follow_channel(link)?.into())
+    }
+
+    /// Lets the readers of our channel react or takes it back.
+    pub fn set_channel_reactions(&self, channel: i64, on: bool) -> Result<()> {
+        Ok(self.client.set_channel_reactions(id(channel)?, on)?)
     }
 
     pub fn remove_channel(&self, channel: i64) -> Result<()> {

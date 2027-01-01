@@ -13,7 +13,7 @@ use tokio::task::{AbortHandle, JoinSet};
 use crate::client::Client;
 use crate::outbox::Taker;
 use crate::places::Owner;
-use crate::{attachments, channels, inbox, outbox, stories};
+use crate::{attachments, channels, echoes, inbox, outbox, stories};
 
 /// We do not keep a stream without an answer longer than this.
 const MAX_WAIT: u16 = 600;
@@ -158,6 +158,12 @@ async fn handle(
                 // As with a letter.
                 Err(_) => return None,
             }
+        }
+        // Whoever carries it for somebody may have the link, and would see what that person thinks of a post.
+        Request::Mark { .. } if carried => Response::Refused,
+        Request::Mark { id, nonce, body } => {
+            let Some(Owner::Log(channel)) = owner(id) else { return Some(Response::Refused) };
+            echoes::hear(client, channel, *nonce, body).map_or(Response::Refused, Response::Record)
         }
         // Only a mailbox can do this.
         Request::ChunkDrop { .. }

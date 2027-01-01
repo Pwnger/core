@@ -274,7 +274,7 @@ pub struct Roster {
     pub timer: u32,
 }
 
-pub const MAX_MEMBERS: usize = 32;
+pub const MAX_MEMBERS: usize = 64;
 
 /// `length[1] | UTF-8`.
 pub(crate) fn put_name(out: &mut Vec<u8>, name: &str) {

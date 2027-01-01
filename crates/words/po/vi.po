@@ -1,0 +1,545 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: vi\n"
+"X-Name: Tiếng Việt\n"
+
+#: lib.rs
+msgid "New contact {id}"
+msgstr "Liên hệ mới {id}"
+
+#: lib.rs
+msgid "{count} wk"
+msgstr "{count} tuần"
+
+#: lib.rs
+msgid "{count} d"
+msgstr "{count} ngày"
+
+#: lib.rs
+msgid "{count} h"
+msgstr "{count} giờ"
+
+#: lib.rs
+msgid "{count} min"
+msgstr "{count} phút"
+
+#: lib.rs
+msgid "{count} s"
+msgstr "{count} giây"
+
+#: first.rs
+msgid "Privacy policy"
+msgstr "Chính sách quyền riêng tư"
+
+#: first.rs
+msgid "Terms of use"
+msgstr "Điều khoản sử dụng"
+
+#: first.rs
+msgid "Talk without a middleman"
+msgstr "Trò chuyện không qua trung gian"
+
+#: first.rs
+msgid "By going on you confirm that you are 16 or older and accept the terms and the privacy policy. There is no warranty, and you alone are responsible for what you do and for obeying the law."
+msgstr "Khi tiếp tục, bạn xác nhận mình đã đủ 16 tuổi và chấp nhận Điều khoản sử dụng cùng Chính sách quyền riêng tư. Không có bất kỳ bảo đảm nào. Chỉ bạn chịu trách nhiệm về hành động của mình và việc tuân thủ pháp luật."
+
+#: first.rs
+msgid "No ads"
+msgstr "Không quảng cáo"
+
+#: first.rs
+msgid "There is no advertising in the app and no place for it."
+msgstr "Ứng dụng không có quảng cáo và cũng không có chỗ cho quảng cáo."
+
+#: first.rs
+msgid "No tracking"
+msgstr "Không theo dõi"
+
+#: first.rs
+msgid "No analytics, no counters, no reports of what you do."
+msgstr "Không có công cụ phân tích, bộ đếm hay báo cáo nào về hoạt động của bạn."
+
+#: first.rs
+msgid "No personal data collected"
+msgstr "Không thu thập dữ liệu cá nhân"
+
+#: first.rs
+msgid "No phone number, no e-mail, no account. Only your contacts see your profile."
+msgstr "Không cần số điện thoại, email hay tài khoản. Chỉ các liên hệ của bạn mới xem được hồ sơ của bạn."
+
+#: first.rs
+msgid "No centre"
+msgstr "Phi tập trung"
+
+#: first.rs
+msgid "There is no main server: devices find each other through the Tor network."
+msgstr "Không có máy chủ chính. Các thiết bị tìm thấy nhau qua mạng Tor."
+
+#: first.rs
+msgid "Military-class encryption"
+msgstr "Mã hóa cấp quân sự"
+
+#: first.rs
+msgid "Algorithms of CNSA 2.0, the set for US state secrets. Nobody independent has audited the app yet."
+msgstr "Ứng dụng sử dụng các thuật toán thuộc bộ CNSA 2.0 dành cho việc bảo vệ bí mật nhà nước của Mỹ. Ứng dụng chưa được kiểm tra độc lập."
+
+#: first.rs
+msgid "Slower than usual"
+msgstr "Chậm hơn bình thường"
+
+#: first.rs
+msgid "The way through Tor is longer: messages, and files above all, can take noticeably more time."
+msgstr "Đường truyền qua Tor dài hơn nên tin nhắn, đặc biệt là các tệp, có thể mất nhiều thời gian hơn đáng kể mới đến nơi."
+
+#: first.rs
+msgid "Uses more battery"
+msgstr "Hao pin hơn"
+
+#: first.rs
+msgid "There is no push server of somebody else: the device itself stays connected and waits for messages."
+msgstr "Ứng dụng không dùng máy chủ thông báo đẩy của bên thứ ba nên thiết bị phải tự duy trì kết nối và chờ nhận tin nhắn."
+
+#: first.rs
+msgid "Uses more data"
+msgstr "Tốn nhiều dữ liệu hơn"
+
+#: first.rs
+msgid "Tor and encryption add their own, and a little goes out even in silence. You may notice it on a limited plan."
+msgstr "Tor và việc mã hóa đều tốn thêm dữ liệu. Ngay cả khi không có tin nhắn, ứng dụng vẫn dùng một ít dữ liệu. Bạn có thể nhận thấy điều này nếu dùng gói cước có giới hạn dung lượng."
+
+#: first.rs
+msgid "Few people here yet"
+msgstr "Vẫn còn ít người dùng"
+
+#: first.rs
+msgid "You will hardly find friends here: invite each of them with a link."
+msgstr "Có lẽ người quen của bạn chưa dùng ứng dụng này. Hãy gửi liên kết để mời từng người."
+
+#: tongues.rs
+msgid "Afrikaans"
+msgstr "Tiếng Afrikaans"
+
+#: tongues.rs
+msgid "Arabic"
+msgstr "Tiếng Ả Rập"
+
+#: tongues.rs
+msgid "Azerbaijani"
+msgstr "Tiếng Azerbaijan"
+
+#: tongues.rs
+msgid "Belarusian"
+msgstr "Tiếng Belarus"
+
+#: tongues.rs
+msgid "Bulgarian"
+msgstr "Tiếng Bulgaria"
+
+#: tongues.rs
+msgid "Bangla"
+msgstr "Tiếng Bangla"
+
+#: tongues.rs
+msgid "Bosnian"
+msgstr "Tiếng Bosnia"
+
+#: tongues.rs
+msgid "Catalan"
+msgstr "Tiếng Catalan"
+
+#: tongues.rs
+msgid "Czech"
+msgstr "Tiếng Séc"
+
+#: tongues.rs
+msgid "Danish"
+msgstr "Tiếng Đan Mạch"
+
+#: tongues.rs
+msgid "German"
+msgstr "Tiếng Đức"
+
+#: tongues.rs
+msgid "Greek"
+msgstr "Tiếng Hy Lạp"
+
+#: tongues.rs
+msgid "English"
+msgstr "Tiếng Anh"
+
+#: tongues.rs
+msgid "Spanish"
+msgstr "Tiếng Tây Ban Nha"
+
+#: tongues.rs
+msgid "Estonian"
+msgstr "Tiếng Estonia"
+
+#: tongues.rs
+msgid "Basque"
+msgstr "Tiếng Basque"
+
+#: tongues.rs
+msgid "Persian"
+msgstr "Tiếng Ba Tư"
+
+#: tongues.rs
+msgid "Finnish"
+msgstr "Tiếng Phần Lan"
+
+#: tongues.rs
+msgid "French"
+msgstr "Tiếng Pháp"
+
+#: tongues.rs
+msgid "Galician"
+msgstr "Tiếng Galicia"
+
+#: tongues.rs
+msgid "Gujarati"
+msgstr "Tiếng Gujarati"
+
+#: tongues.rs
+msgid "Hebrew"
+msgstr "Tiếng Do Thái"
+
+#: tongues.rs
+msgid "Hindi"
+msgstr "Tiếng Hindi"
+
+#: tongues.rs
+msgid "Croatian"
+msgstr "Tiếng Croatia"
+
+#: tongues.rs
+msgid "Hungarian"
+msgstr "Tiếng Hungary"
+
+#: tongues.rs
+msgid "Indonesian"
+msgstr "Tiếng Indonesia"
+
+#: tongues.rs
+msgid "Icelandic"
+msgstr "Tiếng Iceland"
+
+#: tongues.rs
+msgid "Italian"
+msgstr "Tiếng Ý"
+
+#: tongues.rs
+msgid "Japanese"
+msgstr "Tiếng Nhật"
+
+#: tongues.rs
+msgid "Kannada"
+msgstr "Tiếng Kannada"
+
+#: tongues.rs
+msgid "Korean"
+msgstr "Tiếng Hàn"
+
+#: tongues.rs
+msgid "Lithuanian"
+msgstr "Tiếng Litva"
+
+#: tongues.rs
+msgid "Latvian"
+msgstr "Tiếng Latvia"
+
+#: tongues.rs
+msgid "Malayalam"
+msgstr "Tiếng Malayalam"
+
+#: tongues.rs
+msgid "Marathi"
+msgstr "Tiếng Marathi"
+
+#: tongues.rs
+msgid "Malay"
+msgstr "Tiếng Mã Lai"
+
+#: tongues.rs
+msgid "Maltese"
+msgstr "Tiếng Malta"
+
+#: tongues.rs
+msgid "Norwegian Bokmål"
+msgstr "Tiếng Na Uy Bokmål"
+
+#: tongues.rs
+msgid "Dutch"
+msgstr "Tiếng Hà Lan"
+
+#: tongues.rs
+msgid "Norwegian Nynorsk"
+msgstr "Tiếng Na Uy Nynorsk"
+
+#: tongues.rs
+msgid "Polish"
+msgstr "Tiếng Ba Lan"
+
+#: tongues.rs
+msgid "Portuguese"
+msgstr "Tiếng Bồ Đào Nha"
+
+#: tongues.rs
+msgid "Romanian"
+msgstr "Tiếng Romania"
+
+#: tongues.rs
+msgid "Russian"
+msgstr "Tiếng Nga"
+
+#: tongues.rs
+msgid "Slovak"
+msgstr "Tiếng Slovak"
+
+#: tongues.rs
+msgid "Slovenian"
+msgstr "Tiếng Slovenia"
+
+#: tongues.rs
+msgid "Albanian"
+msgstr "Tiếng Albania"
+
+#: tongues.rs
+msgid "Serbian"
+msgstr "Tiếng Serbia"
+
+#: tongues.rs
+msgid "Swedish"
+msgstr "Tiếng Thụy Điển"
+
+#: tongues.rs
+msgid "Tamil"
+msgstr "Tiếng Tamil"
+
+#: tongues.rs
+msgid "Telugu"
+msgstr "Tiếng Telugu"
+
+#: tongues.rs
+msgid "Thai"
+msgstr "Tiếng Thái"
+
+#: tongues.rs
+msgid "Filipino"
+msgstr "Tiếng Filipino"
+
+#: tongues.rs
+msgid "Turkish"
+msgstr "Tiếng Thổ Nhĩ Kỳ"
+
+#: tongues.rs
+msgid "Uyghur"
+msgstr "Tiếng Duy Ngô Nhĩ"
+
+#: tongues.rs
+msgid "Ukrainian"
+msgstr "Tiếng Ukraina"
+
+#: tongues.rs
+msgid "Urdu"
+msgstr "Tiếng Urdu"
+
+#: tongues.rs
+msgid "Vietnamese"
+msgstr "Tiếng Việt"
+
+#: tongues.rs
+msgid "Simplified Chinese"
+msgstr "Tiếng Trung giản thể"
+
+#: tongues.rs
+msgid "Traditional Chinese"
+msgstr "Tiếng Trung phồn thể"
+
+#: client.rs
+msgid "Wrong password"
+msgstr "Mật khẩu không đúng"
+
+#: client.rs
+msgid "The real password and the duress password must differ"
+msgstr "Mật khẩu thật và mật khẩu khi bị ép buộc phải khác nhau"
+
+#: client.rs
+msgid "Database not found"
+msgstr "Không tìm thấy cơ sở dữ liệu"
+
+#: client.rs
+msgid "Database already exists"
+msgstr "Cơ sở dữ liệu đã tồn tại"
+
+#: client.rs
+msgid "Another copy is using this database"
+msgstr "Một phiên khác của ứng dụng đang dùng cơ sở dữ liệu này"
+
+#: client.rs
+msgid "Database is damaged"
+msgstr "Cơ sở dữ liệu bị hỏng"
+
+#: client.rs
+msgid "The database was made by another version of the program"
+msgstr "Cơ sở dữ liệu này được tạo bằng một phiên bản khác của ứng dụng"
+
+#: client.rs
+msgid "The name of the file or the path to it is too long: choose a shorter one"
+msgstr "Tên tệp hoặc đường dẫn đến tệp quá dài. Hãy chọn tên hoặc đường dẫn ngắn hơn"
+
+#: client.rs
+msgid "There is no room left on the disk"
+msgstr "Đĩa đã hết dung lượng trống"
+
+#: client.rs
+msgid "There is no permission to read or write here"
+msgstr "Không có quyền đọc hoặc ghi tại đây"
+
+#: client.rs
+msgid "Disk error"
+msgstr "Lỗi đĩa"
+
+#: client.rs
+msgid "Not recognized"
+msgstr "Không nhận dạng được"
+
+#: client.rs
+msgid "The file is empty"
+msgstr "Tệp trống"
+
+#: client.rs
+msgid "This is not a set of stickers, or the file is damaged"
+msgstr "Đây không phải là bộ nhãn dán hoặc tệp đã bị hỏng"
+
+#: client.rs
+msgid "The file of the language came damaged and is downloaded again"
+msgstr "Tệp ngôn ngữ tải về bị hỏng nên ứng dụng đang tải lại"
+
+#: client.rs
+msgid "The site does not give this language now. It will be asked again"
+msgstr "Trang web hiện không cung cấp tệp cho ngôn ngữ này. Ứng dụng sẽ thử lại"
+
+#: client.rs
+msgid "The language is still being downloaded"
+msgstr "Ngôn ngữ vẫn đang được tải xuống"
+
+#: client.rs
+msgid "This letter is in your language already, or its language cannot be told"
+msgstr "Tin nhắn này đã được viết bằng ngôn ngữ của bạn hoặc không thể xác định ngôn ngữ của tin nhắn"
+
+#: client.rs
+msgid "The invitation has expired, or this device has a wrong date"
+msgstr "Lời mời đã hết hạn hoặc thiết bị này đang đặt sai ngày"
+
+#: client.rs
+msgid "The exchange was interrupted"
+msgstr "Quá trình trao đổi bị gián đoạn"
+
+#: client.rs
+msgid "This needs a mailbox: add its link first"
+msgstr "Bạn cần có hộp tin nhắn để thực hiện thao tác này. Hãy thêm liên kết đến hộp tin nhắn trước"
+
+#: client.rs
+msgid "Nobody is in the group yet: wait until someone accepts the invitation"
+msgstr "Nhóm chưa có ai. Hãy đợi đến khi có người chấp nhận lời mời"
+
+#: client.rs
+msgid "The group came back from a backup: look through its members and confirm the list first"
+msgstr "Nhóm đã được khôi phục từ bản sao lưu. Trước tiên, hãy xem lại và xác nhận danh sách thành viên"
+
+#: client.rs
+msgid "Add bridges first"
+msgstr "Hãy thêm cầu nối trước"
+
+#: client.rs
+msgid "This is your own invitation"
+msgstr "Đây là lời mời của chính bạn"
+
+#: client.rs
+msgid "Too large"
+msgstr "Kích thước quá lớn"
+
+#: client.rs
+msgid "There are too many already"
+msgstr "Đã có quá nhiều rồi"
+
+#: client.rs
+msgid "Nobody would see it: choose who is shown your stories"
+msgstr "Sẽ không ai thấy tin này. Hãy chọn người có thể xem tin của bạn"
+
+#: client.rs
+msgid "Not found"
+msgstr "Không tìm thấy"
+
+#: client.rs
+msgid "Only the owner can write here"
+msgstr "Chỉ chủ kênh mới có thể đăng bài ở đây"
+
+#: client.rs
+msgid "This invitation belongs to somebody else: the link you opened before may have been replaced on the way. Delete that contact and try again"
+msgstr "Lời mời này là của người khác. Liên kết bạn mở trước đó có thể đã bị đánh tráo trên đường truyền. Hãy xóa liên hệ đó rồi thử lại"
+
+#: client.rs
+msgid "A big file goes only directly: receiving without a mailbox must be on until it arrives"
+msgstr "Tệp lớn chỉ có thể truyền trực tiếp. Chế độ nhận không qua hộp tin nhắn phải luôn bật cho đến khi nhận xong tệp"
+
+#: client.rs
+msgid "The backup did not open: the words are of another identity, or the file was changed"
+msgstr "Không mở được bản sao lưu. Các từ khôi phục thuộc về một danh tính khác hoặc tệp đã bị thay đổi"
+
+#: client.rs
+msgid "Internal error"
+msgstr "Lỗi nội bộ"
+
+#: net.rs
+msgid "Looking for a way into Tor directly"
+msgstr "Đang tìm cách kết nối trực tiếp với Tor"
+
+#: net.rs
+msgid "Looking for a way into Tor through bridges"
+msgstr "Đang tìm cách kết nối với Tor qua cầu nối"
+
+#: net.rs
+msgid "Looking for a way into Tor through built-in bridges"
+msgstr "Đang tìm cách kết nối với Tor qua các cầu nối tích hợp sẵn"
+
+#: net.rs
+msgid "Online"
+msgstr "Đang trực tuyến"
+
+#: net.rs
+msgid "This way did not work"
+msgstr "Không kết nối được theo cách này"
+
+#: net.rs
+msgid "The network went silent"
+msgstr "Mạng không còn phản hồi"
+
+#: net.rs
+msgid "The connection was lost"
+msgstr "Đã mất kết nối"
+
+#: net.rs
+msgid "The network has changed"
+msgstr "Mạng đã thay đổi"
+
+#: net.rs
+msgid "Starting over at your request"
+msgstr "Đang bắt đầu lại theo yêu cầu của bạn"
+
+#: net.rs
+msgid "The program for bridges does not work"
+msgstr "Chương trình hỗ trợ cầu nối không hoạt động"
+
+#: net.rs
+msgid "There is no internet, waiting for it"
+msgstr "Không có Internet. Đang chờ kết nối"
+
+#: net.rs
+msgid "Something is blocking Tor: sign in to this Wi-Fi or add bridges"
+msgstr "Có gì đó đang chặn kết nối với Tor. Hãy đăng nhập vào mạng Wi-Fi này qua trình duyệt hoặc thêm cầu nối"
+
+#: net.rs
+msgid "The clock is wrong: set the right date, time and time zone"
+msgstr "Đồng hồ chạy sai. Hãy đặt đúng ngày, giờ và múi giờ"

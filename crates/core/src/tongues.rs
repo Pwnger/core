@@ -2,7 +2,7 @@
 //! into their own, and downloads the languages of others; the files come through Tor, or directly if the person wants it so, and
 //! lie in the database. What was made of a letter lies in the letter itself.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
@@ -18,6 +18,7 @@ use tokio::time::Instant;
 
 use crate::client::{Client, ClientError, Event, Result};
 use crate::db::{DbError, Tx};
+use crate::echoes;
 use crate::files::{self, Blob, PIECE};
 use crate::model::{self as m, Body, Corner, Message, Part, Settings, Tongue, Translation};
 use crate::styled::{HIDDEN, Style, Styled, links};
@@ -53,6 +54,8 @@ struct Queue {
     shown: Vec<(u32, Vec<u64>)>,
     /// The same when nobody looks for the moment.
     left: Vec<(u32, Vec<u64>)>,
+    /// The last ones of a chat at the moment its translation was switched on: they are all wanted, on the screen or not.
+    first: HashMap<u32, Vec<u64>>,
     /// The next one last.
     letters: Vec<(u32, u64)>,
     /// Those that need nothing, or a language that is not here. Every look at the chat names them again, and telling a
@@ -83,8 +86,17 @@ impl Queue {
     fn look(&mut self, chat: u32) {
         self.letters.retain(|(of, _)| *of != chat);
         let shown = self.shown.iter().filter(|(of, _)| *of == chat);
-        let shown = shown.flat_map(|(chat, all)| all.iter().map(|seq| (*chat, *seq)));
-        self.letters.extend(shown.filter(|one| !self.idle.contains(one)));
+        let first = self.first.get(&chat).into_iter().flatten();
+        let all: BTreeSet<u64> =
+            shown.flat_map(|(_, all)| all.iter().chain(first.clone())).copied().collect();
+        let all = all.into_iter().map(|seq| (chat, seq));
+        self.letters.extend(all.filter(|one| !self.idle.contains(one)));
+    }
+
+    /// The person is in this chat, and the letter is on the screen or one of the first.
+    fn sees(&self, chat: u32, seq: u64) -> bool {
+        let first = || self.first.get(&chat).is_some_and(|first| first.contains(&seq));
+        self.shown.iter().any(|(of, all)| *of == chat && (all.contains(&seq) || first()))
     }
 }
 
@@ -129,7 +141,7 @@ impl Translator {
     }
 
     fn sees(&self, chat: u32, seq: u64) -> bool {
-        lock(&self.queue).shown.iter().any(|(of, all)| *of == chat && all.contains(&seq))
+        lock(&self.queue).sees(chat, seq)
     }
 }
 
@@ -332,7 +344,12 @@ impl Client {
         }
         let (own, had) = self.tongues()?;
         let language = match own.zip(self.detector()?) {
-            Some((own, detector)) => self.usual(chat, &detector, &own, &had)?,
+            Some((own, detector)) => {
+                let usual = self.usual(chat, &detector, &own, &had)?;
+                lock(&self.translator.queue).usual(chat, usual.as_deref());
+                self.translator.seen.notify_one();
+                usual
+            }
             None => None,
         };
         let missing = match need(&had, language.as_deref()) {
@@ -348,8 +365,15 @@ impl Client {
         let recent = self.messages(chat, RECENT)?;
         let first = recent.iter().map(|msg| msg.seq).min().unwrap_or_default();
         self.change_corner(chat, |corner| corner.tongue = on.then_some(first))?;
-        lock(&self.translator.queue).anew();
-        self.wish(chat, recent.iter().map(|msg| msg.seq));
+        let recent: Vec<u64> = recent.iter().map(|msg| msg.seq).collect();
+        let mut queue = lock(&self.translator.queue);
+        queue.anew();
+        queue.first.remove(&chat);
+        if on {
+            queue.first.insert(chat, recent.clone());
+        }
+        drop(queue);
+        self.wish(chat, recent.into_iter());
         Ok(())
     }
 
@@ -391,12 +415,15 @@ impl Client {
 
     /// These letters are on the screen, the newest are looked at first.
     pub(crate) fn wish(&self, chat: u32, letters: impl Iterator<Item = u64>) {
+        let letters: Vec<u64> = letters.collect();
+        // If the disk is full, the next look says it again.
+        let _ = echoes::seen(self, chat, &letters);
         let corner = self.db.get::<Corner>(&m::corner(chat)).ok().flatten();
         let first = corner.and_then(|corner| corner.tongue);
         let mut queue = lock(&self.translator.queue);
         queue.shown.retain(|(of, _)| *of != chat);
         if let Some(first) = first {
-            let mut all: Vec<u64> = letters.filter(|seq| *seq >= first).collect();
+            let mut all: Vec<u64> = letters.into_iter().filter(|seq| *seq >= first).collect();
             all.sort_unstable();
             queue.shown.push((chat, all));
         }
@@ -766,6 +793,10 @@ async fn work(client: &Arc<Client>) {
                 && queue.turns == turns
             {
                 queue.idle.insert((chat, seq));
+            }
+            // Done with it, unless the person has left in the middle.
+            if matches!(done, Ok(Ok(None))) && queue.sees(chat, seq) {
+                queue.first.entry(chat).and_modify(|first| first.retain(|one| *one != seq));
             }
             continue;
         }
@@ -1195,10 +1226,21 @@ mod tests {
         quiet().await;
         let left = a.messages(1, 3).unwrap().into_iter().filter(|m| m.translation.is_none());
         assert_eq!(left.map(|m| m.outgoing).collect::<Vec<_>>(), [true, false]);
-        a.translate(1, last(&a).seq).unwrap();
+        let seq = last(&a).seq;
+        a.translate(1, seq).unwrap();
         assert!(shown(&a).is_some());
 
+        // The page of the contact finds another usual language first: what was put aside is looked at again.
         run.abort();
+        let _ = run.await;
+        let mut queue = lock(&a.translator.queue);
+        queue.usual.insert(1, None);
+        queue.idle.insert((1, seq));
+        drop(queue);
+        a.on_screen(1, [seq]);
+        assert!(a.translator.next().is_none());
+        a.chat_tongue(1).unwrap();
+        assert_eq!(a.translator.next(), Some((1, seq)));
     }
 
     /// The language of a chat is chosen while it is still being downloaded: its letters wait for it and are not taken for English.
@@ -1214,6 +1256,8 @@ mod tests {
         a.speaks(vec!["ru".into()]);
         assert_eq!(a.translate(1, seq).unwrap().as_deref(), Some(MIDDLE));
         a.set_chat_tongue(1, true).unwrap();
+        // From the page of the contact back to the chat, and the letter is further up now: it was there when it was switched on.
+        a.on_screen(1, []);
         assert_eq!(missing().as_deref(), Some(MIDDLE));
         a.take_tongue(MIDDLE, false).unwrap();
         assert_eq!(a.translate(1, seq).err(), Some(ClientError::Coming));

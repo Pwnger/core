@@ -92,7 +92,7 @@ pub fn find(text: &str) -> Option<&'static Emoji> {
 
 /// Small letters without accents: people who are in a hurry leave them out.
 fn bare(text: &str) -> String {
-    let marks = |c: &char| !matches!(c, '\u{300}'..='\u{36f}' | '\u{653}'..='\u{655}');
+    let marks = |c: &char| !matches!(c, '\u{300}'..='\u{36f}' | '\u{64b}'..='\u{655}');
     let letter = |c| match c {
         'đ' => 'd',
         'ة' => 'ه',
@@ -104,7 +104,9 @@ fn bare(text: &str) -> String {
 
 /// Signs of Hindi, Japanese and others that stand on a letter belong to its word.
 fn words(text: &str) -> impl Iterator<Item = &str> {
-    text.split(|c: char| !c.is_alphanumeric() && !is_combining_mark(c)).filter(|w| !w.is_empty())
+    let all = text.split(|c: char| !c.is_alphanumeric() && !is_combining_mark(c));
+    // What follows an emoji in the text is such a sign too, and no word.
+    all.filter(|w| w.contains(char::is_alphanumeric))
 }
 
 /// Every emoji that has a word beginning with each of these words, in any language, whatever the program speaks.
@@ -185,6 +187,7 @@ mod tests {
         for word in hearts.into_iter().chain(more) {
             assert!(found(word).contains(&"❤️"), "{word}");
         }
+        assert!(found("heart ❤️").contains(&"❤️") && found("عداء").contains(&"🏃"));
         // A word is not taken apart at the signs that stand on its letters.
         for (word, sign) in [("バス", "🚌"), ("パン", "🍞"), ("बिल्ली", "🐈"), ("पार्टी", "🎉")]
         {

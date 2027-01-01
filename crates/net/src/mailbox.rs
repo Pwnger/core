@@ -364,7 +364,8 @@ impl Mailbox {
                 }
                 None => Response::Refused,
             },
-            Request::Sealed { .. } => Response::Refused,
+            // Channels have no mailbox.
+            Request::Mark { .. } | Request::Sealed { .. } => Response::Refused,
         }
     }
 

@@ -1,0 +1,59 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: ja\n"
+"X-Name: 日本語\n"
+
+#: main.rs
+msgid ""
+"pwnger-mailbox new                                a new mailbox secret: write it down\n"
+"pwnger-mailbox link [--days 365] [--megabytes 50] a link for one owner and its QR code\n"
+"pwnger-mailbox run [--megabytes 512]              keep the mailbox, all mail stays in memory\n"
+"The link works for that many days after today, by UTC.\n"
+"link and run ask for the secret or read it from the standard input."
+msgstr ""
+"pwnger-mailbox new                                メッセージボックスの新しいシークレットを生成します。書き留めておいてください。\n"
+"pwnger-mailbox link [--days 365] [--megabytes 50] オーナー1人用のリンクとそのQRコードを生成します。\n"
+"pwnger-mailbox run [--megabytes 512]              メッセージボックスを稼働させ、すべてのメッセージをメモリ内に保持します。\n"
+"リンクの有効期間は、今日の残り時間と明日からの指定日数です（UTC基準）。\n"
+"link と run はシークレットの入力を求めるか、標準入力から読み取ります。"
+
+#: main.rs
+msgid "This is not a mailbox secret"
+msgstr "これはメッセージボックスのシークレットではありません。"
+
+#: main.rs
+msgid "Mailbox secret: "
+msgstr "メッセージボックスのシークレット： "
+
+#: main.rs
+msgid "--megabytes: at least 16, otherwise files do not fit"
+msgstr "--megabytes は16以上にしてください。それ未満ではファイルが収まりません。"
+
+#: main.rs
+msgid "the folder for temporary files cannot be written to"
+msgstr "一時ファイル用のフォルダに書き込めません。"
+
+#: main.rs
+msgid "online through Tor"
+msgstr "Tor経由でオンライン"
+
+#: main.rs
+msgid "there is no internet, waiting for it"
+msgstr "インターネットに接続されていません。接続を待っています"
+
+#: main.rs
+msgid "cannot reach Tor, trying again"
+msgstr "Torに接続できません。もう一度試します。"
+
+#: main.rs
+msgid "the clock is wrong: set the right date, time and time zone"
+msgstr "時計がずれています。日付、時刻、タイムゾーンを正しく設定してください。"
+
+#: main.rs
+msgid "something on the way does not let Tor through"
+msgstr "通信経路のどこかでTorがブロックされています。"
+
+#: main.rs
+msgid "used: {size} MiB, owners with mail: {owners}"
+msgstr "使用量：{size} MiB、メッセージを預かっているオーナー数：{owners}"

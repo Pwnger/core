@@ -10,7 +10,7 @@ use crate::styled::{BOLD, Run};
 use crate::testkit::{Dir, friends, people};
 
 /// Anna's channel and its reader. The network is not started yet.
-fn channel(name: &str) -> (Dir, Vec<Arc<Client>>, u32, u32) {
+pub(crate) fn channel(name: &str) -> (Dir, Vec<Arc<Client>>, u32, u32) {
     let (dir, all) = people(name, 2);
     let own = all[0].create_channel("Новости").unwrap();
     let link = all[0].channels().unwrap()[0].link.clone();
@@ -36,11 +36,18 @@ fn a_link_says_nothing_of_a_hidden_subscription() {
     assert_eq!(reader.follow_channel(&link).unwrap(), second);
 }
 
-fn load(c: &Client, id: u32) -> Channel {
+pub(crate) fn load(c: &Client, id: u32) -> Channel {
     c.db.get(&m::channel(id)).unwrap().unwrap()
 }
 
-fn texts(c: &Client, id: u32) -> Vec<String> {
+/// The last post as a reader gets it.
+fn newest(a: &Client, own: u32) -> (Post, Digest) {
+    let c = load(a, own);
+    let (public, head) = open_head(&c.read, &c.print, &page(a, own, 0).unwrap()).unwrap();
+    open_page(&c.read, &public, head.last, &page(a, own, head.last as u16).unwrap()).unwrap()
+}
+
+pub(crate) fn texts(c: &Client, id: u32) -> Vec<String> {
     let text = |m: Message| match m.body {
         Body::Text(text) => text.plain(),
         Body::Media { ready, .. } => format!("файл {ready}"),
@@ -51,8 +58,8 @@ fn texts(c: &Client, id: u32) -> Vec<String> {
     c.messages(id, 500).unwrap().into_iter().map(text).collect()
 }
 
-/// Starts both and waits until the condition holds.
-async fn until(all: &[Arc<Client>], done: impl Fn() -> bool) {
+/// Starts them all and waits until the condition holds.
+pub(crate) async fn until(all: &[Arc<Client>], done: impl Fn() -> bool) {
     let wait = async {
         while !done() {
             tokio::time::sleep(Duration::from_millis(20)).await;
@@ -183,15 +190,8 @@ async fn an_absurd_number_is_refused() {
     until(&all, || texts(b, there).len() == 1).await;
     let c = load(a, own);
     let identity = owner(c.seed.as_ref().unwrap()).unwrap();
-    let post = Post {
-        number: u32::MAX,
-        prev: Bytes([0; 48]),
-        time_ms: 5,
-        name: "Имя".into(),
-        body: Wire::Unknown,
-    };
-    let head = [&identity.public()[..], &sign(&identity, &post).unwrap().0].concat();
-    let head = seal_page(&c.read, 0, head, [1; 12]).unwrap();
+    let head = Head { last: u32::MAX, ..sample(1) };
+    let head = seal_page(&c.read, 0, sign_head(&identity, &head).unwrap(), [1; 12]).unwrap();
     a.db.write::<_, DbError>(|t| t.put(&m::page(own, 0), &head)).unwrap();
     b.live().peers.clear();
     until(&all, || !b.live().peer(there).pause().is_zero()).await;
@@ -223,10 +223,9 @@ fn nothing_ties_a_channel_to_its_owner_or_reader() {
 
     let there = b.follow_channel(&a.channels().unwrap()[0].link).unwrap();
     let c = load(&a, own);
-    let page = |n| page(&a, own, n).unwrap();
-    let (public, last, digest) = open_head(&c.read, &c.print, &page(0)).unwrap();
+    let (public, _) = open_head(&c.read, &c.print, &page(&a, own, 0).unwrap()).unwrap();
     assert!(public[..] == owner(c.seed.as_ref().unwrap()).unwrap().public()[..]);
-    accept(&b, there, Some(vec![(last, digest)])).unwrap();
+    accept(&b, there, Some(vec![newest(&a, own)])).unwrap();
     assert_eq!(b.db.scan::<Download>(&m::downloads()).unwrap().len(), 1);
     assert!(!b.book().unwrap().names.values().any(|o| matches!(o, Owner::Wants(_))));
 }
@@ -254,10 +253,19 @@ fn forged_and_foreign_pages_are_refused() {
         bad[at] ^= 1;
         assert!(open(own.public(), 3, &seal(3, &bad)).is_err(), "{at}");
     }
-    let head = |public: &[u8]| seal(0, &[public, &signed].concat());
     let open = |page: &[u8]| open_head(&key(7), &own.fingerprint(), page);
-    assert!(open(&head(own.public())).unwrap().1 == post);
-    assert!(open(&head(other.public())).is_err() && open(&page).is_err());
+    let head = sign_head(&own, &sample(3)).unwrap();
+    assert!(open(&seal(0, &head)).unwrap().1 == sample(3));
+    assert!(
+        open(&seal(0, &sign_head(&other, &sample(3)).unwrap())).is_err() && open(&page).is_err()
+    );
+    for at in [0, IDPK, IDPK + SIG, IDPK + SIG + 61, head.len() - 1] {
+        let mut bad = head.clone();
+        bad[at] ^= 1;
+        assert!(open(&seal(0, &bad)).is_err(), "{at}");
+    }
+    // What was signed as a post is not a head.
+    assert!(open(&seal(0, &[&own.public()[..], &signed].concat())).is_err());
 
     // A kind from a future version and a text of several parts are not shown, but they do not break the chain.
     let mut raw = post.encode().unwrap();
@@ -268,19 +276,56 @@ fn forged_and_foreign_pages_are_refused() {
     let first = Post { number: 1, ..post.clone() };
     assert!(Post::decode(&first.encode().unwrap()).unwrap().0.body == Wire::Unknown);
     let zero = sign(&own, &Post { number: 0, ..post.clone() }).unwrap().0;
-    assert!(open(&seal(0, &[own.public(), &zero[..]].concat())).is_err());
-    // Longer than its author may write: with the public key it would not fit.
-    let long = Wire::Text { part: 0, parts: 1, bytes: vec![b'a'; PAGE - IDPK - SIG] };
-    let raw = Post { body: long, ..post.clone() }.encode().unwrap();
-    let digest = super::digest(&own.fingerprint(), &raw);
-    let long = [&own.sign("channel", &digest[..]).unwrap()[..], &raw].concat();
-    assert!(check(own.public(), &long).is_err());
+    assert!(open_page(&key(7), own.public(), 0, &seal(0, &zero)).is_err());
+    let long = Wire::Text { part: 0, parts: 1, bytes: vec![b'a'; PAGE - SIG] };
+    assert!(sign(&own, &Post { body: long, ..post.clone() }).is_err(), "it would not fit");
     let body = Wire::Text { part: 0, parts: 2, bytes: "при".into() };
     let mut raw = Post { body, ..post }.encode().unwrap();
     assert!(Post::decode(&raw).unwrap().0.body == Wire::Unknown);
     // Same for data of a known kind that we do not understand: the text cannot be parsed as a file.
     raw[0] = 3;
     assert!(Post::decode(&raw).unwrap().0.body == Wire::Unknown);
+}
+
+fn sample(last: u32) -> Head {
+    let mut tally = Tally { views: 1000, ..Tally::default() };
+    (tally.kinds[0], tally.kinds[23]) = (7, u32::MAX);
+    let tallies = vec![tally, Tally::default(), Tally::default()];
+    let tallies = tallies.into_iter().take(last.min(3) as usize).collect();
+    let (pins, hash) = (vec![1, last], Bytes([3; 48]));
+    let pins = if last == 1 { vec![1] } else { pins };
+    Head { version: 5, last, hash, reactions: true, pins, tallies }
+}
+
+#[test]
+fn a_head_says_nothing_impossible() {
+    let read = |head: &Head| Head::decode(&head.encode().unwrap()).map(|(head, _)| head);
+    let good = sample(9);
+    assert!(read(&good).unwrap() == good && good.first() == 7);
+    let raw = good.encode().unwrap();
+    assert_eq!(Head::decode(&[&raw[..], &[0; 9]].concat()).unwrap().1, raw.len());
+    assert!((0..raw.len()).all(|len| Head::decode(&raw[..len]).is_err()));
+    let pins = |pins| read(&Head { pins, ..good.clone() }).is_err();
+    assert!(pins(vec![0]) && pins(vec![10]) && pins(vec![3, 3]) && pins(vec![4, 3]));
+    let many = |n| read(&Head { last: 99, pins: (1..=n).collect(), ..good.clone() }).is_err();
+    assert!(!many(MAX_PINS as u32) && many(MAX_PINS as u32 + 1));
+    let tallies = |last, n| {
+        read(&Head { last, pins: vec![], tallies: vec![Tally::default(); n], ..good.clone() })
+            .is_err()
+    };
+    assert!(tallies(9, 0) && tallies(9, 10) && tallies(99, 51) && !tallies(99, 50));
+    assert!(!tallies(65_535, 50) && tallies(65_536, 50));
+    // The fullest one fits into its page.
+    let tallies = vec![Tally { views: 1, kinds: [1; KINDS] }; WINDOW as usize];
+    let full = Head { last: 99, pins: (1..=MAX_PINS as u32).collect(), tallies, ..good };
+    let page = sign_head(&owner(&key(1)).unwrap(), &full).unwrap();
+    assert!(page.len() == 13_853 && seal_page(&key(7), 0, page, [8; 12]).is_ok());
+    // Kinds out of order, twice or unknown.
+    for kinds in [[2, 1], [1, 1], [0, 1], [1, 25]] {
+        let mut raw = raw.clone();
+        (raw[76], raw[81]) = kinds.into();
+        assert!(Head::decode(&raw).is_err(), "{kinds:?}");
+    }
 }
 
 /// A new reader takes the latest posts, but the very first one has nothing before it.
@@ -309,9 +354,7 @@ fn a_spoiled_channel_file_is_fetched_again() {
     let (_dir, all, own, there) = channel("spoiled");
     let (a, b) = (&all[0], &all[1]);
     a.send_media(own, vec![7; 20_000], Kind::Voice { ms: 1 }).unwrap();
-    let c = load(a, own);
-    let (_, last, digest) = open_head(&c.read, &c.print, &page(a, own, 0).unwrap()).unwrap();
-    accept(b, there, Some(vec![(last, digest)])).unwrap();
+    accept(b, there, Some(vec![newest(a, own)])).unwrap();
     let take = |file: &[u8]| {
         let (_, d) = b.db.scan::<Download>(&m::downloads()).unwrap().remove(0);
         for (i, part) in (0..).zip(file.chunks(attachments::PLAIN)) {
