@@ -474,11 +474,11 @@ msgstr "未找到"
 
 #: client.rs
 msgid "Only the owner can write here"
-msgstr "只有频道所有者可以在这里发帖"
+msgstr "只有频道所有者可以在这里发消息"
 
 #: client.rs
 msgid "This invitation belongs to somebody else: the link you opened before may have been replaced on the way. Delete that contact and try again"
-msgstr "这份邀请来自另一个人。你之前打开的链接可能在传输途中被替换了。请删除之前的联系人，然后重试"
+msgstr "这份邀请来自另一个人。你之前打开的链接可能在传输途中被替换了。请删除之前添加的那位联系人，然后重试"
 
 #: client.rs
 msgid "A big file goes only directly: receiving without a mailbox must be on until it arrives"

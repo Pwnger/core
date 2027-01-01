@@ -394,6 +394,16 @@ impl Client {
         Ok(advised(group.map_or(1, |g| g.members.iter().filter(|m| !m.me).count())))
     }
 
+    /// Whether a file of this size can go to this chat: asked before the first of several goes.
+    pub fn fits(&self, chat: u32, size: u64) -> Result<()> {
+        if size == 0 {
+            return Err(ClientError::Empty);
+        }
+        let size = u32::try_from(size).ok().filter(|size| *size as usize <= MAX_FILE);
+        let size = size.ok_or(ClientError::TooLarge)?;
+        self.db.write(|t| attachments::passes(t, chat, size))
+    }
+
     /// Makes a file that is still being written shorter.
     pub fn cut_file(&self, blob: u64, size: u32) -> Result<()> {
         self.db.write(|t| match t.has(&m::download(blob))? {

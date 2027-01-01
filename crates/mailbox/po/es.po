@@ -15,7 +15,7 @@ msgstr ""
 "pwnger-mailbox new                                nueva clave secreta del buzón: anótala\n"
 "pwnger-mailbox link [--days 365] [--megabytes 50] enlace para un solo propietario y su código QR\n"
 "pwnger-mailbox run [--megabytes 512]              mantener el buzón activo, con todos los mensajes en memoria\n"
-"El enlace es válido durante el número de días indicado a partir de mañana, según la hora UTC.\n"
+"El enlace es válido hoy y durante el número de días adicionales indicado, según la hora UTC.\n"
 "Los comandos link y run piden la clave secreta o la leen de la entrada estándar."
 
 #: main.rs

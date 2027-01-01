@@ -108,7 +108,7 @@ def main() -> None:
         Path(folder).mkdir(parents=True, exist_ok=True)
         for way_from, way_to, kind, size, digest, path in files:
             to = Path(folder) / f'{source}{target}.{kind}'
-            if (way_from, way_to) == (source, target) and not to.exists():
+            if (way_from, way_to) == (source, target) and not (to.exists() and hashlib.sha256(to.read_bytes()).hexdigest() == digest):
                 fetch(path, size, digest, to, copy=True)
         return
     here = there()

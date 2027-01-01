@@ -6,11 +6,12 @@ use crate::{Language, MIDDLE};
 pub fn ours<'a>(all: &'a [Language], tag: &str) -> Option<&'a str> {
     let tag = tag.split(['.', '@']).next()?.replace('_', "-").to_lowercase();
     let first = tag.split('-').next()?;
-    let full = ["hant", "tw", "hk", "mo"].iter().any(|part| tag.split('-').any(|p| p == *part));
+    let has = |part: &&str| tag.split('-').any(|p| p == *part);
+    let full = ["hant", "tw", "hk", "mo"].iter().any(has) && !has(&"hans");
     let code = match first {
-        "zh" | "cmn" | "yue" if full => "zh-Hant",
-        "zh" | "cmn" => "zh-Hans",
-        "yue" => "zh-Hant",
+        "zh" | "cmn" if !full => "zh-Hans",
+        "yue" if has(&"hans") => "zh-Hans",
+        "zh" | "cmn" | "yue" => "zh-Hant",
         "no" => "nb",
         "iw" => "he",
         "in" => "id",
@@ -39,9 +40,10 @@ pub fn near(tag: &str) -> Vec<&'static str> {
         "fur" | "sc" | "scn" | "vec" | "lmo" | "nap" | "pms" => &["it"],
         "oc" => &["ca", "fr"],
         "co" => &["it", "fr"],
+        "mt" => &["it"],
         "br" | "wa" | "ht" | "wo" | "ln" | "mg" | "ff" | "bm" | "rn" => &["fr"],
         "ast" | "an" | "qu" | "ay" | "gn" | "nah" => &["es"],
-        "fo" => &["da", "nb"],
+        "fo" | "nn" => &["nb", "da"],
         "se" => &["nb", "sv", "fi"],
         "jv" | "su" | "min" | "ace" | "ban" => &["id"],
         "ceb" | "ilo" | "war" | "hil" | "pam" | "bcl" => &["tl"],
@@ -78,7 +80,9 @@ mod tests {
             ("zh-Hant-TW", "zh-Hant"),
             ("zh_HK", "zh-Hant"),
             ("zh-CN", "zh-Hans"),
+            ("zh-Hans-HK", "zh-Hans"),
             ("yue", "zh-Hant"),
+            ("yue-Hans-CN", "zh-Hans"),
             ("no", "nb"),
             ("iw-IL", "he"),
             ("fil", "tl"),
@@ -100,7 +104,9 @@ mod tests {
         let named = source.lines().filter_map(|line| line.split_once("=>"));
         let mut many = 0;
         for tag in named.flat_map(|(tags, _)| tags.split('"').skip(1).step_by(2)) {
-            assert_eq!(ours(&all.languages, tag), None, "{tag}");
+            // Some can be read, but nothing is turned into them.
+            let into = ours(&all.languages, tag).and_then(|code| all.size(MIDDLE, code));
+            assert_eq!(into, None, "{tag}");
             let near = near(tag);
             assert!(near.len() > 1 && near.ends_with(&[MIDDLE]), "{tag}");
             assert!(near.iter().all(|code| all.size(MIDDLE, code).is_some()), "{tag} {near:?}");

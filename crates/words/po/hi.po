@@ -42,7 +42,7 @@ msgstr "बिना बिचौलिए के बातचीत"
 
 #: first.rs
 msgid "By going on you confirm that you are 16 or older and accept the terms and the privacy policy. There is no warranty, and you alone are responsible for what you do and for obeying the law."
-msgstr "आगे बढ़कर आप पुष्टि करते हैं कि आपकी उम्र कम से कम 16 साल है और आप इस्तेमाल की शर्तें और गोपनीयता नीति स्वीकार करते हैं। कोई गारंटी नहीं है। अपने कामों और कानूनों का पालन करने की ज़िम्मेदारी सिर्फ़ आपकी है।"
+msgstr "आगे बढ़कर आप पुष्टि करते हैं कि आपकी उम्र कम से कम 16 साल है और आप इस्तेमाल की शर्तें और गोपनीयता नीति स्वीकार करते हैं। कोई गारंटी नहीं है। अपने कामों के लिए और कानूनों का पालन करने के लिए सिर्फ़ आप ज़िम्मेदार हैं।"
 
 #: first.rs
 msgid "No ads"
@@ -86,7 +86,7 @@ msgstr "ऐप में CNSA 2.0 के एल्गोरिदम इस्�
 
 #: first.rs
 msgid "Slower than usual"
-msgstr "आम से धीमा"
+msgstr "सामान्य से धीमा"
 
 #: first.rs
 msgid "The way through Tor is longer: messages, and files above all, can take noticeably more time."

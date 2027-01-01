@@ -29,19 +29,25 @@ pub async fn run(client: Arc<Client>) {
     // cannot be read for a moment has not switched the mode off.
     let mut was = client.offline().unwrap_or(true);
     loop {
-        let on = client.offline().unwrap_or(was);
-        if on
+        // Nobody is told of us as long as we do not know that the person wants it.
+        let on = client.offline();
+        if on == Ok(true)
             && let Ok(session) = bluer::Session::new().await
             && let Ok(adapter) = session.default_adapter().await
         {
-            if !was {
+            // It took a moment to get here, and the person may have changed their mind.
+            let wanted = || client.offline() == Ok(true);
+            if !was && wanted() {
+                was = true;
                 let _ = adapter.set_powered(true).await;
             }
-            if adapter.is_powered().await.unwrap_or(false) {
+            if adapter.is_powered().await.unwrap_or(false) && wanted() {
                 let _ = serve(&client, &adapter).await;
             }
         }
-        was = client.offline().unwrap_or(on);
+        if on == Ok(false) || client.offline() == Ok(false) {
+            was = false;
+        }
         client.woken(Duration::from_secs(10)).await;
     }
 }
@@ -65,6 +71,9 @@ pub async fn serve(client: &Arc<Client>, adapter: &Adapter) -> bluer::Result<()>
         discoverable: Some(true),
         ..Default::default()
     };
+    if client.offline() != Ok(true) {
+        return Ok(());
+    }
     let _advertised = adapter.advertise(advertisement).await?;
     let filter = DiscoveryFilter {
         transport: DiscoveryTransport::Le,

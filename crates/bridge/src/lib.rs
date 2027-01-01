@@ -684,6 +684,12 @@ impl Session {
         Ok(self.client.mark_read(id(chat)?, seen, newest, &shown)?)
     }
 
+    /// The letters on the screen have changed, and nothing among them is new to read: what is being translated depends on it.
+    pub fn on_screen(&self, chat: i64, shown: Vec<i64>) -> Result<()> {
+        self.client.on_screen(id(chat)?, shown.into_iter().map(i64::cast_unsigned));
+        Ok(())
+    }
+
     /// How many seconds after reading new messages disappear, 0 means they stay.
     pub fn timer(&self, chat: i64) -> Result<i32> {
         Ok(self.client.timer(id(chat)?)?.try_into().unwrap_or(i32::MAX))
@@ -716,9 +722,10 @@ impl Session {
         Ok(Tongues { own, all: all.into_iter().map(Into::into).collect(), trouble })
     }
 
-    /// The language letters are turned into. The files of the former one go, and the new ones have to be asked for.
-    pub fn set_tongue(&self, code: &str) -> Result<()> {
-        Ok(self.client.set_tongue(code)?)
+    /// The language letters are turned into. The files of the former one go, and the new ones are asked for at once if `direct`
+    /// says how they are to come.
+    pub fn set_tongue(&self, code: &str, direct: Option<bool>) -> Result<()> {
+        Ok(self.client.set_tongue(code, direct)?)
     }
 
     /// Asks for a language of others, or with `en` for the general package, which also comes with the first language.
@@ -1151,6 +1158,11 @@ impl Session {
     /// Bytes that reach everyone in the chat within about five minutes.
     pub fn advised(&self, chat: i64) -> Result<i64> {
         Ok(self.client.advised(id(chat)?)?.into())
+    }
+
+    /// Whether a file of this size can go to this chat: asked before the first of several goes.
+    pub fn fits(&self, chat: i64, size: i64) -> Result<()> {
+        Ok(self.client.fits(id(chat)?, size.try_into().map_err(|_| ClientError::BadInput)?)?)
     }
 
     /// Deletes a letter on this phone. If it has not arrived yet, it never will.
@@ -1614,7 +1626,7 @@ mod tests {
         assert!(ours.tongue_offers().iter().any(|o| o.code == "cs" && o.read == Some(600_000)));
         ours.speaks(vec!["kk-KZ".into(), "ru-RU".into()]);
         assert!(ours.tongues().unwrap().own.is_none() && ours.near_tongues()[0] == "ru");
-        ours.set_tongue("ru").unwrap();
+        ours.set_tongue("ru", None).unwrap();
         assert!(ours.take_tongue("xx", false).is_err());
         ours.take_tongue("cs", true).unwrap();
         until("the languages", &|| ours.tongues().unwrap().all.iter().all(|t| t.ready));

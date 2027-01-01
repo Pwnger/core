@@ -25,7 +25,7 @@ import sys
 import types
 import urllib.request
 
-LANGUAGES = ("en", "ru", "es", "hi", "ar", "zh")
+LANGUAGES = ("en", "ru", "es", "hi", "ar", "zh", "fr", "pt", "uk", "cs", "de", "vi", "ja", "sw", "it")
 
 # Name: (repository, commit, files). git itself checks the content against the commit.
 REPOS = {
@@ -73,6 +73,23 @@ GROUPS = {
     "ar": ["الوجوه والمشاعر", "الأشخاص", "الحيوانات والطبيعة", "الطعام والشراب", "السفر والأماكن",
            "الأنشطة والمناسبات", "الأشياء", "الرموز", "الأعلام"],
     "zh": ["笑脸与情感", "人物", "动物与自然", "食物与饮料", "旅行与地点", "活动与节日", "物品", "符号", "旗帜"],
+    "fr": ["Visages et émotions", "Personnes", "Animaux et nature", "Nourriture et boissons", "Voyages et lieux",
+           "Activités et événements", "Objets", "Symboles", "Drapeaux"],
+    "pt": ["Rostos e emoções", "Pessoas", "Animais e natureza", "Comida e bebida", "Viagens e lugares",
+           "Atividades e eventos", "Objetos", "Símbolos", "Bandeiras"],
+    "uk": ["Смайлики та емоції", "Люди", "Тварини та природа", "Їжа та напої", "Подорожі та місця",
+           "Заняття та події", "Предмети", "Символи", "Прапори"],
+    "cs": ["Obličeje a emoce", "Lidé", "Zvířata a příroda", "Jídlo a pití", "Cestování a místa",
+           "Aktivity a události", "Předměty", "Symboly", "Vlajky"],
+    "de": ["Gesichter und Gefühle", "Personen", "Tiere und Natur", "Essen und Trinken", "Reisen und Orte",
+           "Aktivitäten und Ereignisse", "Gegenstände", "Symbole", "Flaggen"],
+    "vi": ["Khuôn mặt và cảm xúc", "Con người", "Động vật và thiên nhiên", "Đồ ăn và thức uống", "Du lịch và địa điểm",
+           "Hoạt động và sự kiện", "Đồ vật", "Biểu tượng", "Cờ"],
+    "ja": ["顔と感情", "人物", "動物と自然", "食べ物と飲み物", "旅行と場所", "アクティビティとイベント", "物", "記号", "旗"],
+    "sw": ["Nyuso na hisia", "Watu", "Wanyama na mazingira", "Vyakula na vinywaji", "Safari na maeneo",
+           "Shughuli na matukio", "Vitu", "Alama", "Bendera"],
+    "it": ["Faccine ed emozioni", "Persone", "Animali e natura", "Cibo e bevande", "Viaggi e luoghi",
+           "Attività ed eventi", "Oggetti", "Simboli", "Bandiere"],
 }
 KEYWORDS = 8
 

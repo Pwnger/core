@@ -386,7 +386,7 @@ msgstr "Otra versión del programa creó esta base de datos"
 
 #: client.rs
 msgid "The name of the file or the path to it is too long: choose a shorter one"
-msgstr "El nombre del archivo o la ruta son demasiado largos. Elige un nombre o una ruta más breve"
+msgstr "El nombre del archivo o la ruta son demasiado largos. Elige un nombre más corto o una ruta más corta"
 
 #: client.rs
 msgid "There is no room left on the disk"
@@ -478,11 +478,11 @@ msgstr "Solo el propietario del canal puede escribir aquí"
 
 #: client.rs
 msgid "This invitation belongs to somebody else: the link you opened before may have been replaced on the way. Delete that contact and try again"
-msgstr "Esta invitación es de otra persona. Es posible que alguien haya sustituido el enlace que abriste antes durante el envío. Elimina ese contacto y vuelve a intentarlo"
+msgstr "Esta invitación es de otra persona. Es posible que el enlace que abriste antes haya sido sustituido durante el envío. Elimina ese contacto y vuelve a intentarlo"
 
 #: client.rs
 msgid "A big file goes only directly: receiving without a mailbox must be on until it arrives"
-msgstr "Los archivos grandes solo se envían directamente. Mantén activada la recepción sin buzón hasta que llegue el archivo"
+msgstr "Los archivos grandes solo se envían directamente. La recepción sin buzón debe estar activada hasta que llegue el archivo"
 
 #: client.rs
 msgid "The backup did not open: the words are of another identity, or the file was changed"

@@ -15,7 +15,7 @@ msgstr ""
 "pwnger-mailbox new                                生成新的消息暂存箱密钥，请记下来\n"
 "pwnger-mailbox link [--days 365] [--megabytes 50] 生成供一位所有者使用的链接及其二维码\n"
 "pwnger-mailbox run [--megabytes 512]              运行消息暂存箱，所有消息都保存在内存中\n"
-"链接从明天起在指定天数内有效，按 UTC 计算。\n"
+"按 UTC 计算，链接在今天及随后的指定天数内有效。\n"
 "link 和 run 会提示你输入密钥，或从标准输入读取密钥。"
 
 #: main.rs

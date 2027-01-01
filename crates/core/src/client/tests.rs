@@ -316,6 +316,10 @@ fn a_big_file_needs_a_service_of_our_own() {
     a.remove_message(1, a.messages(1, 1).unwrap()[0].seq).unwrap();
     only_mailbox().unwrap();
     assert_eq!(a.send_file(1, None, file(files::SMALL + 1)).err(), Some(ClientError::NeedsDirect));
+    let small = files::SMALL as u64;
+    let sizes = [0, small, small + 1, u64::MAX].map(|size| a.fits(1, size).err());
+    let why = [ClientError::Empty, ClientError::NeedsDirect, ClientError::TooLarge].map(Some);
+    assert_eq!((&sizes[1], [&sizes[0], &sizes[2], &sizes[3]]), (&None, why.each_ref()));
     a.send_file(1, None, file(files::SMALL)).unwrap();
 }
 

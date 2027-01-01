@@ -10,7 +10,7 @@ msgstr "جهة اتصال جديدة {id}"
 
 #: lib.rs
 msgid "{count} wk"
-msgstr "‏{count} أسب"
+msgstr "‏{count} أ"
 
 #: lib.rs
 msgid "{count} d"

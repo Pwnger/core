@@ -13,6 +13,8 @@ updates:
   - package-ecosystem: cargo
     directory: /fuzz
     schedule: {interval: weekly}
+    # Otherwise it also rewrites the manifests in vendor/, on which fuzz/ depends by path.
+    versioning-strategy: lockfile-only
     cooldown: {default-days: 3}
     groups:
       fuzz: {patterns: ['*']}
