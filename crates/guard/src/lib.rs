@@ -1,4 +1,4 @@
-//! The main keys in memory, and the process that holds them: docs/limits.md. Administrators, the kernel and a
+//! The main keys in memory, and the process that holds them: docs/adr/035-memory.md. Administrators, the kernel and a
 //! sleep that writes all memory to the disk are beyond this.
 
 use std::convert::Infallible;
@@ -113,6 +113,15 @@ mod tests {
     use super::*;
 
     thread_local! { pub static WIPED: Cell<u32> = const { Cell::new(0) }; }
+
+    /// Where no memory may be locked the program goes on, and says so once.
+    #[test]
+    fn a_refusal_of_the_system_is_told_and_survived() {
+        for _ in 0..2 {
+            unlocked(&std::io::ErrorKind::PermissionDenied.into());
+        }
+        assert!(Vault::of(&[5; 32]).with(|k| *k == [5; 32]));
+    }
 
     #[test]
     fn a_key_comes_back_as_it_was() {

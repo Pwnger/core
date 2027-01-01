@@ -596,8 +596,11 @@ mod tests {
         let parts = std::fs::read_dir(&dir.0).unwrap().flatten();
         assert!(!parts.into_iter().any(|e| e.file_name().to_string_lossy().ends_with(".part")));
         let too_long = Some(ClientError::Db(DbError::LongName));
-        let deep = "folder/".repeat(700);
-        for to in [dir.0.join("я".repeat(128)), dir.0.join(deep)] {
+        // Linux counts bytes, the others count letters. The path itself may be long on Windows: there it is only not found.
+        let deep = dir.0.join("folder/".repeat(700));
+        for to in
+            [dir.0.join("я".repeat(256)), deep].into_iter().take(2 - usize::from(cfg!(windows)))
+        {
             assert_eq!(b.save_file(blob, &to).err(), too_long);
             assert_eq!(a.send_path(1, None, &to).err(), too_long);
         }
@@ -792,17 +795,19 @@ mod tests {
         assert!(last(&b).spent && b.open_once(1, seq).is_err(), "only once");
         assert_eq!(b.media(blob).unwrap().unwrap(), whole);
         assert!(b.send_file(1, None, Attached { blob, ..sent.clone() }).is_err(), "nor sent on");
-        // Killed while it was on the screen: nothing can open it any more.
-        let copy = dir.0.join("copy");
-        for (from, to) in std::iter::once(dir.0.join("1"))
-            .chain(crate::keyring::beside(&dir.0.join("1")))
-            .zip(std::iter::once(copy.clone()).chain(crate::keyring::beside(&copy)))
-        {
-            std::fs::copy(from, to).unwrap();
+        // Killed while it was on the screen: nothing can open it any more. Windows lets nobody copy an open database.
+        if !cfg!(windows) {
+            let copy = dir.0.join("copy");
+            for (from, to) in std::iter::once(dir.0.join("1"))
+                .chain(crate::keyring::beside(&dir.0.join("1")))
+                .zip(std::iter::once(copy.clone()).chain(crate::keyring::beside(&copy)))
+            {
+                std::fs::copy(from, to).unwrap();
+            }
+            let killed = Client::open(&copy, "x", crate::testkit::options(&dir)).unwrap();
+            assert!(killed.read_file(blob, 0, 9).is_err() && last(&killed).spent);
+            assert!(killed.db.write(|t| t.keys(&m::piece(blob, 0)[..1])).unwrap().is_empty());
         }
-        let killed = Client::open(&copy, "x", crate::testkit::options(&dir)).unwrap();
-        assert!(killed.read_file(blob, 0, 9).is_err() && last(&killed).spent);
-        assert!(killed.db.write(|t| t.keys(&m::piece(blob, 0)[..1])).unwrap().is_empty());
 
         // The viewing is over at once, even while the disk makes the deletion wait.
         std::thread::scope(|s| {

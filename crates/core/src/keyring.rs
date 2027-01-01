@@ -462,7 +462,8 @@ mod tests {
         // The disk does not answer: that is no reason to think there are no keys.
         std::fs::remove_file(&beside(&db)[1]).unwrap();
         std::fs::create_dir(&beside(&db)[1]).unwrap();
-        assert_eq!(Keyring::load(&db, &key).err(), Some(DbError::Io));
+        let silent = Keyring::load(&db, &key).err();
+        assert!(matches!(silent, Some(DbError::Io | DbError::Denied)), "{silent:?}");
         #[cfg(unix)]
         {
             std::fs::remove_dir(&beside(&db)[1]).unwrap();

@@ -526,6 +526,11 @@ pub(crate) fn came(
     if !fits || over(time_ms, now) || t.has(&key)? {
         return Ok(());
     }
+    let all = t.scan::<Tale>(&m::tales(c.id))?;
+    // Twice as many as anybody can publish: that some have been taken back may be told later than of those in their place.
+    if all.iter().filter(|(_, s)| !over(s.time_ms, now)).count() >= 2 * MAX_ALIVE {
+        return Ok(());
+    }
     // Nobody sees what comes under a number that only a group needs, and in a hidden chat only who knows its password.
     let shade = |t: &Tx<'_>, c: &Contact| -> Result<u8> {
         let corner = t.get::<Corner>(&m::corner(c.id))?;
@@ -548,11 +553,6 @@ pub(crate) fn came(
             blob = old.blob.take();
         }
         erase(t, &there, &old)?;
-    }
-    let all = t.scan::<Tale>(&m::tales(c.id))?;
-    // Twice as many as anybody can publish: that some have been taken back may be told later than of those in their place.
-    if all.iter().filter(|(_, s)| !over(s.time_ms, now)).count() >= 2 * MAX_ALIVE {
-        return Ok(());
     }
     let (kind, Media { key: secret, size, hash, .. }) = (m::media_kind(&media), media);
     let (contact, id) = (c.id, *id);

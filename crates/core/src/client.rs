@@ -729,15 +729,20 @@ impl Client {
     }
 
     fn unsent(&self, shown: impl Fn(u32) -> bool) -> usize {
+        // Before the records and after them: what is being placed or added right now changes them first.
+        let going = || {
+            let live = self.live();
+            let unsent = live.outbox.values().filter(|i| !i.placed && shown(i.chat));
+            unsent.filter_map(|i| i.message).collect::<Vec<_>>()
+        };
+        let before = going();
         // Letters to group members we have not got acquainted with yet.
         let later = self.db.scan::<Later>(&m::later_all()).unwrap_or_default();
         let later = later.iter().filter(|(_, l)| shown(l.group)).map(|(key, _)| m::seq_of(key));
         // The letter about the file is already in the mailbox, but the chunks are not yet.
         let files = self.db.scan::<Upload>(&m::uploads()).unwrap_or_default();
         let files = files.iter().filter(|(_, u)| u.owes && shown(u.chat)).map(|(_, u)| u.message);
-        let live = self.live();
-        let unsent = live.outbox.values().filter(|i| !i.placed && shown(i.chat));
-        unsent.filter_map(|i| i.message).chain(later).chain(files).collect::<HashSet<_>>().len()
+        before.into_iter().chain(going()).chain(later).chain(files).collect::<HashSet<_>>().len()
     }
 
     /// Waits for a change of settings, but no longer than `at_most`.

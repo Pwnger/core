@@ -104,7 +104,7 @@ mod tests {
     #[test]
     fn nobody_may_look_into_the_process() {
         assert_eq!(rustix::process::dumpable_behavior().unwrap(), DumpableBehavior::Dumpable);
-        harden().unwrap();
+        crate::harden();
         assert_eq!(rustix::process::dumpable_behavior().unwrap(), DumpableBehavior::NotDumpable);
         assert_eq!(rustix::process::getrlimit(Resource::Core).maximum, Some(0));
     }
