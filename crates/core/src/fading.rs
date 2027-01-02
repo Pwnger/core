@@ -32,7 +32,7 @@ impl Fading {
     }
 
     /// Theirs, and it has not been on the screen. Seen anywhere but in its chat, it would not begin to disappear.
-    pub(crate) fn unseen(self, msg: &Message) -> bool {
+    pub fn unseen(self, msg: &Message) -> bool {
         !msg.outgoing && self.since.is_none()
     }
 

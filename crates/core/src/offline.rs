@@ -901,13 +901,21 @@ impl Client {
         initiator: bool,
     ) -> Result<Summary> {
         // Before the greeting: a slow one may last until the name changes.
-        let own = self.nearby_name()?;
+        let (own, met) = (self.nearby_name()?, Some(tokio::time::Instant::now()));
         let (mut rd, mut wr) = split(stream);
         let (send, recv, sum) = timed(greet(&mut rd, &mut wr, initiator)).await?;
         let mut tx = Sealed { io: wr, key: send, n: 0 };
         let mut rx = Sealed { io: rd, key: recv, n: 0 };
-        let mut talk =
-            Talk { via, line, own, sum, left: via.most(), letters: LETTERS, ..Talk::default() };
+        let mut talk = Talk {
+            via,
+            line,
+            own,
+            sum,
+            met,
+            left: via.most(),
+            letters: LETTERS,
+            ..Talk::default()
+        };
         for round in 0..MAX_ROUNDS {
             match self.round(&mut tx, &mut rx, &mut talk).await {
                 Ok(true) => {}
@@ -1047,7 +1055,7 @@ impl Client {
         let mut got = Vec::new();
         let most = talk.via.most();
         let time =
-            talk.via.lasts().saturating_sub(talk.since.map_or(Duration::ZERO, |s| s.elapsed()));
+            talk.via.lasts().saturating_sub(talk.met.map_or(Duration::ZERO, |met| met.elapsed()));
         let both = async { tokio::join!(tx.send_all(&out), rx.recv_into(&mut got, most)) };
         let over = (Err(ClientError::NoNetwork), Err(ClientError::NoNetwork));
         let (sent, heard) = tokio::time::timeout(time, both).await.unwrap_or(over);
@@ -1110,6 +1118,8 @@ struct Talk {
     began: u64,
     /// The same by the clock that only goes forward.
     since: Option<Instant>,
+    /// When they met, before the greeting: whoever called `sync` counts from there.
+    met: Option<tokio::time::Instant>,
     /// The key of the sums, and those of our list, sent in the first round.
     sum: Key,
     mine: Option<Sums>,
@@ -1602,7 +1612,9 @@ pub(crate) mod tests {
         }
         let ((x, near), (far, y)) = (tokio::io::duplex(1 << 10), tokio::io::duplex(1 << 10));
         let ((mut from_a, mut to_a), (mut from_b, mut to_b)) = (split(near), split(far));
+        // The greeting alone takes more than is left between our term and that of whoever has called.
         let slow = async {
+            tokio::time::sleep(Duration::from_secs(15)).await;
             let mut piece = vec![0; FRAME / 4];
             while let Ok(size @ 1..) = from_a.read(&mut piece).await {
                 tokio::time::sleep(Duration::from_millis(size as u64 / 2)).await;
@@ -1611,8 +1623,8 @@ pub(crate) mod tests {
         };
         let back = async { _ = tokio::io::copy(&mut from_b, &mut to_a).await };
         tokio::select! {
-            (_, theirs) = async { tokio::join!(a.sync(x, Near::Lan, true), b.sync(y, Near::Lan, false)) } => {
-                let now = texts(&b).len();
+            (_, theirs) = async { tokio::join!(a.sync(x, Near::Lan, true), tokio::time::timeout(Duration::from_secs(120), b.sync(y, Near::Lan, false))) } => {
+                let (now, theirs) = (texts(&b).len(), theirs.unwrap());
                 assert!((1..80).contains(&now) && theirs.unwrap().own >= now, "{now}");
             }
             () = async { _ = tokio::join!(slow, back); std::future::pending().await } => {}

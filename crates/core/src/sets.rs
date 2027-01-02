@@ -161,10 +161,27 @@ impl Client {
         self.add(MINE, (&raw, h384(&[&raw])), shape.into(), || Ok(()))
     }
 
-    /// Whether the sticker of a letter is among the person's own ones.
+    /// Whether the sticker of a letter is among the person's own ones. One that the disk has spoiled is not: it may be added again.
     pub fn has_sticker(&self, chat: u32, seq: u64) -> Result<bool> {
         let hash = h384(&[&self.sticker_file(chat, seq)?.0]);
-        Ok(self.db.scan::<Record>(&m::mine())?.iter().any(|(_, record)| record.hash == hash))
+        let mut all = self.db.scan::<Record>(&m::mine())?.into_iter();
+        all.find(|(_, record)| record.hash == hash).map_or(Ok(false), |(_, r)| self.readable(&r))
+    }
+
+    /// Whether the disk has not spoiled it.
+    fn readable(&self, record: &Record) -> Result<bool> {
+        match self.media(record.blob) {
+            Ok(raw) => Ok(raw.is_some()),
+            Err(ClientError::Db(DbError::Damaged)) => Ok(false),
+            Err(e) => Err(e),
+        }
+    }
+
+    /// The number under which this set is kept here. One that the disk has spoiled is not: it may be added again.
+    pub fn number_of(&self, pack: &Pack) -> Result<Option<u64>> {
+        let mut all = self.db.scan::<Record>(&m::sets())?.into_iter();
+        let Some((key, record)) = all.find(|(_, r)| r.hash == pack.hash) else { return Ok(None) };
+        Ok(self.readable(&record)?.then_some(m::seq_of(&key)))
     }
 
     /// The person's own stickers, the first added first.
@@ -203,41 +220,37 @@ impl Client {
         kind: Kind,
         good: impl FnOnce() -> Result<()>,
     ) -> Result<u64> {
-        let known = |t: &Tx<'_>| {
+        let same = |t: &Tx<'_>| {
             let same = t.scan::<Record>(&all())?.into_iter().find(|(_, r)| r.hash == hash);
-            match same {
-                Some((key, _)) => Ok(Some(m::seq_of(&key))),
-                None if t.keys(&all())?.len() >= most => Err(ClientError::TooMany),
-                None => Ok(None),
+            if same.is_none() && t.keys(&all())?.len() >= most {
+                return Err(ClientError::TooMany);
             }
+            Ok(same)
         };
-        let mut here = self.db.scan::<Record>(&all())?.into_iter();
-        // One that the disk has spoiled gives way to the same one from elsewhere.
-        let spoiled = |r: &Record| {
-            matches!(self.media(r.blob), Ok(None) | Err(ClientError::Db(DbError::Damaged)))
+        // One that the disk has spoiled gives way to the same one from elsewhere, and only when that lies here.
+        let spoiled = match self.db.write(|t| same(t))? {
+            Some((key, record)) if self.readable(&record)? => return Ok(m::seq_of(&key)),
+            before => before.map(|(_, record)| record.blob),
         };
-        let spoiled = here.find(|(_, r)| r.hash == hash && spoiled(r));
-        if spoiled.is_none()
-            && let Some(id) = self.db.write(|t| known(t))?
-        {
-            return Ok(id);
-        }
         good()?;
-        if let Some((key, _)) = spoiled {
-            self.remove(key)?;
-        }
         let blob = self.store(raw)?;
         let added = self.hashed(blob, kind).and_then(|whole| {
             self.db.write(|t| {
-                if let Some(id) = known(t)? {
-                    files::drop_blob(t, blob)?;
-                    return Ok(id);
-                }
+                let id = match same(t)? {
+                    Some((key, record)) if Some(record.blob) != spoiled => {
+                        files::drop_blob(t, blob)?;
+                        return Ok(m::seq_of(&key));
+                    }
+                    Some((key, record)) => {
+                        files::drop_blob(t, record.blob)?;
+                        m::seq_of(&key)
+                    }
+                    None => t.next(m::COUNTER)?,
+                };
                 // It is to stay: the key may lie with the file.
                 let key = Some(files::key(t, blob)?);
                 t.put(&m::blob(blob), &Blob { loose: false, key, ..whole })?;
                 t.gone.push(blob);
-                let id = t.next(m::COUNTER)?;
                 t.put(&one(id), &Record { hash, blob })?;
                 Ok(id)
             })
@@ -258,7 +271,9 @@ impl Client {
             Ok(Kept { id: m::seq_of(&key), set, full })
         };
         // One that the disk has spoiled does not take the others with it.
-        let spoiled = |kept: &Result<Kept>| matches!(kept, Err(ClientError::Db(DbError::Damaged)));
+        let spoiled = |kept: &Result<Kept>| {
+            matches!(kept, Err(ClientError::NotFound | ClientError::Db(DbError::Damaged)))
+        };
         all.into_iter().map(open).filter(|kept| !spoiled(kept)).collect()
     }
 

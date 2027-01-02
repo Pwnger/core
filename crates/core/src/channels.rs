@@ -19,7 +19,7 @@ use zeroize::Zeroizing;
 use crate::attachments::{self, File, chunk_id};
 use crate::client::{Client, ClientError, Event, Result, clean_name, now_ms};
 use crate::content::{Body as Wire, SPOT, STICKER, put_name, read_name};
-use crate::db::Tx;
+use crate::db::{Db, Tx};
 use crate::echoes::{MAX_PINS, rough};
 use crate::envelope::Queue;
 use crate::groups::wipe;
@@ -501,6 +501,15 @@ async fn visit(client: &Client, c: Channel) {
     client.come_back(id, if often { OPEN } else { QUIET });
 }
 
+/// The latest post we know of. A new reader may have only one that was pinned, when the connection broke after it.
+fn latest(db: &Db, c: &Channel) -> Result<u32> {
+    if c.last != 0 {
+        return Ok(c.last);
+    }
+    let number = |key: &Vec<u8>| key.last_chunk().map_or(0, |b| u32::from_be_bytes(*b));
+    Ok(db.keys(&m::echoes(c.id))?.iter().map(number).max().unwrap_or(0))
+}
+
 /// Takes everything new. Each batch is saved together with the number of the last record.
 async fn read(client: &Client, c: Channel) -> Result<()> {
     let to = To::person(c.id, c.at, &Queue::new(c.read.clone()))?;
@@ -524,10 +533,11 @@ async fn read(client: &Client, c: Channel) -> Result<()> {
     let (public, head) = open_head(&c.read, &c.print, &get(0).await?)?;
     // Whoever carried it could have slipped in an old head: that is signed too. We believe this only from the service.
     let direct = direct.load(Ordering::Relaxed);
-    if head.last < c.last && !direct {
+    let latest = latest(&client.db, &c)?;
+    if head.last < latest && !direct {
         return Ok(());
     }
-    if head.last < c.last || head.last == c.last && head.hash != c.hash {
+    if head.last < latest || head.last == c.last && head.hash != c.hash {
         // The owner has fewer records now, or a different one lies at the same place.
         return accept(client, c.id, None).map(drop);
     }

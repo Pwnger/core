@@ -1356,23 +1356,11 @@ impl Client {
                 .into_iter()
                 .map(|(key, f)| (m::seq_of(&key), f))
                 .collect();
-            let mut most = least;
-            loop {
-                let all = v.last::<Message>(&m::messages(chat), most)?;
-                let whole = all.len() < most;
-                let mut all: Vec<_> = all.into_iter().map(|(_, msg)| msg).collect();
-                // The term could have run out while the program was asleep.
-                all.retain_mut(|msg| {
-                    msg.fading = fading.get(&msg.seq).copied();
-                    !msg.fading.is_some_and(|f| f.over(msg, now))
-                });
-                // A short page would say that there is nothing before it.
-                if whole || all.len() >= least {
-                    return Ok(all.split_off(all.len().saturating_sub(least)));
-                }
-                // Thousands in a row may have vanished together.
-                most *= 2;
-            }
+            // The term could have run out while the program was asleep. A short page would say that there is nothing before it.
+            Ok::<_, ClientError>(v.latest(&m::messages(chat), least, |mut msg: Message| {
+                msg.fading = fading.get(&msg.seq).copied();
+                Ok((!msg.fading.is_some_and(|f| f.over(&msg, now))).then_some(msg))
+            })?)
         })?;
         let first = all.len().checked_sub(limit).and_then(|at| all.get(at)).map_or(0, |m| m.seq);
         if self.db.get::<Channel>(&m::channel(chat))?.is_none() {
@@ -1460,34 +1448,19 @@ impl Client {
         if group.is_some_and(|g| g.standing == Standing::Invited) {
             return Ok(None);
         }
-        let mut most = OVERTAKEN + 1;
-        loop {
-            let now = now_ms();
-            let (found, whole) = self.db.view(|v| {
-                let all = v.last::<Message>(&m::messages(chat), most)?;
-                let whole = all.len() < most;
-                for (_, mut msg) in all.into_iter().rev() {
-                    if msg.outgoing || !msg.body.is_letter() {
-                        continue;
-                    }
-                    // A notification must know that the letter disappears: then it does not show the text.
-                    msg.fading = v.get(&m::fading(chat, msg.seq))?;
-                    if !msg.fading.is_some_and(|f| f.over(&msg, now)) {
-                        return Ok((Some(msg), whole));
-                    }
+        let now = now_ms();
+        let mut found = self.db.view(|v| {
+            Ok::<_, ClientError>(v.latest(&m::messages(chat), 1, |mut msg: Message| {
+                if msg.outgoing || !msg.body.is_letter() {
+                    return Ok(None);
                 }
-                Ok((None, whole))
-            })?;
-            if let Some(mut msg) = found {
-                self.name_authors([&mut msg])?;
-                return Ok(Some(msg));
-            }
-            if whole {
-                return Ok(None);
-            }
-            // Many lines about who has joined may stand after it.
-            most *= 4;
-        }
+                // A notification must know that the letter disappears: then it does not show the text.
+                msg.fading = v.get(&m::fading(chat, msg.seq))?;
+                Ok((!msg.fading.is_some_and(|f| f.over(&msg, now))).then_some(msg))
+            })?)
+        })?;
+        self.name_authors(&mut found)?;
+        Ok(found.pop())
     }
 
     /// Whether a letter is still here: it may disappear while the person is answering it.

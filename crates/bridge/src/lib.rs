@@ -899,6 +899,11 @@ impl Session {
         Ok(self.client.add_set(&pack.0)?.cast_signed())
     }
 
+    /// The number under which this set is kept here already.
+    pub fn number_of(&self, pack: &StickerPack) -> Result<Option<i64>> {
+        Ok(self.client.number_of(&pack.0)?.map(u64::cast_signed))
+    }
+
     pub fn remove_set(&self, id: i64) -> Result<()> {
         Ok(self.client.remove_set(id.cast_unsigned())?)
     }
@@ -1750,6 +1755,7 @@ mod tests {
         let sent = session.set_in(chat, last().seq).unwrap();
         assert!(name == "Plain" && sent.full() == pack.full() && sent.open(1).is_none());
         let id = session.add_set(&sent).unwrap();
+        assert!(session.number_of(&pack).unwrap() == Some(id));
         let place = || StickerPlace { source: Source::Kept { id }, number: 0 };
         assert!(fits("🥺").contains(&(Source::Kept { id }, 0)));
         assert_eq!(session.sticker_at(place()).unwrap().still(320).unwrap().picture.width, 90);

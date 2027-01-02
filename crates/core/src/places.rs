@@ -67,7 +67,13 @@ impl Addresses {
         self.next - 1
     }
 
+    /// Those that are over must not take the place of those that are not.
+    fn forget_old(&mut self) {
+        self.old.retain(|(_, until)| *until > today());
+    }
+
     fn move_out(&mut self, days: u32) {
+        self.forget_old();
         let new = self.take();
         self.old.push((std::mem::replace(&mut self.main, new), today() + days));
         // Right after a restore there are more, and nobody knows yet which of them is in use: only one goes.
@@ -91,6 +97,7 @@ impl Addresses {
     /// addresses: their numbers go in a row.
     pub(crate) fn look_ahead(&mut self, direct: bool) {
         let until = today() + OLD_DAYS;
+        self.forget_old();
         // The oldest is known to those who were away longest, the latest to those who have not heard of the present one.
         while self.old.len() >= MAX_OLD {
             self.old.remove(1);
@@ -1001,10 +1008,14 @@ mod tests {
     fn the_latest_former_address_outlives_a_return_from_a_copy() {
         let (_dir, a, _b) = friends("latest-former");
         let mut s = a.settings().unwrap();
-        s.addresses.old = vec![(70, today()), (71, today()), (72, today())];
-        s.addresses.look_ahead(true);
-        let old: Vec<u32> = s.addresses.old.iter().map(|(at, _)| *at).collect();
+        let mut after = |days: [u32; 3]| {
+            s.addresses.old = [70, 71, 72].into_iter().zip(days.map(|n| today() + n)).collect();
+            s.addresses.look_ahead(true);
+            s.addresses.old.iter().map(|(at, _)| *at).collect::<Vec<_>>()
+        };
+        let old = after([1, 1, 1]);
         assert!(old.starts_with(&[70, 72]) && old.len() == 2 + MAX_OLD, "{old:?}");
+        assert!(after([0, 1, 2]).starts_with(&[71, 72]), "the first one is over");
     }
 
     /// The removed one keeps a ticket to the mailbox but no place in it, and former addresses soon fall silent.

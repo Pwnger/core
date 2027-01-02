@@ -512,7 +512,9 @@ pub(crate) fn forget(t: &mut Tx<'_>, chat: u32, post: u32) -> Result<()> {
         return Ok(());
     };
     if c.seed.is_none() {
-        return Ok(t.put(&m::echo(chat, post), &Echo::default())?);
+        // What came ahead of the others is still to be compared with the one that stands there.
+        let ahead = t.get::<Echo>(&m::echo(chat, post))?.and_then(|echo| echo.ahead);
+        return Ok(t.put(&m::echo(chat, post), &Echo { ahead, ..Echo::default() })?);
     }
     if let Ok(at) = c.pins.binary_search(&post) {
         c.pins.remove(at);

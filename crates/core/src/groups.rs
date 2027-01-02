@@ -22,8 +22,8 @@ use crate::identity::Fingerprint;
 use crate::inbox::{self, After, PROOF_DAYS, expired};
 use crate::invite::Invite;
 use crate::model::{
-    self as m, About, Body, Called, Contact, Corner, Draft, Group, Guest, Later, Message, Outgoing,
-    Payload, Stage, Standing, Timer,
+    self as m, About, Body, Called, Contact, Corner, Download, Draft, Group, Guest, Later, Message,
+    Outgoing, Payload, Stage, Standing, Timer,
 };
 use crate::outbox::{self, GIVE_UP_MS, cancel, kind};
 use crate::reactions;
@@ -929,8 +929,23 @@ pub(crate) fn send(
     Ok(calls)
 }
 
-/// The letter overtook the list by which it can be understood: it will wait for the list with us.
-pub(crate) fn early(client: &Client, t: &Tx<'_>, c: &Contact, body: &Wire) -> Result<bool> {
+/// Whether a letter waits for a list with us. One that was here already does not, whatever list it names: it is a repeat.
+pub(crate) fn to_hold(
+    client: &Client,
+    t: &Tx<'_>,
+    c: &Contact,
+    Content { id, body, .. }: &Content,
+) -> Result<bool> {
+    if let Wire::Group { group, .. } = body
+        && before(t, c, group, id)?.is_some()
+    {
+        return Ok(false);
+    }
+    early(client, t, c, body)
+}
+
+/// The letter overtook the list by which it can be understood.
+fn early(client: &Client, t: &Tx<'_>, c: &Contact, body: &Wire) -> Result<bool> {
     let (Wire::Group { group, .. } | Wire::Affair(group, _)) = body else { return Ok(false) };
     let Some(g) = find(t, group)? else {
         // We lost the database, and they still count us as a member: we will be invited again, and the letter will be of use.
@@ -1891,6 +1906,7 @@ fn retire(
     after: &mut After,
 ) -> Result<()> {
     let settled = client.moved(t)? < today();
+    let coming = t.scan::<Download>(&m::downloads())?;
     let mut idle = Vec::new();
     for c in contacts.iter().filter(|c| c.hidden) {
         // Whoever has got our last step may already write to this one: of two sessions made at the same time each side may
@@ -1905,7 +1921,9 @@ fn retire(
         let over = expired(c) || spare(contacts, c) && waited;
         let wanted = c.peer.is_some_and(|p| needed.contains(&p)) && late && !over;
         let news = outbox::of(client, t, c.id)?.iter().any(|(_, i)| kind(i) == Some(AFFAIR));
-        if !wanted && !news && (settled || !active && !c.restored) {
+        // A file of a group that we have left: nobody else would bring it.
+        let file = coming.iter().any(|(_, d)| d.contact == c.id && !d.held);
+        if !wanted && !news && !file && (settled || !active && !c.restored) {
             idle.push(c.id);
         }
     }

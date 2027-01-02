@@ -56,6 +56,8 @@ fn a_pinned_post_that_came_before_the_others_is_not_shown_again() {
     let come = || all[1].db.write(|t| show(t, there, post.clone(), &hash)).unwrap();
     assert_eq!((come(), come()), (true, false));
     assert_eq!(texts(&all[1], there), ["раз"]);
+    let reader = load(&all[1], there);
+    assert_eq!((reader.last, latest(&all[1].db, &reader).unwrap()), (0, post.number));
     // In its turn comes another one: the owner has gone back to a copy and written anew.
     let ahead = |hash: Digest| {
         let key = m::echo(there, post.number);
@@ -76,6 +78,9 @@ fn a_pinned_post_that_came_before_the_others_is_not_shown_again() {
             t.put(&key, &Echo { ahead: Some(other), ..echo })
         })
         .unwrap();
+    // Also if the person has deleted it meanwhile.
+    let seq = all[1].messages(there, 1).unwrap()[0].seq;
+    all[1].remove_message(there, seq).unwrap();
     assert!(!accept(&all[1], there, Some(vec![(post.clone(), hash)])).unwrap());
     assert!(load(&all[1], there).broken);
 }

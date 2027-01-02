@@ -1093,16 +1093,29 @@ fn a_file_of_the_group_we_have_left_stays_with_the_sender() {
     let uploads = || b.db.scan::<m::Upload>(&m::uploads()).unwrap().len();
     let before = uploads();
     v.leave_group(view(v).id).unwrap();
-    // A new envelope with the same letter.
-    b.db.write::<_, ClientError>(|t| {
-        for (key, item) in t.scan::<Outgoing>(&m::outbox())? {
-            t.put(&key, &Outgoing { envelope: None, relay: None, ..item })?;
-        }
-        Ok(())
-    })
-    .unwrap();
-    announce();
-    direct(v, b);
+    // The same letter, in a new envelope and with the list that the sender has by then.
+    let again = |epoch| {
+        b.db.write::<_, ClientError>(|t| {
+            for (key, mut item) in t.scan::<Outgoing>(&m::outbox())? {
+                if let Payload::Content { raw, .. } = &mut item.payload {
+                    let mut content = Content::decode(raw)?;
+                    if let Wire::Group { epoch: of, .. } = &mut content.body {
+                        *of += epoch;
+                    }
+                    *raw = content.encode()?;
+                }
+                t.put(&key, &Outgoing { envelope: None, relay: None, ..item })?;
+            }
+            Ok(())
+        })
+        .unwrap();
+        announce();
+        direct(v, b);
+    };
+    again(0);
+    // They know of a newer list, and we do not hear them any more.
+    v.block_person(&b.fingerprint(), true).unwrap();
+    again(5);
     assert!(before > 0 && uploads() == before, "{before}");
     assert!(v.db.scan::<m::Download>(&m::downloads()).unwrap().len() == 1);
 }

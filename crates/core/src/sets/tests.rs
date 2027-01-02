@@ -90,6 +90,11 @@ fn a_sticker_from_a_letter_becomes_ones_own() {
         (first, vec![first, second])
     );
     assert!(b.has_sticker(1, seqs[2]).unwrap() && b.sets().unwrap().is_empty());
+    // One that the disk has spoiled may be added again.
+    let record: Record = b.db.get(&m::my(second)).unwrap().unwrap();
+    b.db.write(|t| t.del(&m::piece(record.blob, 0))).unwrap();
+    assert!(!b.has_sticker(1, seqs[1]).unwrap() && b.add_sticker(1, seqs[1]).unwrap() == second);
+    assert!(b.has_sticker(1, seqs[1]).unwrap() && b.my_stickers().unwrap().len() == 2);
     // It is a copy: the letter may go.
     b.remove_message(1, seqs[0]).unwrap();
     assert_eq!(b.my_sticker(first).unwrap().next(8).unwrap().rgba[..4], [200, 0, 0, 255]);

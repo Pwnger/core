@@ -154,7 +154,7 @@ pub(crate) fn again(client: &Client, key: &[u8]) -> Result<bool> {
         let held: Option<(u64, Zeroizing<Vec<u8>>)> = t.get(key)?;
         let (Some(mut c), Some((_, raw))) = (contact, held) else { return Ok(t.del(key)?) };
         let content = Content::decode(&raw)?;
-        if !groups::early(client, t, &c, &content.body)? {
+        if !groups::to_hold(client, t, &c, &content)? {
             t.del(key)?;
             take(client, t, &mut c, content, &mut after)?;
         }
@@ -204,7 +204,7 @@ fn decrypt(
         after.events.extend(chats.into_iter().map(Event::Messages).chain([Event::Status]));
         return Ok(());
     }
-    if groups::early(client, t, c, &content.body)? {
+    if groups::to_hold(client, t, c, &content)? {
         return groups::hold(client, t, c, &content);
     }
     take(client, t, c, content, after)

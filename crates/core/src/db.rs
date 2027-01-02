@@ -317,7 +317,8 @@ fn opens(table: &Data<'_>, lock: &Lock) -> Result<bool, DbError> {
 
 /// The database next to it would take it for its own keys or for its former one, and erase it.
 fn reserved(path: &Path) -> bool {
-    keyring::named_like_one(path) || is_aside(&path.with_extension(""), path)
+    let (base, draft) = (path.with_extension(""), |base: &Path| base.with_extension(""));
+    keyring::named_like_one(path) || is_aside(&base, path) || is_aside(&draft(&base), path)
 }
 
 impl Db {
@@ -582,6 +583,10 @@ impl Db {
         // Someone else has already opened it: all that is left is to retry.
         if slot.as_ref().is_some_and(|db| !failed(db)) {
             return true;
+        }
+        // Somebody is still reading it, for a backup perhaps: the file would not close, and the others can read it too.
+        if slot.as_ref().is_some_and(|db| Arc::strong_count(db) > 1) {
+            return false;
         }
         // Close first: only one can open the file. If it fails, the next call will try.
         *slot = None;
@@ -1438,13 +1443,24 @@ impl View<'_> {
         scan(self.table, self.key, prefix, prefix)
     }
 
-    /// The last `limit` records, in their order.
-    pub fn last<T: DeserializeOwned>(
+    /// What `keep` makes of the last records, `limit` of those that it has let through, in their order. Nothing before them is
+    /// read: thousands may lie there, or a damaged one.
+    pub fn latest<T: DeserializeOwned, U>(
         &self,
         prefix: &[u8],
         limit: usize,
-    ) -> Result<Vec<(Vec<u8>, T)>, DbError> {
-        last(self.table, self.key, prefix, &[prefix, &[0xff; 16]].concat(), limit)
+        mut keep: impl FnMut(T) -> Result<Option<U>, DbError>,
+    ) -> Result<Vec<U>, DbError> {
+        let (mut out, end) = (Vec::new(), [prefix, &[0xff; 16]].concat());
+        for entry in self.table.range(prefix..=end.as_slice())?.rev() {
+            if out.len() == limit {
+                break;
+            }
+            let (k, v) = entry?;
+            out.extend(keep(decode(self.key, k.value(), v.value())?)?);
+        }
+        out.reverse();
+        Ok(out)
     }
 
     /// Bytes put by `Tx::put_raw` under the key of their file.
@@ -1717,7 +1733,13 @@ mod tests {
         assert_eq!(Db::open(&p, "другой", none).err(), Some(DbError::WrongPassword));
         let long = p.with_file_name("д".repeat(300));
         assert_eq!(Db::open(&long, "пароль", none).err(), Some(DbError::LongName));
-        for taken in ["base.keys1", "base.KEYS0", "base.old1", "base.old2.keys0"] {
+        for taken in [
+            "base.keys1",
+            "base.KEYS0",
+            "base.old1",
+            "base.old2.keys0",
+            "base.0123456789abcdef.new",
+        ] {
             let taken = p.with_file_name(taken);
             assert_eq!(Db::create(&taken, "x", none, |_| Ok(())).err(), Some(DbError::Exists));
             assert_eq!(Db::create_over(&taken, "x", none, |_| Ok(())).err(), Some(DbError::Exists));
