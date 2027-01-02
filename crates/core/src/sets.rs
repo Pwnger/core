@@ -211,10 +211,21 @@ impl Client {
                 None => Ok(None),
             }
         };
-        if let Some(id) = self.db.write(|t| known(t))? {
+        let mut here = self.db.scan::<Record>(&all())?.into_iter();
+        // One that the disk has spoiled gives way to the same one from elsewhere.
+        let spoiled = |r: &Record| {
+            matches!(self.media(r.blob), Ok(None) | Err(ClientError::Db(DbError::Damaged)))
+        };
+        let spoiled = here.find(|(_, r)| r.hash == hash && spoiled(r));
+        if spoiled.is_none()
+            && let Some(id) = self.db.write(|t| known(t))?
+        {
             return Ok(id);
         }
         good()?;
+        if let Some((key, _)) = spoiled {
+            self.remove(key)?;
+        }
         let blob = self.store(raw)?;
         let added = self.hashed(blob, kind).and_then(|whole| {
             self.db.write(|t| {

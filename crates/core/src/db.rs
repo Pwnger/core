@@ -315,6 +315,11 @@ fn opens(table: &Data<'_>, lock: &Lock) -> Result<bool, DbError> {
     Ok(lock.unwrap(table.get(WRAP)?.ok_or(DbError::Damaged)?.value()).is_ok())
 }
 
+/// The database next to it would take it for its own keys or for its former one, and erase it.
+fn reserved(path: &Path) -> bool {
+    keyring::named_like_one(path) || is_aside(&path.with_extension(""), path)
+}
+
 impl Db {
     /// `first` puts the records without which the database is useless: they appear together with the file.
     pub fn create(
@@ -323,7 +328,7 @@ impl Db {
         fresh: Fresh,
         first: impl FnOnce(&mut Tx<'_>) -> Result<(), DbError>,
     ) -> Result<Self, DbError> {
-        if path.exists() || keyring::named_like_one(path) {
+        if path.exists() || reserved(path) {
             return Err(DbError::Exists);
         }
         Self::make(path, &Lock::new(password, random()?)?, fresh, first, publish)
@@ -339,6 +344,9 @@ impl Db {
     ) -> Result<Self, DbError> {
         // Everything lies beside the database itself, not beside a link to it.
         let path = &std::fs::canonicalize(path).unwrap_or_else(|_| path.to_owned());
+        if reserved(path) {
+            return Err(DbError::Exists);
+        }
         Self::make(path, &Lock::new(password, random()?)?, fresh, first, |draft, path| {
             // Somebody has it open: they would go on writing into a file that is set aside. Held until it is.
             let held = builder().open(path);
@@ -1476,18 +1484,17 @@ impl Tx<'_> {
         self.keys.open(file)
     }
 
-    /// The new database must not go online directly if the real one was forbidden to.
+    /// The new database must not go online directly if the real one was forbidden to. Without a duress password the bytes
+    /// change all the same: two copies of the file must not tell whether there is one.
     pub fn hush(&mut self, quiet: bool) -> Result<(), DbError> {
-        if let Some(key) = self.get::<Option<Key>>(SECOND_KEY)?.flatten() {
-            self.set(SECOND, &mark(&key, quiet)?)?;
-        }
-        Ok(())
+        let key = self.get::<Option<Key>>(SECOND_KEY)?.flatten();
+        self.set(SECOND, &key.map_or_else(no_mark, |key| mark(&key, quiet))?)
     }
 
     /// The same under a new nonce, or other random bytes if there is no duress password.
     fn renew_mark(&mut self) -> Result<(), DbError> {
         let Some(key) = self.get::<Option<Key>>(SECOND_KEY)?.flatten() else {
-            return self.set(SECOND, &no_mark()?);
+            return self.hush(false);
         };
         let quiet = self.table.get(SECOND)?.and_then(|old| unmark(&key, old.value()));
         quiet.map_or(Ok(()), |quiet| self.hush(quiet))
@@ -1710,8 +1717,11 @@ mod tests {
         assert_eq!(Db::open(&p, "другой", none).err(), Some(DbError::WrongPassword));
         let long = p.with_file_name("д".repeat(300));
         assert_eq!(Db::open(&long, "пароль", none).err(), Some(DbError::LongName));
-        let keys = p.with_file_name("base.keys1");
-        assert_eq!(Db::create(&keys, "x", none, |_| Ok(())).err(), Some(DbError::Exists));
+        for taken in ["base.keys1", "base.KEYS0", "base.old1", "base.old2.keys0"] {
+            let taken = p.with_file_name(taken);
+            assert_eq!(Db::create(&taken, "x", none, |_| Ok(())).err(), Some(DbError::Exists));
+            assert_eq!(Db::create_over(&taken, "x", none, |_| Ok(())).err(), Some(DbError::Exists));
+        }
         let empty = p.with_extension("empty");
         drop(Database::create(&empty).unwrap());
         assert_eq!(Db::open(&empty, "пароль", none).err(), Some(DbError::Damaged));
@@ -2163,6 +2173,15 @@ mod tests {
             let before = mark();
             drop(Db::open(&p, "настоящий", none).unwrap());
             assert!(before != mark() && before.len() == SECOND_SIZE);
+            // Nor within one session, when the rules of Tor are saved.
+            let db = Db::open(&p, "настоящий", none).unwrap();
+            let changed = |t: &mut Tx<'_>| {
+                let now = |t: &Tx<'_>| t.table.get(SECOND).unwrap().unwrap().value().to_vec();
+                let before = now(t);
+                t.hush(true)?;
+                Ok::<_, DbError>(before != now(t))
+            };
+            assert!(db.write(changed).unwrap());
         }
         let quiet = std::cell::Cell::new(false);
         let fresh: Fresh = |t, still| t.put(b"quiet", &still);

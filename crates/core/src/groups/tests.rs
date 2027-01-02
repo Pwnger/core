@@ -1076,6 +1076,37 @@ fn nothing_waits_in_a_group_we_left() {
     assert_eq!((last(b).status, last(b).unacked), (MessageStatus::Failed, 0));
 }
 
+/// A file was announced, and we have left before it came. Announced again, it must not be taken from the sender by a receipt.
+#[test]
+fn a_file_of_the_group_we_have_left_stays_with_the_sender() {
+    let (_dir, all, _) = group("left-file", 3);
+    round(&all);
+    round(&all);
+    let (b, v) = (&all[1], &all[2]);
+    b.send_media(view(b).id, vec![9; 50_000], Kind::Voice { ms: 1 }).unwrap();
+    let announce = || {
+        let mut all = parse_bundle(&b.export_bundle().unwrap()).unwrap();
+        all.retain(|r| r.kind == 1 && inbox::owner(v, &r.data).unwrap().is_some());
+        v.import_bundle(&bundle(&all)).unwrap();
+    };
+    announce();
+    let uploads = || b.db.scan::<m::Upload>(&m::uploads()).unwrap().len();
+    let before = uploads();
+    v.leave_group(view(v).id).unwrap();
+    // A new envelope with the same letter.
+    b.db.write::<_, ClientError>(|t| {
+        for (key, item) in t.scan::<Outgoing>(&m::outbox())? {
+            t.put(&key, &Outgoing { envelope: None, relay: None, ..item })?;
+        }
+        Ok(())
+    })
+    .unwrap();
+    announce();
+    direct(v, b);
+    assert!(before > 0 && uploads() == before, "{before}");
+    assert!(v.db.scan::<m::Download>(&m::downloads()).unwrap().len() == 1);
+}
+
 /// Right after a return from a backup no session works yet, but the leader still learns that we have left.
 #[test]
 fn leaving_right_after_a_return_from_a_backup() {

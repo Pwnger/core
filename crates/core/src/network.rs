@@ -885,7 +885,7 @@ async fn deliver(client: &Client, id: u32, seq: u64) {
                     }
                     return;
                 }
-                pause = REFUSED;
+                return outbox::postpone(client, seq, REFUSED);
             }
             Some(Ok(_)) => {
                 pause = REFUSED;
@@ -1377,9 +1377,14 @@ async fn fetch(client: &Client, n: usize) {
             Ok(Response::Record(data)) => {
                 // Not only on the call: people nearby bring the answer without one.
                 works(Some(true));
+                let before = ack;
                 if keep(client, &data).is_ok() {
-                    (ack, fails, names) = (record_id(&data), 0, 0);
-                    continue;
+                    (ack, names) = (record_id(&data), 0);
+                    // Or it gives the same again and again.
+                    if ack != before {
+                        fails = 0;
+                        continue;
+                    }
                 }
                 fails += 1;
             }
@@ -1998,6 +2003,12 @@ mod tests {
                 (tries(), outbox::choose(&a, 1, FLIGHT, outbox::Taker::Call)),
                 (0, Some(seq))
             );
+            // It takes the letter, and our disk does not let us note it: no reason to bring it again at once.
+            a.db.full.store(true, Ordering::Relaxed);
+            deliver(&a, 1, seq).await;
+            a.db.full.store(false, Ordering::Relaxed);
+            assert_eq!((tries(), outbox::choose(&a, 1, FLIGHT, outbox::Taker::Call)), (0, None));
+            a.live().outbox.get_mut(&seq).unwrap().busy = None;
             deliver(&a, 1, seq).await;
             assert_eq!(tries(), 1);
             // Now it goes to our own one, and at this moment they come to us.
@@ -2670,6 +2681,32 @@ mod tests {
             } => panic!(),
             done = tokio::time::timeout(GAP * 3, check) => done.expect("stuck"),
         }
+    }
+
+    /// Our own mailbox gives the same letter though it has heard that we have it.
+    #[tokio::test]
+    async fn a_mailbox_that_goes_round_is_left_alone_for_a_while() {
+        let (dir, a, _b) = friends("goes-round");
+        let own = [3; 32];
+        let mailbox = Mailbox { at: own, pass: Zeroizing::new([1; 48]) };
+        a.change_settings(|s| {
+            s.mailbox = Some(mailbox);
+            Ok(())
+        })
+        .unwrap();
+        a.reread();
+        let calls = std::cell::Cell::new(0);
+        let what = Some(Response::Record(vec![9; msgr_net::store::ENVELOPE]));
+        tokio::select! {
+            () = a.net.run() => panic!(),
+            () = gives(&dir.0, &own, what, || calls.set(calls.get() + 1)) => panic!(),
+            () = async {
+                a.net.state().wait_for(|s| *s == State::Ready).await.unwrap();
+                fetch(&a, 0).await;
+            } => panic!(),
+            () = tokio::time::sleep(Duration::from_secs(3)) => {}
+        }
+        assert!((2..12).contains(&calls.get()), "{}", calls.get());
     }
 
     /// The one who deleted us answers a call at once, but there is no point in calling them every 15 seconds.

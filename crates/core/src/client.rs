@@ -1368,9 +1368,10 @@ impl Client {
                 });
                 // A short page would say that there is nothing before it.
                 if whole || all.len() >= least {
-                    return Ok(all);
+                    return Ok(all.split_off(all.len().saturating_sub(least)));
                 }
-                most += least - all.len();
+                // Thousands in a row may have vanished together.
+                most *= 2;
             }
         })?;
         let first = all.len().checked_sub(limit).and_then(|at| all.get(at)).map_or(0, |m| m.seq);

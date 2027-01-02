@@ -1046,9 +1046,13 @@ impl Client {
         talk.told = Some(if all { newest } else { 0 });
         let mut got = Vec::new();
         let most = talk.via.most();
-        let (sent, heard) = tokio::join!(tx.send_all(&out), rx.recv_into(&mut got, most));
+        let time =
+            talk.via.lasts().saturating_sub(talk.since.map_or(Duration::ZERO, |s| s.elapsed()));
+        let both = async { tokio::join!(tx.send_all(&out), rx.recv_into(&mut got, most)) };
+        let over = (Err(ClientError::NoNetwork), Err(ClientError::NoNetwork));
+        let (sent, heard) = tokio::time::timeout(time, both).await.unwrap_or(over);
         if heard.is_err() {
-            // They have walked away in the middle. Each record is whole by itself, and the radio has worked for them.
+            // They have walked away in the middle, or are too slow. Each record is whole by itself, and the radio has worked for them.
             got.truncate(whole(&got));
         }
         let got = parse_records(&got)?;
@@ -1085,7 +1089,7 @@ pub fn overhear(client: &Client, mut data: &[u8]) {
         let mut tx = Sealed { io: tokio::io::sink(), key: key(), n: 0 };
         let mut rx = Sealed { io: &said[..], key: key(), n: 0 };
         let mut talk = Talk { left: Near::Lan.most(), letters: LETTERS, ..Talk::default() };
-        while let Ok(Some(_)) = client.round(&mut tx, &mut rx, &mut talk).await {}
+        while let Ok(true) = client.round(&mut tx, &mut rx, &mut talk).await {}
     });
 }
 
@@ -1587,6 +1591,32 @@ pub(crate) mod tests {
             }
         }
         panic!("only {before}");
+    }
+
+    /// Every frame is in time, but all of them together are not.
+    #[tokio::test(start_paused = true)]
+    async fn what_a_slow_neighbour_has_given_stays() {
+        let (_dir, a, b) = crate::testkit::friends("slow-neighbour");
+        for i in 0..80 {
+            a.send_text(1, i.to_string()).unwrap();
+        }
+        let ((x, near), (far, y)) = (tokio::io::duplex(1 << 10), tokio::io::duplex(1 << 10));
+        let ((mut from_a, mut to_a), (mut from_b, mut to_b)) = (split(near), split(far));
+        let slow = async {
+            let mut piece = vec![0; FRAME / 4];
+            while let Ok(size @ 1..) = from_a.read(&mut piece).await {
+                tokio::time::sleep(Duration::from_millis(size as u64 / 2)).await;
+                let Ok(()) = to_b.write_all(piece.get(..size).unwrap()).await else { break };
+            }
+        };
+        let back = async { _ = tokio::io::copy(&mut from_b, &mut to_a).await };
+        tokio::select! {
+            (_, theirs) = async { tokio::join!(a.sync(x, Near::Lan, true), b.sync(y, Near::Lan, false)) } => {
+                let now = texts(&b).len();
+                assert!((1..80).contains(&now) && theirs.unwrap().own >= now, "{now}");
+            }
+            () = async { _ = tokio::join!(slow, back); std::future::pending().await } => {}
+        }
     }
 
     #[test]

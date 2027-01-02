@@ -45,6 +45,14 @@ impl Near {
         pause * (neighbours as u32 / 2).max(1)
     }
 
+    /// The longest conversation. Whoever began it cuts it off a little later: what has come by then is still to be taken.
+    pub(crate) fn lasts(self) -> Duration {
+        Duration::from_secs(match self {
+            Self::Lan => 110,
+            Self::Bluetooth => 290,
+        })
+    }
+
     /// The most bytes to give in one conversation. Bluetooth carries tens of kilobytes a second and
     /// breaks easily: half a megabyte is half a minute of it.
     pub(crate) fn most(self) -> usize {

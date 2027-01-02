@@ -313,6 +313,10 @@ pub(crate) fn urgent(item: &Outgoing) -> bool {
 /// The record's envelope and the queue it goes into. A new one is saved together with the ratchet state.
 pub(crate) fn seal(t: &mut Tx<'_>, seq: u64) -> Result<Option<(Outgoing, Queue)>> {
     let Some(mut item) = t.get::<Outgoing>(&m::out_item(seq))? else { return Ok(None) };
+    // A full disk has not let it go yet, and after weeks it must not arrive.
+    if late(&item, now_ms()) {
+        return Err(ClientError::NotFound);
+    }
     let Some(mut contact) = Contact::load(t, item.contact)? else { return Ok(None) };
     let Some(to) = item.to.clone().or_else(|| contact.send.clone()) else {
         return Err(ClientError::NotFound);
@@ -444,8 +448,9 @@ pub(crate) fn taken(client: &Client, contact: u32, id: &RecordId) {
         && finish(client, seq, *id, At::Person).is_err()
         && let Some(meta) = client.live().outbox.get_mut(&seq)
     {
-        // The disk does not take it: given again at once, the letter would go round and round.
-        meta.held = Some(Instant::now() + REFUSED);
+        // The disk does not take it: given again at once, the letter would go round and round. Nor is it set free by the
+        // receipt for another one.
+        (meta.given, meta.held) = (None, Some(Instant::now() + REFUSED));
     }
 }
 
@@ -567,18 +572,19 @@ fn record(
     Ok((Some(item), true))
 }
 
+fn late(o: &Outgoing, now: u64) -> bool {
+    let keep = match kind(o) {
+        _ if o.once => KEEP_ONCE_MS,
+        // The story itself is over by then.
+        Some(STORY | WATCHED) => DAY_MS,
+        _ => GIVE_UP_MS,
+    };
+    now.saturating_sub(o.created_ms) > keep
+}
+
 /// Removes records whose time has run out, even if there was no network all that time.
 pub(crate) fn expire(client: &Client) -> Result<()> {
     let now = now_ms();
-    let late = |o: &Outgoing| {
-        let keep = match kind(o) {
-            _ if o.once => KEEP_ONCE_MS,
-            // The story itself is over by then.
-            Some(STORY | WATCHED) => DAY_MS,
-            _ => GIVE_UP_MS,
-        };
-        now.saturating_sub(o.created_ms) > keep
-    };
     let ahead = |at: u64| at != u64::MAX && at > now + MAX_RETRY_MS;
     let gone = client.db.write(|t| {
         let mut gone = Vec::new();
@@ -605,7 +611,9 @@ pub(crate) fn expire(client: &Client) -> Result<()> {
         }
         // The parts of one letter to one person expire together: they missed one letter.
         let mut missed = HashSet::new();
-        for (key, item) in t.scan::<Outgoing>(&m::outbox())?.into_iter().filter(|(_, o)| late(o)) {
+        for (key, item) in
+            t.scan::<Outgoing>(&m::outbox())?.into_iter().filter(|(_, o)| late(o, now))
+        {
             if let Some(message) = item.message
                 && missed.insert((message, item.contact))
             {
@@ -778,9 +786,10 @@ pub(crate) fn acknowledged(
             places::confirmed(t, contact)?;
         }
         if let Some(number) = places::place_number(raw) {
-            places::told(t, contact, number)?;
             // What they confirmed before they knew it has gone to our former mailbox, where we do not look.
-            reseal(client, t, contact)?;
+            if places::told(t, contact, number)? {
+                reseal(client, t, contact)?;
+            }
         }
         if let Some(number) = cards::number(raw) {
             cards::told(t, contact, number)?;
@@ -942,6 +951,8 @@ mod tests {
         a.db.full.store(true, std::sync::atomic::Ordering::Relaxed);
         super::taken(&a, 1, &id);
         a.db.full.store(false, std::sync::atomic::Ordering::Relaxed);
+        // The receipt for another one does not set it free.
+        super::taken(&a, 1, &[0; 8]);
         assert!(choose(&a, 1, HELD, Taker::Poll).is_none());
         taken().unwrap();
         assert!(!a.is_busy());
@@ -1027,6 +1038,19 @@ mod tests {
         let (_, item) = sealed(&b, |o| o.message.is_some());
         let stored = accepted(&b, seq, &item, true).unwrap();
         assert!(stored.next_ms > now_ms() + MAX_RETRY_MS / 2, "will not be lost from the box");
+    }
+
+    /// A full disk keeps what is over in the queue.
+    #[test]
+    fn what_is_over_does_not_go_even_if_it_is_still_here() {
+        let (_dir, _a, b) = friends("over");
+        b.send_text(1, "раз").unwrap();
+        let (seq, item) = sealed(&b, |o| o.message.is_some());
+        let old = Outgoing { created_ms: now_ms() - GIVE_UP_MS - DAY_MS, ..item };
+        b.db.write(|t| t.put(&m::out_item(seq), &old)).unwrap();
+        assert!(ready(&b, 1, seq).is_none() && b.live().outbox.contains_key(&seq));
+        expire(&b).unwrap();
+        assert!(!b.live().outbox.contains_key(&seq));
     }
 
     /// The clock was a year ahead when the letter was written.

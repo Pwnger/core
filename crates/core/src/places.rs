@@ -91,7 +91,10 @@ impl Addresses {
     /// addresses: their numbers go in a row.
     pub(crate) fn look_ahead(&mut self, direct: bool) {
         let until = today() + OLD_DAYS;
-        self.old.truncate(MAX_OLD - 1);
+        // The oldest is known to those who were away longest, the latest to those who have not heard of the present one.
+        while self.old.len() >= MAX_OLD {
+            self.old.remove(1);
+        }
         let most = self.old.len() + MAX_OLD;
         if !direct {
             // Set apart for the day when direct delivery would be switched on again: that may have been after the copy.
@@ -160,10 +163,12 @@ pub(crate) fn change(s: &mut Settings, mailbox: Option<Mailbox>, direct: bool) {
     let (until, last) = (today() + OLD_DAYS, s.addresses.number);
     if s.direct && !direct {
         let a = &mut s.addresses;
-        a.old.iter_mut().chain(&mut a.shut).for_each(|(_, last)| *last = until.min(*last));
+        // Those of links work to the last day, the others only up to it: see `renew`.
+        a.old.iter_mut().for_each(|(_, last)| *last = until.min(*last));
+        a.shut.iter_mut().for_each(|(_, last)| *last = (until - 1).min(*last));
         a.move_out(OLD_DAYS);
         // The one in links too: somebody who has answered may never confirm where we are, and it would stay for ever.
-        a.close_door(until);
+        a.close_door(until - 1);
     } else {
         s.addresses.renumber();
     }
@@ -195,7 +200,8 @@ pub(crate) fn part(s: &mut Settings, all: &[Contact]) {
             if all.iter().all(|c| c.hidden && !c.dropped) { SILENT_DAYS } else { PARTED_DAYS };
         // The removed one also knows the addresses we have already moved from.
         let last = today() + days;
-        s.addresses.old.iter_mut().for_each(|(_, until)| *until = last.min(*until));
+        let a = &mut s.addresses;
+        a.old.iter_mut().chain(&mut a.shut).for_each(|(_, until)| *until = last.min(*until));
         // The one that nobody was told of has no need to be left. And a group that changes every day must not push out the
         // addresses by which others still look for us.
         if s.direct && (days == PARTED_DAYS || s.addresses.old.len() < MAX_OLD) {
@@ -284,9 +290,9 @@ pub(crate) fn tell(client: &Client, t: &mut Tx<'_>, c: &mut Contact) -> Result<V
     let number = s.addresses.number;
     let ready =
         matches!(c.stage, Stage::Active) && c.ratchet.as_ref().is_some_and(|r| r.can_send());
-    // Where we are no more nobody has to look, and their receipt for it would send our letters out anew.
+    // Where we are no more nobody has to look. One that has been sent stays: by the receipt for it we learn where they look.
     let stale = |raw: &[u8]| place_number(raw).is_some_and(|n| n != number);
-    let old = |i: &Outgoing| matches!(&i.payload, Payload::Content { raw, .. } if stale(raw));
+    let old = |i: &Outgoing| matches!(&i.payload, Payload::Content { raw, .. } if i.sealed_ms == 0 && stale(raw));
     let gone = outbox::cancel(client, t, c.id, old)?;
     let same = |raw: &[u8]| place_number(raw) == Some(number);
     if !ready || c.told >= number || pending(client, t, c.id, same)? {
@@ -308,13 +314,15 @@ pub(crate) fn place_number(raw: &[u8]) -> Option<u32> {
     Some(u32::from_be_bytes(head.try_into().ok()?))
 }
 
-/// The contact confirmed that they know our place.
-pub(crate) fn told(t: &mut Tx<'_>, contact: u32, number: u32) -> Result<()> {
-    let Some(mut c) = Contact::load(t, contact)? else { return Ok(()) };
+/// The contact confirmed that they know our place. `false` — they had confirmed this one or a later one before.
+pub(crate) fn told(t: &mut Tx<'_>, contact: u32, number: u32) -> Result<bool> {
+    let Some(mut c) = Contact::load(t, contact)? else { return Ok(false) };
+    let news = c.told < number;
     c.told = c.told.max(number);
     c.knows = c.knows.max(Some(number));
     c.by_door = false;
-    Ok(c.save(t)?)
+    c.save(t)?;
+    Ok(news)
 }
 
 fn due(c: &Contact, today: u32) -> bool {
@@ -860,6 +868,18 @@ mod tests {
         assert_eq!(told(), [a.settings().unwrap().addresses.number]);
         carry(&a, &b);
         assert_eq!(contact(&b).place.service, Some(service(&a)));
+        carry(&b, &a);
+
+        // One that is on its way stays: the receipt for it tells where they look, and only the first time.
+        move_out();
+        let sent = a.settings().unwrap().addresses.number;
+        carry(&a, &b);
+        move_out();
+        let now = a.settings().unwrap().addresses.number;
+        assert_eq!(told(), [sent, now]);
+        let news = |n| a.db.write(|t| super::told(t, 1, n)).unwrap();
+        assert!(news(sent) && contact(&a).knows == Some(sent));
+        assert!(!news(sent) && news(now) && !news(sent));
     }
 
     /// Whoever gave up direct delivery on the same day knows only our former address.
@@ -893,7 +913,7 @@ mod tests {
         change(&a, |c| c.told = u32::MAX);
         renew(&a, today()).unwrap();
         assert_eq!(own(), [known, door], "one of them still does not know");
-        renew(&a, today() + OLD_DAYS + 1).unwrap();
+        renew(&a, today() + OLD_DAYS).unwrap();
         assert!(own().is_empty());
         renew(&a, today() + MOVE_DAYS).unwrap();
         assert!(own().is_empty(), "nor does the monthly move open one");
@@ -976,6 +996,17 @@ mod tests {
         assert!(a.book().unwrap().former.is_empty() && own() == 5);
     }
 
+    /// Nobody has heard of the present address yet when the copy is made.
+    #[test]
+    fn the_latest_former_address_outlives_a_return_from_a_copy() {
+        let (_dir, a, _b) = friends("latest-former");
+        let mut s = a.settings().unwrap();
+        s.addresses.old = vec![(70, today()), (71, today()), (72, today())];
+        s.addresses.look_ahead(true);
+        let old: Vec<u32> = s.addresses.old.iter().map(|(at, _)| *at).collect();
+        assert!(old.starts_with(&[70, 72]) && old.len() == 2 + MAX_OLD, "{old:?}");
+    }
+
     /// The removed one keeps a ticket to the mailbox but no place in it, and former addresses soon fall silent.
     #[test]
     fn the_removed_are_shut_out() {
@@ -985,6 +1016,7 @@ mod tests {
             let pass = Zeroizing::new([1; 48]);
             s.mailbox = Some(Mailbox { at: [2; 32], pass });
             s.addresses.old = vec![(77, today() + OLD_DAYS)];
+            s.addresses.shut = vec![(78, today() + OLD_DAYS)];
             s.blocked = (0..MAX_BLOCKED as u64).collect();
             Ok(t.put(m::SETTINGS, &s)?)
         })
@@ -1010,7 +1042,8 @@ mod tests {
         a.remove_contact(fresh.0).unwrap();
         assert_eq!((s.blocked.len(), s.blocked.last()), (MAX_BLOCKED, Some(&gone.writer)));
         assert_ne!(service(&a), before);
-        assert!(s.addresses.old.iter().all(|(_, until)| *until <= today() + PARTED_DAYS));
+        let mut known_to_them = s.addresses.old.iter().chain(&s.addresses.shut);
+        assert!(known_to_them.all(|(_, until)| *until <= today() + PARTED_DAYS));
         a.remove_contact(c).unwrap();
         assert_eq!(
             a.settings().unwrap().blocked.len(),

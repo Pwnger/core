@@ -149,6 +149,16 @@ fn nothing_wrong_is_kept() {
     assert_eq!(b.set_in(1, bad.seq).err(), Some(ClientError::BadSet));
     assert!(last(&b).status == MessageStatus::Failed && b.media(blob).unwrap().is_none());
     assert!(b.sets().unwrap().is_empty());
+    // One that the disk has spoiled is not shown, and the same one from elsewhere takes its place.
+    let whole = Pack::open(raw.clone(), None).unwrap();
+    let first = b.add_set(&whole).unwrap();
+    let record: Record = b.db.get(&m::set(first)).unwrap().unwrap();
+    b.db.write(|t| t.del(&m::piece(record.blob, 0))).unwrap();
+    assert!(b.sets().unwrap().is_empty() && b.add_set(&half).is_err());
+    let second = b.add_set(&whole).unwrap();
+    assert!(b.set_sticker(second, 0).is_ok() && b.add_set(&whole) == Ok(second));
+    assert_eq!(b.sets().unwrap().len(), 1);
+    b.remove_set(second).unwrap();
     let loose = Attached { kind, blob: b.store(&raw).unwrap(), name: "Hamster".into(), once: true };
     assert_eq!(b.send_file(1, None, loose), Err(ClientError::BadInput), "not for one look");
 }

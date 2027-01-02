@@ -56,6 +56,28 @@ fn a_pinned_post_that_came_before_the_others_is_not_shown_again() {
     let come = || all[1].db.write(|t| show(t, there, post.clone(), &hash)).unwrap();
     assert_eq!((come(), come()), (true, false));
     assert_eq!(texts(&all[1], there), ["раз"]);
+    // In its turn comes another one: the owner has gone back to a copy and written anew.
+    let ahead = |hash: Digest| {
+        let key = m::echo(there, post.number);
+        let echo = Echo { ahead: Some(hash), ..all[1].db.get(&key).unwrap().unwrap() };
+        all[1].db.write(|t| t.put(&key, &echo)).unwrap();
+        accept(&all[1], there, Some(vec![(post.clone(), hash)])).unwrap()
+    };
+    let begin = load(&all[1], there);
+    let again = || all[1].db.write(|t| t.put(&m::channel(there), &begin)).unwrap();
+    assert!(ahead(hash));
+    again();
+    let other = Bytes([1; 48]);
+    all[1]
+        .db
+        .write(|t| {
+            let key = m::echo(there, post.number);
+            let echo: Echo = t.get(&key)?.unwrap();
+            t.put(&key, &Echo { ahead: Some(other), ..echo })
+        })
+        .unwrap();
+    assert!(!accept(&all[1], there, Some(vec![(post.clone(), hash)])).unwrap());
+    assert!(load(&all[1], there).broken);
 }
 
 pub(crate) fn texts(c: &Client, id: u32) -> Vec<String> {

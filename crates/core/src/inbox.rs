@@ -223,7 +223,12 @@ fn take(
     let mut who = m::who(c.id, None);
     let (chat, from, body) = match content.body {
         Wire::Group { group, epoch, list, body } => {
-            match groups::letter(client, t, c, (&group, epoch, list), after)? {
+            let known = match groups::letter(client, t, c, (&group, epoch, list), after)? {
+                // We have left, and a file of that time is still on its way: a receipt would take it from the sender.
+                None => groups::before(t, c, &group, &content.id)?,
+                known => known,
+            };
+            match known {
                 Some((chat, from)) => {
                     who = m::who(chat, Some(&t.name(&from.0[..])?));
                     (chat, Some(from), *body)

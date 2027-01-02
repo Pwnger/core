@@ -547,7 +547,10 @@ async fn read(client: &Client, c: Channel) -> Result<()> {
         client.db.write(|t| {
             let Some(mut c) = t.get::<Channel>(&m::channel(c.id))? else { return Ok(()) };
             for (post, digest) in posts {
+                let key = m::echo(c.id, post.number);
                 c.unread += u32::from(show(t, c.id, post, &digest)?);
+                let echo = t.get::<Echo>(&key)?.unwrap_or_default();
+                t.put(&key, &Echo { ahead: Some(digest), ..echo })?;
             }
             Ok::<_, ClientError>(t.put(&m::channel(c.id), &c)?)
         })?;
@@ -578,7 +581,8 @@ fn accept(client: &Client, id: u32, posts: Option<Vec<(Post, Digest)>>) -> Resul
                 0 => post.number > 1 || post.prev == Bytes([0; 48]),
                 last => post.number == last + 1 && post.prev == c.hash,
             };
-            if c.broken || !goes_on {
+            let ahead = t.get::<Echo>(&m::echo(id, post.number))?.and_then(|echo| echo.ahead);
+            if c.broken || !goes_on || ahead.is_some_and(|ahead| ahead != digest) {
                 c.broken = true;
                 break;
             }

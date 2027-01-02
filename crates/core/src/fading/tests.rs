@@ -451,6 +451,19 @@ fn what_has_not_been_seen_is_not_quoted() {
     };
     let both = |text: &str| (Body::Text(text.into()), Body::Text(text.into()));
     assert_eq!((shown(&a), shown(&b)), (both("…"), both("тайна")));
+    // Nor in another language.
+    let made = m::Translation {
+        from: "ru".into(),
+        to: "en".into(),
+        text: Some("secret".into()),
+        original: false,
+    };
+    a.db.write(|t| {
+        let msg: Message = t.get(&m::message(1, seq))?.unwrap();
+        t.put(&m::message(1, seq), &Message { translation: Some(made), ..msg })
+    })
+    .unwrap();
+    assert!(a.pinned(1).unwrap()[0].translated().is_none());
     crate::testkit::read(&a, 1, seq);
     assert_eq!(shown(&a), both("тайна"));
 }

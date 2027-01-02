@@ -655,6 +655,8 @@ pub struct Echo {
     /// What is on its way, until it is clear that it has arrived.
     pub going: Option<(Once, (bool, u8))>,
     pub told_ms: u64,
+    /// Of a pinned one that came before the others: the one that comes in its turn has to be the same.
+    pub ahead: Option<Digest>,
 }
 
 /// What stands under a post of a channel besides the reactions.

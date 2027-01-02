@@ -306,7 +306,7 @@ impl Client {
         let mut all = self.letters(chat, seqs)?;
         for msg in &mut all {
             if msg.fading.is_some_and(|f| f.unseen(msg)) {
-                msg.body = Body::Text("…".into());
+                (msg.body, msg.translation) = (Body::Text("…".into()), None);
             }
         }
         self.name_authors(&mut all)?;

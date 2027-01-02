@@ -1053,6 +1053,19 @@ pub(crate) fn letter(
     Ok(Some((g.id, (peer, name))))
 }
 
+/// The same for a letter that was here before we left.
+pub(crate) fn before(
+    t: &Tx<'_>,
+    c: &Contact,
+    group: &GroupId,
+    id: &[u8; 16],
+) -> Result<Option<(u32, (Fingerprint, String))>> {
+    let (Some(peer), Some(g)) = (c.peer, find(t, group)?) else { return Ok(None) };
+    let who = m::who(g.id, Some(&t.name(&peer[..])?));
+    let here = t.has(&m::seen(&who, &t.name(id)?))?;
+    Ok(here.then(|| (g.id, (peer, String::new()))))
+}
+
 /// They write without knowing that they were removed or that the group is gone: the earlier letter about it could have
 /// expired.
 fn remind(client: &Client, t: &mut Tx<'_>, c: &Contact, g: &Group) -> Result<()> {

@@ -779,6 +779,7 @@ impl Tor {
                 let mut doors = self.doors();
                 doors.retain(|d| !d.to.is_closed());
                 services.retain(|(to, ..)| !to.is_closed());
+                let mut refused = None;
                 for door in doors.iter() {
                     if services.iter().all(|(to, ..)| !to.same_channel(&door.to)) {
                         match launch(client, door, &mut streams) {
@@ -786,10 +787,12 @@ impl Tor {
                                 services.push((door.to.clone(), service, Instant::now()));
                             }
                             // No reason to cut off the others: it is tried again at the next look.
-                            Err(_) if !services.is_empty() => {}
-                            Err(why) => return Err(why),
+                            Err(why) => refused = Some(why),
                         }
                     }
+                }
+                if let Some(why) = refused.filter(|_| services.is_empty()) {
+                    return Err(why);
                 }
             }
             tokio::select! {

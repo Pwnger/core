@@ -377,10 +377,8 @@ async fn say(client: &Client, (id, only): Errand) -> Result<()> {
         return Err(ClientError::NoNetwork);
     };
     client.db.write(|t| words.iter().try_for_each(|(word, to)| arrived(t, id, word, *to)))?;
-    if only.is_some() {
-        // Where nothing can be changed any more, only what has arrived is shown.
-        client.emit(Event::Messages(id));
-    }
+    // Where nothing can be changed or counted any more, only what has arrived is shown.
+    client.emit(Event::Messages(id));
     Ok(())
 }
 
