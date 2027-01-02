@@ -10,6 +10,9 @@ pub enum Paper {
     Terms,
 }
 
+/// Where complaints, reports of abuse and questions of security are taken. It stands in the papers too.
+pub const COMPLAINTS: &str = "abuse-pwnger@pwn-all.com";
+
 /// Languages with the policy and the terms in them.
 const PAPERS: &[(&str, [&str; 2])] = &[
     (ENGLISH, [include_str!("../../../PRIVACY.md"), include_str!("../../../TERMS.md")]),
@@ -115,6 +118,7 @@ mod tests {
         // Only what the programs know how to show.
         for text in PAPERS.iter().flat_map(|(_, papers)| papers) {
             assert!(!text.contains("](") && !text.contains("**"));
+            assert!(text.contains(COMPLAINTS));
         }
     }
 }

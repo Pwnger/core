@@ -47,10 +47,8 @@ impl Client {
         let Some((slot, tag)) = raw.split_first_chunk::<4>() else { return Ok(id) };
         let (slot, Ok(tag)) = (u32::from_be_bytes(*slot), tag.try_into()) else { return Ok(id) };
         if (now_secs() / STEP).abs_diff(slot) <= FRESH {
-            // The answer first: without it the inviter would not learn that they were verified.
-            self.db.write(|t| self.enqueue(t, id, vec![Body::Met(Glimpse { slot, tag })]))?;
-            // Perhaps somebody in a hidden chat.
-            self.verify(id, true)?;
+            // Without the answer the inviter would not learn that they were verified. Perhaps somebody in a hidden chat.
+            self.verify(id, true, vec![Body::Met(Glimpse { slot, tag })])?;
         }
         Ok(id)
     }

@@ -41,8 +41,8 @@ const MANY: usize = 3;
 /// `deliver` frees a letter in flight itself: through people nearby it can take a quarter of an hour.
 const FLIGHT: Duration = Duration::from_secs(3600);
 /// Their poll is over by then, and its end wakes us. Each contact who is online costs two such looks.
-const LOOK: Duration = Duration::from_secs(PERIOD + SHORT);
-const REFUSED: Duration = Duration::from_secs(600);
+const LOOK: Duration = Duration::from_secs(PERIOD + SHORT + SPREAD);
+pub(crate) const REFUSED: Duration = Duration::from_secs(600);
 /// We do not wait longer than this for the person themselves if there is a mailbox: they may close the program right after
 /// writing.
 const PATIENCE: Duration = Duration::from_secs(20);
@@ -59,11 +59,13 @@ pub(crate) struct Peer {
     calling: bool,
     fails: u32,
     /// This many times in a row they answered that they do not know us.
-    refused: u32,
+    pub(crate) refused: u32,
     /// Our last letter was refused or lies with us: they may have come back from an old copy and wait where we no
     /// longer look.
     unknown: bool,
     tried: Option<Instant>,
+    /// They are back, and what waits for them has not been told: nothing says yet that they can read our letters.
+    late: bool,
     /// We do not call earlier.
     pub(crate) next: Option<Instant>,
     /// The last thing taken for them was urgent: a confirmation or a change of address.
@@ -142,8 +144,14 @@ fn common(now: u64) -> u64 {
 
 /// How long the other side holds our poll if there is nothing for us.
 fn wait() -> u16 {
-    let left = common(now_ms() / 1000);
-    (if left < SHORT { left + PERIOD } else { left }) as u16
+    stay(now_ms() / 1000)
+}
+
+/// The spread has no say in which moment is meant: it is asked twice, and the first answer tells an early reply from one in
+/// time.
+fn stay(now: u64) -> u16 {
+    let next = if PERIOD - now % PERIOD < SHORT { PERIOD } else { 0 };
+    (common(now) + next) as u16
 }
 
 /// When to come again after about `pause`. A long one ends at a common moment: the radio is awake then anyway.
@@ -253,22 +261,45 @@ impl Client {
         fades
     }
 
-    /// The contact responded or came themselves.
+    /// The contact responded or came themselves. Only the steps of a handshake hurry to them: whoever is back from a copy
+    /// cannot read our letters, and sent anew at every answer of theirs, these would fill a mailbox.
     pub(crate) fn reached(&self, contact: u32) {
-        let news = {
+        self.answers(contact, false);
+    }
+
+    /// They have just used a queue of our letters or a session: what waits for them goes soon.
+    pub(crate) fn known(&self, contact: u32) {
+        self.answers(contact, true);
+    }
+
+    fn answers(&self, contact: u32, knows: bool) {
+        let (news, tells) = {
             let mut live = self.live();
             let peer = live.peer(contact);
             let news = peer.fails > 0 || peer.tried.is_none();
+            if knows {
+                peer.refused = 0;
+            } else if news {
+                // The next call is a short question: a long one would tell only after minutes whether they know us.
+                peer.refused = peer.refused.max(1);
+            }
             (peer.fails, peer.next, peer.tried) = (0, None, Some(Instant::now()));
+            peer.unknown &= !knows;
+            peer.late |= news;
+            let tells = knows && std::mem::take(&mut peer.late);
             if news {
                 // Attachments from them no longer wait for their time.
                 live.arrived.insert(contact);
-                outbox::together(&mut live, contact);
             }
-            news
+            if news || tells {
+                outbox::together(&mut live, contact, tells);
+            }
+            (news, tells)
         };
         if news {
             self.emit(Event::Contacts);
+        }
+        if news || tells {
             self.wake.notify_waiters();
         }
     }
@@ -318,7 +349,8 @@ impl Client {
         if old || peer.fails > 0 && !peer.pause().is_zero() {
             return;
         }
-        let fails = peer.fails.max(peer.refused);
+        // This refusal has been counted already, this failure has not.
+        let fails = peer.fails.max(peer.refused.saturating_sub(1));
         let pause = self.options.pause.saturating_mul(1 << fails.min(16)).min(MAX_PAUSE);
         let before = peer.answered();
         peer.fails += 1;
@@ -468,13 +500,14 @@ impl Client {
                 // They answered a moment ago, so the way to them is there. Behind those who are away the next poll would
                 // come too late.
                 Request::Poll { .. }
-                    if to.whose.is_some_and(|id| !self.live().peer(id).fresh().is_zero()) =>
+                    if !to.is_mailbox()
+                        && to.whose.is_some_and(|id| !self.live().peer(id).fresh().is_zero()) =>
                 {
                     None
                 }
                 Request::Poll { .. } => Some(&self.polls),
-                // Our own mailbox is single and must not wait.
-                Request::Fetch { .. } => None,
+                // Our own mailbox is single and must not wait. And files are cleared away one after another, in a short time.
+                Request::Fetch { .. } | Request::ChunkDrop { .. } => None,
                 Request::Put { .. }
                     if !to.is_mailbox()
                         && to.whose.is_some_and(|id| self.live().peer(id).online()) =>
@@ -488,7 +521,8 @@ impl Client {
                 None => None,
             };
             // It kept silent while others were calling it: a second wave of calls would take the time from the next source.
-            let waited = to.is_apart() || to.is_mailbox() && places.is_some();
+            let waited =
+                to.is_apart() || to.is_mailbox() && !matches!(request, Request::Fetch { .. });
             if waited && !self.rests(to).is_zero() {
                 return Err(Failure::Unreachable);
             }
@@ -778,11 +812,8 @@ async fn deliver(client: &Client, id: u32, seq: u64) {
         };
         match answer {
             Some(Ok(Response::Empty)) => {
-                client.reached(id);
                 // A step of a handshake does not mean that they know us already.
-                if !step {
-                    client.live().peer(id).unknown = false;
-                }
+                client.answers(id, !step);
                 if outbox::finish(client, seq, sent, At::Person).is_ok() {
                     return;
                 }
@@ -792,7 +823,10 @@ async fn deliver(client: &Client, id: u32, seq: u64) {
             // They do not know us any more: deleted us or lost their database.
             Some(Ok(_)) => {
                 pause = REFUSED;
-                client.live().peer(id).unknown = true;
+                if !std::mem::replace(&mut client.live().peer(id).unknown, true) {
+                    // A reason to go to them, and `listen` may be asleep for half an hour.
+                    client.wake.notify_waiters();
+                }
             }
             // They are there but hung up: the disk may be full. We come back at an even pace,
             // growing pauses are for those who are away.
@@ -834,6 +868,7 @@ async fn deliver(client: &Client, id: u32, seq: u64) {
                     let mut live = client.live();
                     let peer = live.peer(id);
                     (peer.unknown, peer.fails) = (true, peer.fails.max(1));
+                    client.wake.notify_waiters();
                 }
                 // They may still look into another one of ours, whichever was asked first this time.
                 let other = book.own_for(&route).is_some_and(|b| b.at != to.at);
@@ -928,9 +963,22 @@ async fn listen(client: &Client, id: u32) {
     let mut held = false;
     // While we were apart, they could have left letters in their mailbox.
     let mut apart = true;
+    // Broken off together with the network, a look counts for nothing.
+    let cut = AtomicBool::new(false);
+    let glance = async |route: Route| {
+        let (alone, mut state) = (client.alone(), client.net.state());
+        let ready = *state.borrow_and_update() == State::Ready;
+        let found = check_mailbox(client, id, route).await;
+        // It may be back already.
+        let gone = !alone && (!ready || state.has_changed().unwrap_or(true));
+        cut.fetch_or(gone || alone != client.alone(), Ordering::Relaxed);
+        found
+    };
     // It goes on beside our polls: a mailbox that does not answer must not hold up what they give us themselves.
     let mut look = None;
-    let mut look_at = Instant::now();
+    let (mut look_at, mut was_deaf) = (Instant::now(), false);
+    // There is a reason to visit a contact from a group, and no visit has succeeded since it appeared.
+    let (mut needed, mut owed, mut unsure) = ([false; 3], false, false);
     // What we knew about it is lost with a restart. With letters waiting we ask once; the answer puts it right.
     client.live().peer(id).unknown = true;
     loop {
@@ -950,53 +998,97 @@ async fn listen(client: &Client, id: u32) {
             let first = held && book.main < route.place.service;
             // I was polling, and their poll has already ended: there is nobody to yield to, they are waiting for me.
             let yields = if held { peer.polls > 0 && !first } else { peer.visiting() };
-            (peer.visiting(), if yields { peer.expected() } else { peer.pause() })
+            // Whoever has no service cannot be called: a letter of theirs says for a moment longer that they are here.
+            let called = route.place.service.is_some();
+            let pause = if called { peer.pause() } else { peer.pause().max(peer.fresh()) };
+            (peer.visiting(), if yields { peer.expected() } else { pause })
         };
         // Without a service of our own letters come to the mailbox, and there is no point in polling everyone.
-        let lost = {
+        let (deaf, lost) = {
             let mut live = client.live();
+            // Letters do not come to our own mailbox now, but they can still be asked for.
+            let deaf = live.mailbox == Some(false);
             // Only while there is something to give: whoever has removed us is not asked for ever.
-            live.peer(id).unknown && outbox::expects(&live, id)
-                // Letters do not come to our own mailbox now, but they can still be asked for.
-                || live.mailbox == Some(false)
+            (deaf, live.peer(id).unknown && outbox::expects(&live, id))
         };
-        let wanted = !route.invited && (route.joining || route.unproven || lost || book.direct);
-        let online = client.connected() || client.alone();
-        // A contact only from a group: when they appear online we visit them once, and after that letters are carried as usual.
-        // If a call to us fails, the letter stays in their mailbox: we look there from time to time.
-        apart |= route.quiet && route.place.mailbox.is_some() && look_at <= Instant::now();
-        // One letter was taken, more may be left.
+        let needs = [route.unproven, deaf, lost].map(|need| need && route.quiet);
+        let lost = deaf || lost;
+        // Begun, a handshake goes on, and what was taken is confirmed, though the reason for the visit may be gone.
         let more = ack != [0; 8];
-        let met = route.quiet && !route.joining && !client.alone() && online && !apart && !more;
+        let begun = unsure || held && more;
+        let stays = route.joining || route.unproven || lost || book.direct;
+        let wanted = !route.invited && (stays || begun);
+        let online = client.connected() || client.alone();
+        if cut.swap(false, Ordering::Relaxed) {
+            (apart, look_at) = (true, Instant::now());
+        }
+        // A contact only from a group: when they appear online we visit them once, and after that letters are carried as usual.
+        // If a call to us fails, the letter stays in their mailbox: we look there from time to time. While our own one is
+        // silent, they have nowhere to put it.
+        let visited = route.quiet && (route.place.mailbox.is_some() || deaf && !book.direct);
+        if deaf && !was_deaf {
+            look_at = Instant::now();
+        }
+        was_deaf = deaf;
+        // One reason may begin while another goes on.
+        let anew = needs.iter().zip(needed).any(|(now, before)| *now && !before);
+        owed = needs.contains(&true) && (owed || anew);
+        needed = needs;
+        // Not while a look is under way: no other would begin, and we would call without a pause until it ends.
+        apart |= visited && look.is_none() && look_at <= Instant::now();
+        // One letter was taken, more may be left.
+        let rest = !apart && !owed && !unsure && !more;
+        let met = route.quiet && !route.joining && !client.alone() && online && rest;
         if !wanted || !online || met || !wait.is_zero() {
             held = false;
-            if !wanted || !online {
-                apart |= look.take().is_some();
+            if (!wanted || !online) && look.take().is_some() {
+                // Given up half-way, it counts for nothing.
+                (apart, look_at) = (true, Instant::now());
             }
             if online && wanted && visiting && std::mem::take(&mut apart) {
                 look_at = again(glances(&book, &route));
-                meanwhile(client, id, check_mailbox(client, id, route)).await;
+                // One that is under way goes on: left alone, it would keep its place among the calls.
+                let now = look.take().unwrap_or_else(|| Box::pin(glance(route)));
+                if meanwhile(client, id, now).await {
+                    look_at = again(client.options.pause);
+                }
                 continue;
             }
             apart |= !visiting && !met;
             let wait = if wait.is_zero() { MAX_PAUSE } else { wait };
+            let mut soon = MAX_PAUSE;
+            // Their mailbox has a time of its own: the calls may have pauses as long as that. Before a call that is near it does
+            // not go alone: when the network comes up, all of them would stand in front of the polls of friends.
+            if wait > client.options.pause * 2 && online && wanted && visited && look.is_none() {
+                if look_at <= Instant::now() {
+                    look_at = again(glances(&book, &route));
+                    look = Some(Box::pin(glance(route)));
+                } else {
+                    soon = look_at.saturating_duration_since(Instant::now());
+                }
+            }
             // A visit ends silently: come back in time to take the mark off the screen.
-            let glance = look_at.saturating_duration_since(Instant::now());
-            let glance = if met && route.place.mailbox.is_some() { glance } else { MAX_PAUSE };
             tokio::select! {
-                () = client.rest(woken, wait.min(fades).min(glance)) => {}
+                () = client.rest(woken, wait.min(fades).min(soon)) => {}
                 // Not given up half-way: it would begin anew with every call.
-                Some(_) = OptionFuture::from(look.as_mut()), if look.is_some() => look = None,
+                Some(found) = OptionFuture::from(look.as_mut()), if look.is_some() => {
+                    look = None;
+                    if found {
+                        look_at = again(client.options.pause);
+                    }
+                }
             }
             continue;
         }
-        if apart && look.is_none() {
-            look = Some(Box::pin(check_mailbox(client, id, route.clone())));
+        // A call that fails is tried again soon, and with every try the mailboxes of a big group would be visited.
+        let due = !route.quiet || route.joining || look_at <= Instant::now();
+        if apart && due && look.is_none() {
+            look = Some(Box::pin(glance(route.clone())));
             look_at = again(glances(&book, &route));
         }
         let (mut found, mut made) = (false, client.sets_out());
         let work = async {
-            let call = call(client, id, &route, &mut ack, &mut way, &mut made.1);
+            let call = call(client, id, &route, stays, &mut ack, &mut way, &mut made.1);
             tokio::pin!(call);
             loop {
                 tokio::select! {
@@ -1018,15 +1110,31 @@ async fn listen(client: &Client, id: u32) {
             client.emit(Event::Contacts);
         }
         apart = !held;
+        // Back from a copy they know us only by a handshake. They may have no way to us, so it goes on only here, and its
+        // next step may not be there yet.
+        unsure = held && route.quiet && client.live().peer(id).unknown;
+        if unsure && ack == [0; 8] {
+            client.live().peer(id).next = Some(again(client.options.pause));
+        }
+        owed &= !held;
+        if held && !unsure {
+            // Refused from now on, a letter is a new reason.
+            needed[2] = false;
+        }
+        if !held && let Some(look) = look.take() {
+            found = meanwhile(client, id, look).await;
+        }
+        // Where one letter lay, the next one will lie soon.
+        let next = again(client.options.pause);
+        if found {
+            look_at = next;
+        }
         if !held {
-            if let Some(look) = look.take() {
-                found = meanwhile(client, id, look).await;
-            }
             let mut live = client.live();
             let peer = live.peer(id);
             if found && !peer.answered() {
-                // A handshake goes on through the mailbox: the next step will be there soon.
-                (peer.fails, peer.next) = (1, Some(again(client.options.pause)));
+                // A handshake goes on through the mailbox.
+                (peer.fails, peer.next) = (1, Some(next));
             }
         // A letter came, there may be more: the next poll will manage to go out within the same meeting.
         } else if client.alone() && ack == [0; 8] {
@@ -1065,11 +1173,12 @@ impl Drop for Asking<'_> {
 }
 
 /// One poll of a contact's service. `false` means they did not answer or do not know us. `made` is the last sign of theirs in
-/// it: what goes wrong afterwards is a failure.
+/// it: what goes wrong afterwards is a failure. Without `stays` nothing more is waited for there.
 async fn call(
     client: &Client,
     id: u32,
     route: &Route,
+    stays: bool,
     ack: &mut RecordId,
     way: &mut usize,
     made: &mut Instant,
@@ -1077,13 +1186,13 @@ async fn call(
     let Some(at) = route.place.service else { return false };
     // A handshake is asked for again and again, so each time we stay: otherwise it would be a loop without a pause.
     let alone = client.alone();
-    // After a failure or a refusal first a short question: that they pick up says nothing yet.
+    // At first, and after a failure or a refusal, a short question: that they pick up says nothing yet.
     let doubt = {
         let mut live = client.live();
         let peer = live.peer(id);
-        peer.fails > 0 || peer.refused > 0
+        peer.fails > 0 || peer.refused > 0 || peer.tried.is_none()
     };
-    let short = alone || doubt || route.quiet && !route.joining;
+    let short = alone || doubt || !stays || route.quiet && !route.joining;
     let wait = if short { 0 } else { wait() };
     // The queue does not change on both sides at once: which of the two the other side knows, they will tell. And if they were
     // restored from a backup, they know neither and wait in the last one.
@@ -1128,22 +1237,23 @@ async fn call(
                 {
                     return false;
                 }
-                client.reached(id);
+                client.answers(id, session);
                 *made = Instant::now();
-                {
-                    let mut live = client.live();
-                    let peer = live.peer(id);
-                    peer.refused = 0;
-                    peer.unknown &= !session;
+                client.live().peer(id).refused = 0;
+                if !session && !route.recv.is_empty() {
+                    // They picked up, and no queue of our letters is known there.
+                    client.live().peer(id).unknown = true;
                 }
-                *ack = [0; 8];
+                let before = std::mem::take(ack);
                 if !matches!(reply, Response::Record(_)) {
                     // The queue of a handshake may be known and stay empty for ever: letters come to the first one.
                     *way = 0;
                 }
                 if let Response::Record(data) = reply {
                     *ack = record_id(&data);
-                } else if hasty(asked, wait) {
+                }
+                // The same letter again: what we have confirmed does not reach their disk.
+                if *ack == before && before != [0; 8] || *ack == [0; 8] && hasty(asked, wait) {
                     client.live().peer(id).next = Some(again(client.options.pause));
                 }
                 return true;
@@ -1180,7 +1290,12 @@ async fn check_mailbox(client: &Client, id: u32, route: Route) -> bool {
             if inbox::receive(client, id, &data).is_err() {
                 return found;
             }
-            (ack, found) = (record_id(&data), true);
+            let before = std::mem::replace(&mut ack, record_id(&data));
+            found = true;
+            // It gives the same again and again.
+            if ack == before {
+                break;
+            }
         }
     }
     if route.place.service.is_none() {
@@ -1373,7 +1488,10 @@ mod tests {
             let end = now + common(now);
             assert!(end > now && end % PERIOD <= SPREAD, "{now}");
         }
-        assert!((SHORT..PERIOD + SHORT).contains(&wait().into()));
+        assert!((SHORT..PERIOD + SHORT + SPREAD).contains(&wait().into()));
+        // Nobody goes to them while the longest of these questions may still be open.
+        let asked = Peer { polls: 1, ..Peer::default() };
+        assert!(asked.expected() >= Duration::from_secs(PERIOD + SHORT - 1 + SPREAD));
         let long = again(MAX_PAUSE).duration_since(Instant::now()).as_secs();
         assert!((now_ms() / 1000 + long + 1) % PERIOD <= SPREAD + 2, "with those who are here");
         let short = again(Duration::from_secs(10)).duration_since(Instant::now());
@@ -1430,7 +1548,9 @@ mod tests {
         let (_dir, a, _b) = friends("way");
         let (_, route) = route(&a, 1).unwrap();
         let (mut ack, mut way) = ([0; 8], 0);
-        assert!(!call(&a, 1, &route, &mut ack, &mut way, &mut Instant::now()).await && way == 0);
+        assert!(
+            !call(&a, 1, &route, true, &mut ack, &mut way, &mut Instant::now()).await && way == 0
+        );
     }
 
     /// Known only through a group and visiting us: their mailbox is looked into once, not without a pause.
@@ -1535,6 +1655,33 @@ mod tests {
             tokio::time::sleep(Duration::from_millis(500)).await;
             let busy = |c: &Client| c.live().peer(1).polls > 0 || c.live().peer(1).calling;
             assert!(!busy(&a) && !busy(&b));
+            // They may not know where we are: a reason to come once more, and it is not forgotten while they are with us.
+            change(&a, |c| c.told = u32::MAX);
+            a.reread();
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            let before = a.live().peer(1).tried;
+            a.live().peer(1).came(false);
+            change(&a, |c| c.told = 0);
+            a.reread();
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            assert_eq!(a.live().peer(1).tried, before);
+            (a.live().peer(1).polls, a.live().peer(1).seen) = (0, None);
+            a.wake.notify_waiters();
+            wait("another visit", &|| a.live().peer(1).tried != before && met(&a)).await;
+            wait("the end of it", &|| !busy(&a)).await;
+            // Another reason while the first is there still: letters do not come to our own mailbox any more.
+            let before = a.live().peer(1).tried;
+            let visited = || {
+                // The program knows that we have no mailbox, and says so again and again.
+                let silent = a.live().mailbox.replace(false);
+                if silent.is_none() {
+                    a.wake.notify_waiters();
+                }
+                a.live().peer(1).tried != before && met(&a)
+            };
+            wait("one more visit", &visited).await;
+            wait("the end of this one", &|| !busy(&a)).await;
+            a.live().mailbox = None;
             // Wrote in private: the contact became an ordinary one, and a poll appeared.
             assert!(
                 a.send_text(1, "привет").is_err(),
@@ -1801,6 +1948,10 @@ mod tests {
 
     /// Whoever comes to `at` finds `meets`, and then a mailbox that takes everything or, if not `kind`, hangs up.
     async fn fake(dir: &std::path::Path, at: &Onion, kind: bool, meets: impl Fn()) {
+        gives(dir, at, kind.then_some(Response::Empty), meets).await;
+    }
+
+    async fn gives(dir: &std::path::Path, at: &Onion, what: Option<Response>, meets: impl Fn()) {
         let door = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let name: String = at.iter().map(|b| format!("{b:02x}")).collect();
         std::fs::write(dir.join("net").join(name), door.local_addr().unwrap().port().to_string())
@@ -1809,8 +1960,8 @@ mod tests {
             let mut stream: msgr_net::net::Stream = Box::new(door.accept().await.unwrap().0);
             let request = link::read(&mut stream).await.unwrap();
             meets();
-            if kind {
-                let raw = Response::Empty.encode(request.reply_size()).unwrap();
+            if let Some(what) = &what {
+                let raw = what.encode(request.reply_size()).unwrap();
                 link::answer(&mut stream, &raw).await.unwrap();
             }
         }
@@ -2012,6 +2163,390 @@ mod tests {
         assert!(!a.live().peer(1).calling, "whoever is not asked is not here");
     }
 
+    /// Whoever gives the same letter again and again would keep our radio awake.
+    #[tokio::test]
+    async fn the_same_letter_again_is_a_reason_for_a_pause() {
+        let (dir, a, _b) = friends("same-again");
+        let at = [7; 32];
+        change(&a, |c| {
+            (c.place.service, c.place.number) = (Some(at), c.place.number + 1);
+            c.place.mailbox = Some(MailTo { at, ticket: Zeroizing::new([1; 48]) });
+        });
+        a.reread();
+        let asked = std::cell::Cell::new(0);
+        let meets = || asked.set(asked.get() + 1);
+        let what = Some(Response::Record(vec![9; msgr_net::store::ENVELOPE]));
+        let check = async {
+            a.net.state().wait_for(|s| *s == State::Ready).await.unwrap();
+            let way = || route(&a, 1).unwrap().1;
+            let queues = way().recv.len() + way().late.len() + way().knock.iter().count();
+            assert!(check_mailbox(&a, 1, way()).await);
+            assert_eq!(asked.get(), 2 * queues);
+            let (mut ack, mut turn, mut made) = ([0; 8], 0, Instant::now());
+            for waits in [false, true] {
+                assert!(call(&a, 1, &way(), false, &mut ack, &mut turn, &mut made).await);
+                assert_eq!(a.live().peer(1).next.is_some(), waits);
+            }
+        };
+        tokio::select! {
+            () = a.net.run() => panic!(),
+            () = gives(&dir.0, &at, what, meets) => panic!(),
+            done = tokio::time::timeout(Duration::from_secs(20), check) => done.unwrap(),
+        }
+    }
+
+    /// A piece that was on its way when its file was taken back may land after the order to clear it away.
+    #[tokio::test]
+    async fn a_file_taken_back_in_the_middle_is_cleared_away_twice() {
+        for (name, left) in [("cleared-twice", vec![0]), ("cleared-whole", vec![])] {
+            cleared_twice(name, left).await;
+        }
+    }
+
+    async fn cleared_twice(name: &str, left: Vec<u16>) {
+        let (dir, a, _b) = friends(name);
+        let theirs = [5; 32];
+        let mailbox = MailTo { at: theirs, ticket: Zeroizing::new([1; 48]) };
+        change(&a, |c| {
+            (c.place.service, c.place.number) = (None, c.place.number + 1);
+            c.place.mailbox = Some(mailbox.clone());
+        });
+        a.reread();
+        a.send_media(1, vec![1; 100], m::Kind::Photo { width: 1, height: 1 }).unwrap();
+        let (key, u) = a.db.scan::<m::Upload>(&m::uploads()).unwrap().remove(0);
+        a.db.write(|t| t.put(&key, &m::Upload { round: 1, left, next_ms: u64::MAX, ..u })).unwrap();
+        let (asked, told) = (std::cell::Cell::new(0), tokio::sync::Notify::new());
+        let check = async {
+            a.net.state().wait_for(|s| *s == State::Ready).await.unwrap();
+            // The first time it cannot be written: the file is still needed, and there are not four orders in the end.
+            a.db.full.store(true, Ordering::Relaxed);
+            a.remove_contact(1).unwrap_err();
+            a.db.full.store(false, Ordering::Relaxed);
+            tokio::time::sleep(a.options.pause * 2).await;
+            assert_eq!(asked.get(), 0);
+            a.remove_contact(1).unwrap();
+            // Calls to those who are away do not hold it up.
+            let _busy = a.dials.acquire_many(crate::client::DIALS as u32).await.unwrap();
+            told.notified().await;
+            let first = Instant::now();
+            told.notified().await;
+            assert!(first.elapsed() > a.options.pause * 3, "{:?}", first.elapsed());
+            tokio::time::sleep(a.options.pause * 8).await;
+            assert_eq!(asked.get(), 2);
+            // One that has just been silent is not called for that.
+            let rests = (1, Instant::now() + Duration::from_secs(60));
+            a.live().mail.insert(theirs, rests);
+            let boxes = vec![(To::mailbox(1, &mailbox).unwrap(), true)];
+            let (key, at, again) = ([9; 32].into(), Instant::now(), false);
+            a.live().drops.push(crate::client::Unwanted { boxes, key, at, again });
+            a.wake.notify_waiters();
+            tokio::time::sleep(a.options.pause * 8).await;
+            assert!(asked.get() == 2 && a.live().drops.is_empty());
+        };
+        tokio::select! {
+            () = a.net.run() => panic!(),
+            () = crate::attachments::run(&a) => panic!(),
+            () = fake(&dir.0, &theirs, true, || {
+                asked.set(asked.get() + 1);
+                told.notify_one();
+            }) => panic!(),
+            done = tokio::time::timeout(Duration::from_secs(20), check) => done.unwrap(),
+        }
+    }
+
+    /// Somebody from a group is back from a copy and knows us only by the handshake. Nothing has come from there yet, and we go
+    /// on asking, but not without a pause.
+    #[tokio::test]
+    async fn whoever_is_back_from_a_copy_is_asked_until_they_know_us() {
+        let (dir, a, _b) = friends("back-in-group");
+        let person = [1; 32];
+        a.send_text(1, "лежит в ящике").unwrap();
+        let seq = *a.live().outbox.keys().next().unwrap();
+        let far = now_ms() + 3_600_000;
+        // They were away, and the letter has gone into a mailbox: into ours or not.
+        let stored = |ours| {
+            let mut live = a.live();
+            live.peer(1).fails = 1;
+            let item = live.outbox.get_mut(&seq).unwrap();
+            (item.next_ms, item.ours) = (far, ours);
+        };
+        let next = || a.live().outbox[&seq].next_ms;
+        change(&a, |c| {
+            c.hidden = true;
+            (c.place.service, c.place.number) = (Some(person), c.place.number + 1);
+        });
+        // Without a service of our own there are no calls but for a reason.
+        let only_mailbox = |t: &mut Tx<'_>| {
+            let mut s: Settings = t.get(m::SETTINGS)?.unwrap();
+            let pass = Zeroizing::new([1; 48]);
+            (s.direct, s.mailbox) = (false, Some(Mailbox { at: [3; 32], pass }));
+            t.put(m::SETTINGS, &s)
+        };
+        a.db.write::<_, DbError>(only_mailbox).unwrap();
+        a.reread();
+        let asked = std::cell::Cell::new(0);
+        let service = async {
+            let door = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let name: String = person.iter().map(|b| format!("{b:02x}")).collect();
+            let port = door.local_addr().unwrap().port();
+            std::fs::write(dir.0.join("net").join(name), port.to_string()).unwrap();
+            loop {
+                let mut stream: msgr_net::net::Stream = Box::new(door.accept().await.unwrap().0);
+                let request = link::read(&mut stream).await.unwrap();
+                asked.set(asked.get() + 1);
+                // At first they know us. Then the queue of letters is not known, the one of the handshake is, and lies empty.
+                let reply = if asked.get() > 1 && asked.get() % 2 == 0 {
+                    Response::Refused
+                } else {
+                    Response::Empty
+                };
+                let raw = reply.encode(request.reply_size()).unwrap();
+                link::answer(&mut stream, &raw).await.unwrap();
+            }
+        };
+        let check = async {
+            a.net.state().wait_for(|s| *s == State::Ready).await.unwrap();
+            let away = async {
+                tokio::time::sleep(Duration::from_millis(500)).await;
+                assert_eq!(asked.get(), 1, "one visit is enough");
+                // A reason to go there again.
+                stored(true);
+                a.live().mailbox = Some(false);
+                a.wake.notify_waiters();
+                tokio::time::sleep(Duration::from_secs(2)).await;
+                assert!(next() == far && a.live().peer(1).fails == 0);
+                // The reason for the visits is gone, and nothing waits for them: what they have begun goes on.
+                let kept = std::mem::take(&mut a.live().outbox);
+                a.live().mailbox = None;
+                a.wake.notify_waiters();
+                let before = asked.get();
+                tokio::time::sleep(Duration::from_secs(1)).await;
+                assert!(asked.get() > before + 4, "{} and no more", asked.get() - before);
+                a.live().outbox = kept;
+            };
+            tokio::select! {
+                () = listen(&a, 1) => panic!(),
+                () = away => {}
+            }
+            // Our queue is changing: they refuse the new one and answer on the former. That is an ordinary answer.
+            let mut route = route(&a, 1).ok().unwrap().1;
+            route.recv.extend(route.recv.clone());
+            asked.set(asked.get() | 1);
+            stored(false);
+            assert!(call(&a, 1, &route, true, &mut [0; 8], &mut 0, &mut Instant::now()).await);
+            assert!(next() < far, "it waits for hours though they are here");
+        };
+        tokio::select! {
+            () = a.net.run() => panic!(),
+            () = service => panic!(),
+            () = check => {}
+        }
+        // A pause is 50 ms here.
+        assert!((7..200).contains(&asked.get()), "{} requests", asked.get());
+    }
+
+    /// The first question after a start is short: only the answer says that they know us, and letters may be waiting for
+    /// that. One that only confirms what was taken is short too: without a service of our own the rest goes to our mailbox.
+    #[tokio::test]
+    async fn nobody_waits_for_minutes_without_need() {
+        for (name, direct) in [("with-service", true), ("only-mailbox", false)] {
+            let (dir, a, _b) = friends(name);
+            let person = [1; 32];
+            a.send_text(1, "ждёт").unwrap();
+            change(&a, |c| {
+                (c.place.service, c.place.number) = (Some(person), c.place.number + 1);
+            });
+            let write = |t: &mut Tx<'_>| {
+                let mut s: Settings = t.get(m::SETTINGS)?.unwrap();
+                let pass = Zeroizing::new([1; 48]);
+                (s.direct, s.mailbox) = (direct, Some(Mailbox { at: [3; 32], pass }));
+                t.put(m::SETTINGS, &s)
+            };
+            a.db.write::<_, DbError>(write).unwrap();
+            a.reread();
+            let waits = std::cell::RefCell::new(Vec::new());
+            let service = async {
+                let door = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+                let name: String = person.iter().map(|b| format!("{b:02x}")).collect();
+                let port = door.local_addr().unwrap().port();
+                std::fs::write(dir.0.join("net").join(name), port.to_string()).unwrap();
+                loop {
+                    let mut stream: msgr_net::net::Stream =
+                        Box::new(door.accept().await.unwrap().0);
+                    let request = link::read(&mut stream).await.unwrap();
+                    let Request::Poll { wait, .. } = request else { panic!() };
+                    waits.borrow_mut().push(wait);
+                    let first = waits.borrow().len() == 1;
+                    let reply = if first {
+                        Response::Record(vec![7; msgr_net::store::ENVELOPE])
+                    } else {
+                        Response::Empty
+                    };
+                    let raw = reply.encode(request.reply_size()).unwrap();
+                    link::answer(&mut stream, &raw).await.unwrap();
+                }
+            };
+            let check = async {
+                a.net.state().wait_for(|s| *s == State::Ready).await.unwrap();
+                let _ = tokio::time::timeout(Duration::from_secs(1), listen(&a, 1)).await;
+            };
+            tokio::select! {
+                () = a.net.run() => panic!(),
+                () = service => panic!(),
+                () = check => {}
+            }
+            let waits = waits.borrow();
+            assert_eq!(waits[0], 0, "{name}");
+            assert!(if direct { waits[1] > 0 } else { waits[1..] == [0] }, "{name}: {waits:?}");
+        }
+    }
+
+    #[test]
+    fn two_questions_at_the_same_moment_mean_the_same_end() {
+        for now in PERIOD..PERIOD * 2 {
+            let all: Vec<_> = (0..20).map(|_| u64::from(stay(now))).collect();
+            let least = all.iter().min().unwrap();
+            assert!(
+                all.iter().all(|wait| *wait >= SHORT && wait - least <= SPREAD),
+                "{now}: {all:?}"
+            );
+        }
+    }
+
+    /// Whoever lives by a mailbox alone cannot be called. Their letter says that they are here, and that holds for a moment.
+    #[tokio::test]
+    async fn who_has_no_service_is_here_after_a_letter() {
+        let (_dir, a, _b) = friends("no-service");
+        change(&a, |c| {
+            (c.place.service, c.place.number) = (None, c.place.number + 1);
+        });
+        a.reread();
+        let check = async {
+            a.net.state().wait_for(|s| *s == State::Ready).await.unwrap();
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            assert!(!a.live().peer(1).online());
+            a.known(1);
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            assert!(a.live().peer(1).online());
+        };
+        let here = async {
+            a.net.state().wait_for(|s| *s == State::Ready).await.unwrap();
+            listen(&a, 1).await;
+        };
+        tokio::select! {
+            () = a.net.run() => panic!(),
+            () = here => panic!(),
+            () = check => {}
+        }
+    }
+
+    /// Whoever is back from a copy says only that they are here. A step of the handshake goes to them soon, a letter stays in
+    /// its mailbox until they know us, however many signs of them come before.
+    #[test]
+    fn a_letter_waits_until_they_know_us() {
+        let (_dir, a, _b) = friends("known-again");
+        a.send_text(1, "письмо").unwrap();
+        a.send_text(1, "шаг").unwrap();
+        let [letter, step] = *a.live().outbox.keys().copied().collect::<Vec<_>>() else { panic!() };
+        let far = now_ms() + 3_600_000;
+        let away = |next| {
+            let mut live = a.live();
+            (live.peer(1).fails, live.peer(1).unknown) = (1, true);
+            live.outbox.values_mut().for_each(|i| i.next_ms = next);
+            live.outbox.get_mut(&step).unwrap().handshake = true;
+        };
+        let next = |seq| a.live().outbox[&seq].next_ms;
+        away(far);
+        a.reached(1);
+        a.reached(1);
+        assert!(next(letter) == far && next(step) < far && a.live().peer(1).unknown);
+        assert!(a.live().peer(1).refused > 0, "the next question is a short one");
+        a.known(1);
+        assert!(next(letter) < far && !a.live().peer(1).unknown);
+        assert_eq!(a.live().peer(1).refused, 0, "there is nothing to ask any more");
+        // They were not away since: there is nothing to hurry.
+        a.live().outbox.get_mut(&letter).unwrap().next_ms = far;
+        a.known(1);
+        assert_eq!(next(letter), far);
+        // Given up for the network: it waits only for people nearby.
+        away(u64::MAX);
+        a.known(1);
+        assert_eq!(next(letter), u64::MAX);
+    }
+
+    /// Our own mailbox falls silent while a look into theirs is under way: that is a reason for one more call, not for a rush.
+    #[tokio::test]
+    async fn a_long_look_does_not_make_us_call_without_end() {
+        let (dir, a, _b) = friends("long-look");
+        let (person, slow) = ([1; 32], [2; 32]);
+        change(&a, |c| {
+            c.hidden = true;
+            (c.place.service, c.place.number) = (Some(person), c.place.number + 1);
+            c.place.mailbox = Some(MailTo { at: slow, ticket: Zeroizing::new([1; 48]) });
+        });
+        a.reread();
+        let (calls, ready) = (std::cell::Cell::new(0), tokio::sync::Notify::new());
+        let name: String = slow.iter().map(|b| format!("{b:02x}")).collect();
+        let door = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = door.local_addr().unwrap().port();
+        std::fs::write(dir.0.join("net").join(name), port.to_string()).unwrap();
+        let check = async {
+            a.net.state().wait_for(|s| *s == State::Ready).await.unwrap();
+            ready.notify_one();
+            // It takes the question and does not answer.
+            let _held = door.accept().await.unwrap();
+            while calls.get() == 0 || a.live().peer(1).calling {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+            a.live().mailbox = Some(false);
+            a.wake.notify_waiters();
+            tokio::time::sleep(Duration::from_secs(1)).await;
+            assert!((2..4).contains(&calls.get()), "{} calls", calls.get());
+        };
+        tokio::select! {
+            () = a.net.run() => panic!(),
+            () = fake(&dir.0, &person, true, || calls.set(calls.get() + 1)) => panic!(),
+            () = async { ready.notified().await; listen(&a, 1).await } => panic!(),
+            done = tokio::time::timeout(Duration::from_secs(20), check) => done.unwrap(),
+        }
+    }
+
+    /// A look that the network has broken off is none: it is repeated as soon as the network is back, not in half an hour.
+    #[tokio::test]
+    async fn a_look_broken_off_with_the_network_is_repeated() {
+        let (dir, a, _b) = friends("broken-look");
+        let (person, slow) = ([1; 32], [2; 32]);
+        change(&a, |c| {
+            c.hidden = true;
+            (c.place.service, c.place.number) = (Some(person), c.place.number + 1);
+            c.place.mailbox = Some(MailTo { at: slow, ticket: Zeroizing::new([1; 48]) });
+        });
+        a.reread();
+        let Net::Local(local) = &a.net else { panic!() };
+        let mut state = a.net.state();
+        let mut wait = async |now| _ = state.wait_for(|s| *s == now).await.unwrap();
+        let door = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let name: String = slow.iter().map(|b| format!("{b:02x}")).collect();
+        let port = door.local_addr().unwrap().port();
+        std::fs::write(dir.0.join("net").join(name), port.to_string()).unwrap();
+        let check = async {
+            // The service of the contact is not there, or it is and has been visited already.
+            for _ in 0..3 {
+                let mut stream: msgr_net::net::Stream = Box::new(door.accept().await.unwrap().0);
+                link::read(&mut stream).await.unwrap();
+                local.cut(true);
+                wait(State::Offline).await;
+                local.cut(false);
+                wait(State::Ready).await;
+            }
+        };
+        tokio::select! {
+            () = a.net.run() => panic!(),
+            () = async { tokio::join!(watch(&a), listen(&a, 1)); } => panic!(),
+            done = tokio::time::timeout(Duration::from_secs(60), check) => done.unwrap(),
+        }
+    }
+
     /// Somebody whose service opens and hangs up is not here, though their mailbox has not answered yet.
     #[tokio::test]
     async fn whoever_hangs_up_is_not_online() {
@@ -2152,7 +2687,8 @@ mod tests {
         };
         let first = pause(0);
         assert!(first <= a.options.pause * 2);
-        assert!(pause(6) >= a.options.pause * 31);
+        assert!(pause(1) <= a.options.pause * 2, "the refusal is this very failure");
+        assert!(pause(7) >= a.options.pause * 31);
         a.live().peer(1).came(true);
         assert!(pause(0) <= a.options.pause * 2, "it came by itself, so they know");
 

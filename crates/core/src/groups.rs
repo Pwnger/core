@@ -2,11 +2,13 @@
 //! list. The creator also introduces those who do not know each other.
 
 use std::collections::{HashMap, HashSet};
+use std::time::Duration;
 
 use msgr_net::crypto::{Bytes, Digest, h384, random};
 use zeroize::Zeroizing;
 
 use crate::attachments::{self, File};
+use crate::blocked;
 use crate::client::{
     Client, ClientError, Event, Mark, Result, clean_name, member_name, now_ms, now_secs, today,
 };
@@ -15,11 +17,9 @@ use crate::content::{
     group_id, leads, letter_tag, split_list, split_text, turn,
 };
 use crate::db::Tx;
-use crate::fading;
-use crate::files;
 use crate::handshake::Prekey;
 use crate::identity::Fingerprint;
-use crate::inbox::{self, After, expired};
+use crate::inbox::{self, After, PROOF_DAYS, expired};
 use crate::invite::Invite;
 use crate::model::{
     self as m, About, Body, Called, Contact, Corner, Draft, Group, Guest, Later, Message, Outgoing,
@@ -28,6 +28,7 @@ use crate::model::{
 use crate::outbox::{self, GIVE_UP_MS, cancel, kind};
 use crate::reactions;
 use crate::shelf::Shelf;
+use crate::{fading, files};
 
 /// Group invitations from one person that we have not answered yet.
 const MAX_INVITES: usize = 8;
@@ -83,23 +84,33 @@ pub struct MemberView {
     /// `None` until the acquaintance through the leader has happened.
     pub contact: Option<u32>,
     pub verified: bool,
+    /// Nothing from them is shown.
+    pub blocked: bool,
 }
 
 fn hex(peer: &Fingerprint) -> String {
     peer.iter().take(3).map(|b| format!("{b:02x}")).collect()
 }
 
-/// The contact through which we write to this person. There can be two: they restored from the seed.
+/// The contact through which we write to this person. There can be two: they restored from the seed, or from a copy that does not
+/// know the later one.
 fn partner<'a>(all: &'a [Contact], peer: &Fingerprint) -> Option<&'a Contact> {
     let ours = |c: &&Contact| c.peer == Some(*peer) && matches!(c.stage, Stage::Active);
-    all.iter().filter(ours).max_by_key(|c| c.id)
+    all.iter().filter(ours).max_by_key(|c| (c.made, c.id))
+}
+
+/// A second number that only a group needs, back from a copy and not working yet, while another one works. To begin anew would
+/// throw away the session they may hold for the last one.
+pub(crate) fn spare(all: &[Contact], c: &Contact) -> bool {
+    let works = matches!(c.stage, Stage::Active);
+    !works && c.hidden && c.restored && c.peer.is_some_and(|p| partner(all, &p).is_some())
 }
 
 /// The same or, if there is none, the one whose session begins anew after a return from a backup: letters wait
 /// for it in the queue.
 fn reachable<'a>(all: &'a [Contact], peer: &Fingerprint) -> Option<&'a Contact> {
     let back = |c: &&Contact| c.restored && c.peer == Some(*peer);
-    partner(all, peer).or_else(|| all.iter().filter(back).max_by_key(|c| c.id))
+    partner(all, peer).or_else(|| all.iter().filter(back).max_by_key(|c| (c.made, c.id)))
 }
 
 pub(crate) fn everyone(t: &Tx<'_>) -> Result<Vec<Contact>> {
@@ -131,10 +142,12 @@ impl Client {
     pub fn groups(&self) -> Result<Vec<GroupView>> {
         let me = self.fingerprint();
         // At one moment: a hidden group that comes or is being deleted right now must not be found without its mark.
-        let (corners, contacts, groups) = self.db.view(|v| {
+        let (corners, contacts, groups, blocked) = self.db.view(|v| {
             let contacts = v.scan::<Contact>(&m::contacts())?;
-            Ok((v.scan(&m::corners())?, contacts, v.scan::<Group>(&m::groups())?))
+            let blocked: Option<Vec<Fingerprint>> = v.get(m::BLOCKED)?;
+            Ok((v.scan(&m::corners())?, contacts, v.scan::<Group>(&m::groups())?, blocked))
         })?;
+        let blocked = blocked.unwrap_or_default();
         let shelf = self.shelf_of(corners);
         let contacts: Vec<_> = contacts.into_iter().map(|(_, c)| c).collect();
         let groups = groups.into_iter().map(|(_, g)| g);
@@ -153,7 +166,7 @@ impl Client {
             let active = |c: &&Contact| matches!(c.stage, Stage::Active);
             let open = || {
                 let known = shown(&peer).filter(|c| active(c) || c.restored);
-                known.max_by_key(|c| (active(c), c.id))
+                known.max_by_key(|c| (active(c), c.made, c.id))
             };
             let c = reachable(contacts, &peer).filter(|c| !shelf.veiled(c.id)).or_else(open);
             MemberView {
@@ -164,6 +177,7 @@ impl Client {
                 me: peer == me,
                 contact: c.map(|c| c.id),
                 verified: c.is_some_and(|c| c.verified),
+                blocked: blocked.contains(&peer),
             }
         };
         let view = |g: Group| GroupView {
@@ -262,6 +276,7 @@ impl Client {
         self.shown(contact)?;
         self.change_group(group, |t, g, after| {
             self.leading(g)?;
+            blocked::stop(t, contact)?;
             let epoch = g.epoch;
             // The invitation to somebody restored from a copy waits for them like any letter.
             let c = Contact::load(t, contact)?
@@ -391,6 +406,7 @@ impl Client {
         }
         // Nobody is left to get the list, so there is nothing to confirm.
         (g.standing, g.unsure) = (Standing::Out, false);
+        g.coming.clear();
         Ok(())
     }
 
@@ -548,6 +564,9 @@ pub(crate) fn overtake(t: &mut Tx<'_>, me: &Fingerprint) -> Result<()> {
     Ok(())
 }
 
+/// In place of the list they have confirmed last: they are being asked anew, see `spread`.
+const ASKED: u32 = u32::MAX;
+
 /// A member has come back from a copy or as a new contact: their list may be old, and the group itself may be
 /// unknown to them. Whoever is in it already just agrees once more.
 pub(crate) fn remind_again(
@@ -557,6 +576,11 @@ pub(crate) fn remind_again(
     after: &mut After,
 ) -> Result<()> {
     let me = client.fingerprint();
+    // Their first letter came late, and a session made after this one is in use.
+    let contacts = everyone(t)?;
+    if c.peer.and_then(|p| partner(&contacts, &p)).is_some_and(|used| used.id != c.id) {
+        return Ok(());
+    }
     for mut g in all(t)?.into_iter().filter(|g| g.leader == me) {
         let over = !ours(&g);
         let Some(guest) = g.guests.iter_mut().find(|x| Some(x.peer) == c.peer) else { continue };
@@ -565,14 +589,44 @@ pub(crate) fn remind_again(
             remind(client, t, c, &g)?;
             continue;
         }
-        (guest.sent, guest.told) = (0, 0);
+        // The list waits for their answer: one that comes before it is thrown away there and still confirmed.
+        (guest.sent, guest.told) = (0, ASKED);
         let seat = guest.seat;
         g.save(t)?;
-        // One that waits from before the copy they may have seen already, and nobody answers the same letter twice.
-        let invites =
-            |i: &Outgoing| i.chat == g.id && matches!(about(i), Some(Affair::Invite { .. }));
-        after.gone.extend(cancel(client, t, c.id, invites)?);
+        // One that waits from before the copy they may have seen already, and nobody answers the same letter twice. Under
+        // their former number too: from there it would only move to this one.
+        let old = |i: &Outgoing| {
+            let invites = matches!(about(i), Some(Affair::Invite { .. }));
+            i.chat == g.id && (invites || kind(i) == Some(ROSTER))
+        };
+        for number in numbers(t, c.id)? {
+            after.gone.extend(cancel(client, t, number.id, old)?);
+        }
         say(client, t, c.id, &g, Affair::Invite { seat, name: g.name.clone() })?;
+    }
+    Ok(())
+}
+
+/// The question to a member who has come back has run out on its way. It goes again without a time limit, as the list does:
+/// their program may not know the group any more.
+pub(crate) fn ask_on(client: &Client, t: &mut Tx<'_>, item: &Outgoing) -> Result<()> {
+    let Some((group, Affair::Invite { .. })) = affair_of(item) else { return Ok(()) };
+    let (Some(g), Some(c)) = (find(t, &group)?, Contact::load(t, item.contact)?) else {
+        return Ok(());
+    };
+    // Or those who are about to be let in.
+    let inside = |x: &Guest| matches!(x.standing, Standing::Member | Standing::Agreed);
+    let asked = |x: &&Guest| Some(x.peer) == c.peer && inside(x) && x.told == ASKED;
+    // Through their last number only, and once: another question may be on its way already.
+    let contacts = everyone(t)?;
+    let here = |x: &Guest| partner(&contacts, &x.peer).is_some_and(|p| p.id == c.id);
+    let asks = |a: &Affair| matches!(a, Affair::Invite { .. });
+    if let Some(guest) = g.guests.iter().find(asked).filter(|_| ours(&g))
+        && here(guest)
+        && !said(client, t, c.id, &g.group, asks)?
+    {
+        let invite = Affair::Invite { seat: guest.seat, name: g.name.clone() };
+        say(client, t, c.id, &g, invite)?;
     }
     Ok(())
 }
@@ -846,8 +900,11 @@ pub(crate) fn send(
     let mut msg = Message::new(seq, mark.time_ms, body, Some((parts * u16::from(people), people)));
     (msg.id, msg.tag, msg.story) = (mark.id, letter_tag(&me, &mark.id), story);
     msg.reply = match to.map(|to| reactions::target(t, chat, to)).transpose() {
-        // A file may take long to prepare. The letter it answers is gone meanwhile: no reason to lose the file.
-        Err(ClientError::NotFound) if matches!(msg.body, Body::Media { .. }) => None,
+        // A file may take long to prepare, and a list to write. The letter it answers is gone meanwhile: no reason to lose
+        // them.
+        Err(ClientError::NotFound) if matches!(msg.body, Body::Media { .. } | Body::List(_)) => {
+            None
+        }
         found => found?,
     };
     fading::keep(t, chat, &msg, 0)?;
@@ -898,12 +955,15 @@ pub(crate) fn early(client: &Client, t: &Tx<'_>, c: &Contact, body: &Wire) -> Re
         // Until the leader has sent a list, the previous one means nothing after returning to the group.
         Wire::Group { epoch, .. } => {
             let known = c.peer.is_some_and(|p| g.member(&p).is_some());
-            // We lead it and came back from a copy made before they agreed: `hold` asks them again.
+            // We lead it and came back from a copy made before they agreed: `hold` asks them again, and then they may still
+            // wait for the next list.
             let guest = g.guests.iter().find(|x| Some(x.peer) == c.peer);
             // Agreed once more: the list we have is that of the former time.
             g.standing == Standing::Agreed
                 || (!known || g.standing != Standing::Member) && *epoch > g.epoch
-                || ours && guest.is_some_and(|x| x.standing == Standing::Invited)
+                || ours
+                    && guest
+                        .is_some_and(|x| matches!(x.standing, Standing::Invited | Standing::Agreed))
         }
         Wire::Affair(_, Affair::Introduce { peer, .. }) => {
             let from_leader = c.peer == Some(g.leader) && !ours;
@@ -915,10 +975,26 @@ pub(crate) fn early(client: &Client, t: &Tx<'_>, c: &Contact, body: &Wire) -> Re
 
 /// We do not acknowledge a held letter: if the list never comes, the sender will see that the letter was not read. We
 /// simply do not store the excess, it will be sent again.
-pub(crate) fn hold(client: &Client, t: &mut Tx<'_>, c: &Contact, content: &Content) -> Result<()> {
+pub(crate) fn hold(
+    client: &Client,
+    t: &mut Tx<'_>,
+    c: &mut Contact,
+    content: &Content,
+) -> Result<()> {
     let key = m::held_one(c.id, &t.name(&content.id)?);
+    if matches!(content.body, Wire::Group { .. }) && blocked::is(t, c.peer.as_ref())? {
+        // Kept, it would be shown if they are not blocked any more when the list comes. So would a repeat.
+        if let (Wire::Group { group, .. }, Some(peer)) = (&content.body, c.peer)
+            && let Some(g) = find(t, group)?
+        {
+            let who = m::who(g.id, Some(&t.name(&peer.0[..])?));
+            t.put(&m::seen(&who, &t.name(&content.id)?), &now_ms())?;
+        }
+        c.owe(content.id);
+        client.live().acks.insert(c.id);
+        c.save(t)?;
     // A repeat does not begin its time anew.
-    if !t.has(&key)? && t.keys(&m::held(c.id))?.len() < MAX_HELD {
+    } else if !t.has(&key)? && t.keys(&m::held(c.id))?.len() < MAX_HELD {
         t.put(&key, &(now_ms(), content.encode()?))?;
     }
     match &content.body {
@@ -959,6 +1035,10 @@ pub(crate) fn letter(
         remind(client, t, c, &g)?;
         return Ok(None);
     };
+    if blocked::is(t, Some(&peer))? {
+        // What they say about the list is not heard either.
+        return Ok(Some((g.id, (peer, name))));
+    }
     let ahead = now_secs().saturating_add(MAX_HEARD);
     let split = epoch == g.epoch && list != g.list;
     // The leader never gets that far ahead, and the warning would stay for ever.
@@ -987,7 +1067,8 @@ fn remind(client: &Client, t: &mut Tx<'_>, c: &Contact, g: &Group) -> Result<()>
         return Ok(());
     }
     let affair = match g.guests.iter().find(|x| Some(x.peer) == c.peer) {
-        Some(x) if x.standing == Standing::Out => Affair::Leave { seat: x.seat },
+        // Perhaps they were invited again after the copy we came back from. The leader looks through the list first.
+        Some(x) if x.standing == Standing::Out && !g.unsure => Affair::Leave { seat: x.seat },
         // We came back from a copy made before they agreed, and they will agree again by themselves.
         Some(x) if x.standing == Standing::Invited => {
             Affair::Invite { seat: x.seat, name: g.name.clone() }
@@ -1099,7 +1180,13 @@ pub(crate) fn affair(
 ) -> Result<()> {
     let Some(from) = c.peer else { return Ok(()) };
     let me = client.fingerprint();
-    let found = find(t, group)?;
+    let (found, blocked) = (find(t, group)?, blocked::is(t, Some(&from))?);
+    let newer = |seat| found.as_ref().is_some_and(|g| turn(&seat) > turn(&g.seat));
+    let affair = match affair {
+        // It is not to be seen, but the group we were in or had been invited to is over with it.
+        Affair::Invite { seat, .. } if blocked && newer(seat) => Affair::Leave { seat },
+        affair => affair,
+    };
     if let Affair::Invite { seat, name } = affair {
         // The one inviting is not the creator, or this invitation is late: there was a newer one.
         let late = found.as_ref().is_some_and(|g| turn(&seat) <= turn(&g.seat));
@@ -1133,7 +1220,9 @@ pub(crate) fn affair(
             return Ok(());
         }
         let known = found.as_ref().is_some_and(there);
-        if !known && (!friend || all(t)?.iter().filter(|g| waiting(g)).count() >= MAX_INVITES) {
+        if !known
+            && (!friend || blocked || all(t)?.iter().filter(|g| waiting(g)).count() >= MAX_INVITES)
+        {
             return Ok(());
         }
         let mut g = match found {
@@ -1172,14 +1261,23 @@ pub(crate) fn affair(
             let first = guest.standing == Standing::Invited;
             let newer = turn(&seat) > turn(&guest.seat)
                 && turn(&seat) < now_secs().saturating_add(MAX_HEARD);
-            // Later is soon enough: they ask again, and a new list goes to everybody.
-            let may = first || !newer || client.live().may_catch_up(g.id);
-            if guest.seat != seat && !newer || !may {
+            if guest.seat != seat && !newer {
+                return Ok(());
+            }
+            // They are already in the group, but the list did not reach them: we repeat it to them alone, not bothering the rest.
+            // One on its way goes on: they say it again after every restart, and a long list would never come whole. But what
+            // went before they had answered was thrown away there.
+            if guest.told == ASKED {
+                guest.sent = 0;
+            }
+            guest.told = 0;
+            // Later is soon enough for a new list to everybody: they ask again. Theirs goes now.
+            if newer && !first && !client.live().may_catch_up(g.id, after) {
+                g.save(t)?;
+                after.tend = true;
                 return Ok(());
             }
             guest.seat = seat;
-            // They are already in the group, but the list did not reach them: we repeat it to them alone, not bothering the rest.
-            guest.told = 0;
             if first {
                 guest.standing = Standing::Agreed;
             }
@@ -1209,8 +1307,9 @@ pub(crate) fn affair(
             (g.standing, g.seat) = (Standing::Out, seat);
         }
         Affair::Introduce { peer, invite } if leads => {
-            // We introduce only members and only to each other.
-            let both = g.member(&from).is_some() && g.member(&peer).is_some();
+            // We introduce only members and only to each other. After a return from a copy nobody is sure who they are: they ask
+            // again.
+            let both = !g.unsure && g.member(&from).is_some() && g.member(&peer).is_some();
             let Some(to) = partner(&everyone(t)?, &peer).map(|c| c.id) else { return Ok(()) };
             if both && peer != from && peer != me {
                 after.gone.extend(cancel(client, t, to, |i| introduces(i, g.id, &from))?);
@@ -1368,10 +1467,20 @@ fn share(
     say(client, t, boss, g, Affair::Introduce { peer, invite })
 }
 
-/// An unfinished acquaintance with this person through the group.
-fn pending<'a>(all: &'a [Contact], peer: &Fingerprint) -> Option<&'a Contact> {
+/// Unfinished acquaintances with this person through the group. More than one if they ask anew after our last step.
+fn unfinished(all: &[Contact], peer: Fingerprint) -> impl Iterator<Item = &Contact> {
     let open = |c: &&Contact| c.hidden && !c.restored && !matches!(c.stage, Stage::Active);
-    all.iter().filter(open).find(|c| c.peer == Some(*peer))
+    all.iter().filter(open).filter(move |c| c.peer == Some(peer))
+}
+
+/// The one that can still be passed on to another leader comes first: after our last step an invitation cannot.
+fn pending<'a>(all: &'a [Contact], peer: &Fingerprint) -> Option<&'a Contact> {
+    unfinished(all, *peer).max_by_key(|c| (!expired(c), c.called.is_some(), c.id))
+}
+
+/// Our last step has gone: they may already write to this contact.
+fn stepped(c: &Contact) -> bool {
+    matches!(c.stage, Stage::Invited { answered: Some(_), .. })
 }
 
 /// The leader passed on a member's request for an acquaintance or their invitation.
@@ -1387,7 +1496,9 @@ fn introduced(
     let (me, now) = (client.fingerprint(), now_ms());
     let Some(name) = g.member(peer).map(|e| member_name(&e.name)) else { return Ok(()) };
     let contacts = everyone(t)?;
-    let old: Vec<u32> = pending(&contacts, peer).map(|c| c.id).into_iter().collect();
+    // Their request may have been under way for hours, and the one before it has been answered meanwhile.
+    let old: Vec<u32> =
+        unfinished(&contacts, *peer).filter(|c| !stepped(c)).map(|c| c.id).collect();
     // They may ask through another group too, and the second invitation would make the first one void.
     let asked = |t: &Tx<'_>, g: &Group| {
         let of = |g: &Group| ask_at(g, peer, now).is_some_and(|at| at > now);
@@ -1399,7 +1510,7 @@ fn introduced(
         }
         set_ask(g, peer, now + ASK_MS);
         // The one on its way is as good, and another would make it void at the other leaders.
-        let open = pending(&contacts, peer).filter(|c| !expired(c) && c.called.is_some());
+        let open = unfinished(&contacts, *peer).find(|c| !expired(c) && c.called.is_some());
         if let Some(c) = open {
             return share(client, t, g, boss, c.clone(), after);
         }
@@ -1433,8 +1544,16 @@ fn introduced(
 /// Puts the groups in order: who has not received the list, whom it is time to get acquainted with, whom to give held
 /// letters, which contacts are no longer needed. Called after every change and once an hour: an extra call changes nothing.
 pub(crate) fn tend(client: &Client) -> Result<()> {
+    while tend_once(client)? {}
+    Ok(())
+}
+
+/// `true`: letters that had been held have changed something.
+fn tend_once(client: &Client) -> Result<bool> {
     let mut after = After::default();
     let held = client.db.write(|t| {
+        // At the start: another one that fails sets it again, whether it is before this or comes after.
+        client.live().untended = false;
         let contacts = everyone(t)?;
         let (me, now) = (client.fingerprint(), now_ms());
         // This first: `spread` below puts back the lists cancelled here.
@@ -1447,7 +1566,7 @@ pub(crate) fn tend(client: &Client) -> Result<()> {
             }
             needed.extend(g.guests.iter().filter(|x| x.standing != Standing::Out).map(|x| x.peer));
             if g.leader == me {
-                if (g.heard > g.epoch || g.split) && client.live().may_catch_up(g.id) {
+                if (g.heard > g.epoch || g.split) && client.live().may_catch_up(g.id, &mut after) {
                     // We came back from an old copy, and somebody has a list we no longer know of, or another one with
                     // the same number.
                     g.epoch = g.epoch.max(g.heard);
@@ -1512,22 +1631,31 @@ pub(crate) fn tend(client: &Client) -> Result<()> {
         }
         retire(client, t, &everyone(t)?, &needed, &mut after)?;
         Ok::<_, ClientError>(t.keys(&m::held_all())?)
+    });
+    let held = held.inspect_err(|_| {
+        client.live().untended = true;
+        client.coming.notify_one();
     })?;
     after.done(client);
     // The new list could explain letters that were waiting for it. What is not understood stays.
+    let mut more = false;
     for key in held {
-        let _ = inbox::again(client, &key);
+        more |= inbox::again(client, &key).unwrap_or(false);
     }
-    Ok(())
+    Ok(more)
+}
+
+/// How long it is too early for the next list of a big group. Not at all if the clock has been put back.
+fn wait(client: &Client, g: &Group, now: u64) -> Duration {
+    let since = now.checked_sub(g.given_ms).map(Duration::from_millis);
+    since.map_or(Duration::ZERO, |since| (client.options.pause * ROUND).saturating_sub(since))
 }
 
 /// Lets in everybody who has agreed, with one list for all of them. `false`: it is too early for the next one.
 fn let_in(client: &Client, t: &mut Tx<'_>, g: &mut Group, now: u64) -> Result<bool> {
-    let round = u64::try_from((client.options.pause * ROUND).as_millis()).unwrap_or(u64::MAX);
-    let early = (g.given_ms..g.given_ms.saturating_add(round)).contains(&now);
     // Somebody who was in already has come back from a copy: without a new list they hear nobody.
     let back = g.coming.iter().any(|e| g.member(&e.peer).is_some());
-    if early && g.members.len() >= CROWD && !back {
+    if !wait(client, g, now).is_zero() && g.members.len() >= CROWD && !back {
         return Ok(false);
     }
     for new in std::mem::take(&mut g.coming) {
@@ -1545,13 +1673,37 @@ fn let_in(client: &Client, t: &mut Tx<'_>, g: &mut Group, now: u64) -> Result<bo
     Ok(true)
 }
 
-/// Comes back to those who wait to be let in.
+/// Comes back to those who wait to be let in, and to what the disk has refused.
 pub(crate) async fn run(client: &Client) {
     loop {
+        let mut tried = false;
+        // Every group has a time of its own, and the nearest may have begun to wait just now.
+        while let Some(wait) = nearest(client) {
+            tried &= wait.is_zero();
+            if wait.is_zero() && !tried {
+                tried = true;
+                let _ = tend(client);
+                continue;
+            }
+            // Tried in vain: not again at once.
+            let wait = if tried { client.options.pause * 4 } else { wait };
+            tokio::select! {
+                () = client.coming.notified() => {}
+                () = tokio::time::sleep(wait) => tried = false,
+            }
+        }
         client.coming.notified().await;
-        tokio::time::sleep(client.options.pause * ROUND).await;
-        let _ = tend(client);
     }
+}
+
+fn nearest(client: &Client) -> Option<Duration> {
+    if client.live().untended {
+        return Some(Duration::ZERO);
+    }
+    // Not read now: whether somebody waits has to be looked at again.
+    let Ok(groups) = client.db.scan::<Group>(&m::groups()) else { return Some(Duration::ZERO) };
+    let groups = groups.into_iter();
+    groups.filter(|(_, g)| !g.coming.is_empty()).map(|(_, g)| wait(client, &g, now_ms())).min()
 }
 
 /// The list to everyone who has not confirmed it: whoever has the old one writes to removed people too.
@@ -1566,9 +1718,14 @@ fn spread(
         return Ok(());
     }
     let (list, id, epoch) = (roster(t, g)?.parts()?, g.id, g.epoch);
-    let late = |x: &&mut Guest| x.standing == Standing::Member && x.told < epoch;
-    for guest in g.guests.iter_mut().filter(late) {
+    let old = |x: &Guest| x.told < epoch || x.told == ASKED;
+    for guest in g.guests.iter_mut().filter(|x| x.standing == Standing::Member && old(x)) {
         let Some(c) = partner(contacts, &guest.peer) else { continue };
+        // The question may run out on its way, or their answer may be refused, and they do not repeat it.
+        let asks = |a: &Affair| matches!(a, Affair::Invite { .. });
+        if guest.told == ASKED && said(client, t, c.id, &g.group, asks)? {
+            continue;
+        }
         if guest.sent == epoch && queued(client, t, c.id, id, ROSTER)? {
             continue;
         }
@@ -1723,11 +1880,17 @@ fn retire(
     let settled = client.moved(t)? < today();
     let mut idle = Vec::new();
     for c in contacts.iter().filter(|c| c.hidden) {
-        let active = matches!(c.stage, Stage::Active);
-        let newer =
-            |x: &&Contact| x.peer == c.peer && x.id > c.id && matches!(x.stage, Stage::Active);
+        // Whoever has got our last step may already write to this one: of two sessions made at the same time each side may
+        // hold another one for the last.
+        let active = stepped(c) || matches!(c.stage, Stage::Active);
+        let newer = |x: &&Contact| {
+            x.peer == c.peer && (x.made, x.id) > (c.made, c.id) && matches!(x.stage, Stage::Active)
+        };
         let late = contacts.iter().filter(newer).count() < if active { TWINS } else { 1 };
-        let wanted = c.peer.is_some_and(|p| needed.contains(&p)) && late && !expired(c);
+        // See `spare`: this one does not knock again. Without our last step they have nothing to write to it with.
+        let waited = !stepped(c) || today() > c.created_day + PROOF_DAYS;
+        let over = expired(c) || spare(contacts, c) && waited;
+        let wanted = c.peer.is_some_and(|p| needed.contains(&p)) && late && !over;
         let news = outbox::of(client, t, c.id)?.iter().any(|(_, i)| kind(i) == Some(AFFAIR));
         if !wanted && !news && (settled || !active && !c.restored) {
             idle.push(c.id);

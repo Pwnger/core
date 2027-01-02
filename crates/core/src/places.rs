@@ -1,7 +1,8 @@
-//! §6: our addresses and queues. The address changes once a month and after a contact is removed, the queue once a week:
-//! whoever copied the database and a former contact lose sight of us.
+//! §6: our addresses and queues. The address changes once a month and after a contact is removed: a former contact loses
+//! sight of us. The queue changes once a week: whoever copied the database loses that. The later addresses they do know:
+//! these come from the seed.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use msgr_net::crypto::{Key, expand, random};
@@ -22,7 +23,7 @@ use crate::model::{
     Payload, Place, Settings, Stage, Story, Upload,
 };
 use crate::outbox;
-use crate::{backup, cards, channels};
+use crate::{backup, cards, channels, groups};
 
 const QUEUE_DAYS: u32 = 7;
 const MOVE_DAYS: u32 = 30;
@@ -78,14 +79,30 @@ impl Addresses {
         self.renumber();
     }
 
+    /// New links will name another address. Those that name this one are good until then.
+    fn close_door(&mut self, until: u32) {
+        self.shut.extend(self.door.take().map(|door| (door, until)));
+        // Each is one more service.
+        let extra = self.shut.len().saturating_sub(MAX_OLD);
+        self.shut.drain(..extra);
+    }
+
     /// We were restored from a backup. We could have moved after it was made, and contacts look for us at the following
     /// addresses: their numbers go in a row.
-    pub(crate) fn look_ahead(&mut self) {
+    pub(crate) fn look_ahead(&mut self, direct: bool) {
         let until = today() + OLD_DAYS;
         self.old.truncate(MAX_OLD - 1);
-        for _ in 0..MAX_OLD {
+        let most = self.old.len() + MAX_OLD;
+        if !direct {
+            // Set apart for the day when direct delivery would be switched on again: that may have been after the copy.
+            self.old.push((self.main, until));
+        }
+        while self.old.len() < most {
             let new = self.take();
             self.old.push((new, until));
+        }
+        if !direct {
+            self.main = self.take();
         }
         self.renumber();
     }
@@ -142,8 +159,11 @@ impl Settings {
 pub(crate) fn change(s: &mut Settings, mailbox: Option<Mailbox>, direct: bool) {
     let (until, last) = (today() + OLD_DAYS, s.addresses.number);
     if s.direct && !direct {
-        s.addresses.old.iter_mut().for_each(|(_, last)| *last = until.min(*last));
-        s.addresses.move_out(OLD_DAYS);
+        let a = &mut s.addresses;
+        a.old.iter_mut().chain(&mut a.shut).for_each(|(_, last)| *last = until.min(*last));
+        a.move_out(OLD_DAYS);
+        // The one in links too: somebody who has answered may never confirm where we are, and it would stay for ever.
+        a.close_door(until);
     } else {
         s.addresses.renumber();
     }
@@ -182,10 +202,7 @@ pub(crate) fn part(s: &mut Settings, all: &[Contact]) {
             s.addresses.move_out(days);
         }
         // They could have come by an invitation. Those who have not answered theirs yet will be in time: a link lives as long.
-        s.addresses.shut.extend(s.addresses.door.take().map(|door| (door, until)));
-        // Each is one more service.
-        let extra = s.addresses.shut.len().saturating_sub(MAX_OLD);
-        s.addresses.shut.drain(..extra);
+        s.addresses.close_door(until);
     }
     if s.mailbox.is_some() || !s.former.is_empty() {
         s.blocked.extend(all.iter().map(|c| c.writer));
@@ -211,22 +228,25 @@ pub(crate) fn renew(client: &Client, today: u32) -> Result<()> {
             a.move_out(SILENT_DAYS);
         }
         let told = told(a.number);
-        a.old.retain(|(_, until)| !told && *until >= today);
+        a.old.retain(|(_, until)| !told && *until > today);
         let links = || contacts.iter().filter(|c| c.by_door && !expired(c));
-        let awaited = links().next().is_some();
         // An address is kept only for a link that names it, and not for one that names the mailbox alone.
         let named = |door: u32| links().any(|c| c.door == Some(door));
-        // A link that nobody has answered yet names it too.
-        s.former.retain(|old| (!told || awaited) && old.until >= today);
+        // A link that nobody has answered yet may name it too.
+        let linked = |old: &Former| links().any(|c| c.knows.is_some_and(|n| old.knew(n)));
+        s.former.retain(|old| (!told || linked(old)) && old.until > today);
         a.door = a.door.filter(|door| named(*door));
+        // To the last day: a link is good for as long.
         a.shut.retain(|(door, until)| named(*door) && *until >= today);
         t.put(m::SETTINGS, &s)?;
+        let spare: HashSet<u32> =
+            contacts.iter().filter(|c| groups::spare(&contacts, c)).map(|c| c.id).collect();
         for mut c in contacts {
             let wait = match &c.stage {
                 Stage::Invited { answered: Some(_), .. } => KEEP_DAYS,
                 _ => backup::KNOCK_DAYS,
             };
-            if c.restored && today >= c.created_day + wait {
+            if c.restored && today >= c.created_day + wait && !spare.contains(&c.id) {
                 gone.extend(backup::knock_again(client, t, &mut c)?);
                 continue;
             }
@@ -235,7 +255,7 @@ pub(crate) fn renew(client: &Client, today: u32) -> Result<()> {
             if c.recv.len() != queues {
                 c.save(t)?;
             }
-            tell(client, t, &mut c)?;
+            gone.extend(tell(client, t, &mut c)?);
             gone.extend(cards::tell(client, t, &c)?);
             if due(&c, today) {
                 renew_queue(client, t, &mut c, today)?;
@@ -258,15 +278,19 @@ pub(crate) fn pending(
     Ok(outbox::of(client, t, contact)?.iter().any(|(_, o)| ours(o)))
 }
 
-/// Tells the contact where to look for us, if they have not confirmed it yet.
-pub(crate) fn tell(client: &Client, t: &mut Tx<'_>, c: &mut Contact) -> Result<()> {
+/// Tells the contact where to look for us, if they have not confirmed it yet. Returns the letters it replaces.
+pub(crate) fn tell(client: &Client, t: &mut Tx<'_>, c: &mut Contact) -> Result<Vec<u64>> {
     let s: Settings = t.get(m::SETTINGS)?.ok_or(DbError::Damaged)?;
     let number = s.addresses.number;
     let ready =
         matches!(c.stage, Stage::Active) && c.ratchet.as_ref().is_some_and(|r| r.can_send());
+    // Where we are no more nobody has to look, and their receipt for it would send our letters out anew.
+    let stale = |raw: &[u8]| place_number(raw).is_some_and(|n| n != number);
+    let old = |i: &Outgoing| matches!(&i.payload, Payload::Content { raw, .. } if stale(raw));
+    let gone = outbox::cancel(client, t, c.id, old)?;
     let same = |raw: &[u8]| place_number(raw) == Some(number);
     if !ready || c.told >= number || pending(client, t, c.id, same)? {
-        return Ok(());
+        return Ok(gone);
     }
     if c.knows.is_none() {
         // This is the first they hear of our mailbox. Should it be another one before they have confirmed this, they look here.
@@ -274,7 +298,8 @@ pub(crate) fn tell(client: &Client, t: &mut Tx<'_>, c: &mut Contact) -> Result<(
         c.save(t)?;
     }
     let place = s.place(&client.identity, s.addresses.main, number, c.writer)?;
-    client.enqueue(t, c.id, vec![Body::Place(place)])
+    client.enqueue(t, c.id, vec![Body::Place(place)])?;
+    Ok(gone)
 }
 
 /// The number of the place in the finished content of a letter.
@@ -547,8 +572,7 @@ impl Book {
 impl Book {
     /// Which of our mailboxes this contact knows: they do not look into another.
     pub fn own_for(&self, route: &Route) -> Option<&Mailbox> {
-        let then = |n| move |&(since, last): &(u32, u32)| (since..=last).contains(&n);
-        let theirs = |old: &&Former| route.knows.is_some_and(|n| old.named.iter().any(then(n)));
+        let theirs = |old: &&Former| route.knows.is_some_and(|n| old.knew(n));
         let (known, now) = (self.former.iter().find(theirs), self.mailbox.as_ref());
         // On the same service they are found with the present pass as well, and the former one may be over.
         known.map(|old| &old.mailbox).filter(|old| now.is_none_or(|now| now.at != old.at)).or(now)
@@ -641,24 +665,39 @@ mod tests {
 
     #[test]
     fn a_restored_client_waits_at_the_addresses_it_may_have_moved_to() {
-        let (dir, a, b) = friends("ahead");
-        let copy = dir.0.join("copy");
-        a.export_backup(&copy).unwrap();
-        let seed = crate::identity::Seed::from_words(&a.words("x").unwrap()).unwrap();
-        // They know the address after the one in the copy.
-        a.db.write(|t| {
-            let mut s: Settings = t.get(m::SETTINGS)?.unwrap();
-            s.addresses.move_out(PARTED_DAYS);
-            t.put(m::SETTINGS, &s)
-        })
-        .unwrap();
-        renew(&a, today()).unwrap();
-        carry(&a, &b);
-        let known = contact(&b).place.service.unwrap();
-        let options = crate::testkit::options(&dir);
-        let new = Client::restore(&dir.0.join("new"), "x", &seed, &copy, options).unwrap();
-        renew(&new, today()).unwrap();
-        assert!(new.book().unwrap().own.iter().any(|(_, at)| *at == known));
+        for direct in [true, false] {
+            let (dir, a, b) = friends("ahead");
+            let copy = dir.0.join("copy");
+            let set = |f: &dyn Fn(&mut Settings)| {
+                a.db.write(|t| {
+                    let mut s: Settings = t.get(m::SETTINGS)?.unwrap();
+                    f(&mut s);
+                    t.put(m::SETTINGS, &s)
+                })
+                .unwrap();
+                renew(&a, today()).unwrap();
+            };
+            let mailbox = || Some(Mailbox { at: [2; 32], pass: Zeroizing::new([1; 48]) });
+            if !direct {
+                set(&|s| super::change(s, mailbox(), false));
+            }
+            a.export_backup(&copy).unwrap();
+            let seed = crate::identity::Seed::from_words(&a.words("x").unwrap()).unwrap();
+            // They know the address after the one in the copy.
+            set(&|s| {
+                if direct {
+                    s.addresses.move_out(PARTED_DAYS)
+                } else {
+                    super::change(s, mailbox(), true)
+                }
+            });
+            carry(&a, &b);
+            let known = contact(&b).place.service.unwrap();
+            let options = crate::testkit::options(&dir);
+            let new = Client::restore(&dir.0.join("new"), "x", &seed, &copy, options).unwrap();
+            renew(&new, today()).unwrap();
+            assert!(new.book().unwrap().own.iter().any(|(_, at)| *at == known), "{direct}");
+        }
     }
 
     #[test]
@@ -796,10 +835,46 @@ mod tests {
         assert!(service(&a) != next && !listens(), "but not for ever");
     }
 
+    /// We have moved more than once while they were away: only the last place is worth telling.
+    #[test]
+    fn a_place_of_the_past_is_not_told() {
+        let (_dir, a, b) = friends("moved-twice");
+        let move_out = || {
+            a.db.write(|t| {
+                let mut s: Settings = t.get(m::SETTINGS)?.unwrap();
+                s.addresses.move_out(PARTED_DAYS);
+                t.put(m::SETTINGS, &s)
+            })
+            .unwrap();
+            renew(&a, today()).unwrap();
+        };
+        let told = || {
+            let raw = |o: Outgoing| match o.payload {
+                Payload::Content { raw, .. } => place_number(&raw),
+                _ => None,
+            };
+            outbox(&a).into_iter().filter_map(|(_, o)| raw(o)).collect::<Vec<_>>()
+        };
+        move_out();
+        move_out();
+        assert_eq!(told(), [a.settings().unwrap().addresses.number]);
+        carry(&a, &b);
+        assert_eq!(contact(&b).place.service, Some(service(&a)));
+    }
+
     /// Whoever gave up direct delivery on the same day knows only our former address.
     #[test]
     fn the_former_address_works_until_everybody_knows_that_only_the_mailbox_is_left() {
         let (_dir, a, _b) = friends("given-up");
+        // And somebody has answered a link of ours, but has never confirmed where we are.
+        let (answered, link) = a.invite("Глеб").unwrap();
+        let door = Invite::parse(&link, today()).unwrap().place.service.unwrap();
+        a.db.write(|t| {
+            let mut c = Contact::load(t, answered)?.unwrap();
+            c.stage = Stage::Active;
+            c.save(t)
+        })
+        .unwrap();
         change(&a, |c| c.told = 0);
         let (known, mailbox) =
             (service(&a), Mailbox { at: [2; 32], pass: Zeroizing::new([1; 48]) });
@@ -811,17 +886,20 @@ mod tests {
         .unwrap();
         renew(&a, today()).unwrap();
         let own = || a.book().unwrap().own.iter().map(|(_, at)| *at).collect::<Vec<_>>();
-        assert_eq!(own(), [known]);
-        let (_, link) = a.invite("Вера").unwrap();
+        assert_eq!(own(), [known, door]);
+        let (waiting, link) = a.invite("Вера").unwrap();
         assert_eq!(Invite::parse(&link, today()).unwrap().place.service, None);
-        assert_eq!(own(), [known], "no new services");
+        assert_eq!(own(), [known, door], "no new services");
         change(&a, |c| c.told = u32::MAX);
         renew(&a, today()).unwrap();
+        assert_eq!(own(), [known, door], "one of them still does not know");
+        renew(&a, today() + OLD_DAYS + 1).unwrap();
         assert!(own().is_empty());
         renew(&a, today() + MOVE_DAYS).unwrap();
         assert!(own().is_empty(), "nor does the monthly move open one");
-        a.remove_contact(2).unwrap();
-        a.remove_contact(1).unwrap();
+        for id in [waiting, answered, 1] {
+            a.remove_contact(id).unwrap();
+        }
         assert!(own().is_empty());
     }
 
@@ -882,13 +960,20 @@ mod tests {
         assert_eq!(book.own_for(&book.routes[&1]).unwrap().pass[0], 9);
         to(3);
         // The former ones live until all of them know and nobody holds a link that names them.
+        to(4);
         let link = a.invite("Вера").unwrap().0;
+        to(5);
+        a.invite("Глеб").unwrap();
+        let former = || -> Vec<u8> {
+            a.book().unwrap().former.iter().map(|old| old.mailbox.at[0]).collect()
+        };
+        assert_eq!(former().len(), 2);
         change(&a, |c| c.told = u32::MAX);
         renew(&a, today()).unwrap();
-        assert_eq!(a.book().unwrap().former.len(), 2);
+        assert_eq!(former(), [4], "the other one is named by no link");
         a.remove_contact(link).unwrap();
         renew(&a, today()).unwrap();
-        assert!(a.book().unwrap().former.is_empty() && own() == 3);
+        assert!(a.book().unwrap().former.is_empty() && own() == 5);
     }
 
     /// The removed one keeps a ticket to the mailbox but no place in it, and former addresses soon fall silent.

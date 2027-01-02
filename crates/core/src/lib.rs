@@ -7,6 +7,7 @@
 pub mod attachments;
 pub mod audience;
 pub mod backup;
+mod blocked;
 pub mod cards;
 pub mod channels;
 pub mod client;

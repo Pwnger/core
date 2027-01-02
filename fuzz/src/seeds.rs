@@ -152,11 +152,11 @@ fn main() {
         &post(Body::Text { part: 0, parts: 1, bytes: "привет".into() }).encode().unwrap(),
     );
     save("post", "first", &post(Body::Unknown).encode().unwrap());
-    let tallies = vec![Tally { views: 9, kinds: [3; KINDS] }, Tally::default()];
+    let tallies = vec![Tally { views: 9, kinds: [3; KINDS] }, Tally::default(), Tally::default()];
     let (hash, pins) = (Bytes([3; 48]), vec![1, 2]);
     let head = Head { version: 5, last: 3, hash, reactions: true, pins, tallies };
     save("post", "head", &head.encode().unwrap());
-    save("post", "words", &[2, 0, 0, 0, 2, 7, 7, 7, 7, 7, 7, 7, 7, 1, 0, 0]);
+    save("post", "words", &[1, 0, 0, 0, 2, 7, 7, 7, 7, 7, 7, 7, 7, 1, 0, 0]);
     save("fragment", "first", &fragments(1, &[5; 3000]).unwrap()[0][..200]);
     for i in [0, 1, 40, 80] {
         let mut mask = vec![0; 100];

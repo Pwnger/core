@@ -9,7 +9,7 @@ every start, and excluded countries would exclude nothing. msgr-net does not bui
 arti-expiry: the task that closes old circuits spins after the deadline and drains the battery. The line comes from
 the main branch of the Tor Project; in a release after 0.49.0 the change will not apply: it is no longer needed, delete it.
 arti-in-memory: the state, the list of relays and the keys stay in the memory of the process. The folder `arti` asks for
-gets only empty folders and lock files. msgr-net does not build without it.
+gets only empty folders and lock files, and of the lists of relays only the last one is kept. msgr-net does not build without it.
 arti-ios: `sysinfo` 0.38 does not build for the iPhone with `libc` from 0.2.191 on. Delete it when `arti` takes a newer one.
 arti-patience: `arti` allows a minute for a whole document, and over 64 kbit/s the list of relays never came. Now it is a
 minute without a byte and ten for the whole. msgr-net does not build without it.

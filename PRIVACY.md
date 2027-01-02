@@ -1,6 +1,6 @@
 # Privacy policy
 
-1 January 2027. Test build.
+2 January 2027. Test build.
 
 ## In short
 
@@ -62,4 +62,6 @@ It describes how the app is built. Nobody can promise complete secrecy: data may
 
 ## Changes and questions
 
-The app is published by the Pwnger project: https://github.com/Pwnger. Every client carries the policy it was made with, and the current one is at https://github.com/Pwnger/core/blob/main/PRIVACY.md. Ask questions in the issues of the project, but write nothing private there: everyone can read them.
+The app is published by PWN-ALL AUDITING, REVIEWING &TESTING CYBER RISKS CO. L.L.C: https://pwn-all.com/company-details.html. That page also says how to reach its data protection officer. Every client carries the policy it was made with, and the current one is at https://github.com/Pwnger/core/blob/main/PRIVACY.md. Questions about the program can be asked in the issues of the project, https://github.com/Pwnger, but write nothing private there: everyone can read them.
+
+Complaints about a person, a group or a channel, reports of abuse and questions of security are taken at abuse-pwnger@pwn-all.com.

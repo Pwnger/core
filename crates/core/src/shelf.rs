@@ -336,8 +336,7 @@ impl Client {
             // From the same moment: without its time it would look like one that stays.
             message.fading = now_there.get::<Fading>(&m::fading(id, message.seq))?;
             let over = message.fading.is_some_and(|f| f.over(&message, now));
-            // Seen anywhere but in its chat, it would not begin to disappear.
-            let unseen = !message.outgoing && message.fading.is_some_and(|f| f.since.is_none());
+            let unseen = message.fading.is_some_and(|f| f.unseen(&message));
             if !over && !unseen && shown.contains(&id) && !shelf.veiled(id) {
                 each(id, message);
             }

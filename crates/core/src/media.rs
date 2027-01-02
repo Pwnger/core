@@ -2,11 +2,15 @@
 //! parsed by safe Rust with size limits.
 
 use std::io::{Cursor, Read};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::Path;
 
 use image::codecs::jpeg::{JpegDecoder, JpegEncoder};
 use image::imageops::FilterType;
-use image::{DynamicImage, ImageDecoder, ImageFormat, ImageReader, Limits};
+use image::{
+    DynamicImage, ImageBuffer, ImageDecoder, ImageFormat, ImageReader, Limits, Pixel, Rgba,
+    imageops,
+};
 use zeroize::Zeroizing;
 
 use crate::client::{ClientError, Result};
@@ -53,13 +57,13 @@ fn received(raw: &[u8]) -> Result<DynamicImage> {
 
 /// Prepares a photo for sending: rotation, downscaling, a new JPEG without metadata.
 pub fn prepare_photo(raw: &[u8]) -> Result<(Vec<u8>, Kind)> {
-    ready(decode(raw)?)
+    ready(on_paper(decode(raw)?))
 }
 
 /// The same for a photo that has been changed on the screen.
 pub fn prepare_picture(changed: Picture) -> Result<(Vec<u8>, Kind)> {
     let rgba = image::RgbaImage::from_raw(changed.width, changed.height, changed.rgba);
-    ready(rgba.ok_or(ClientError::BadInput)?.into())
+    ready(on_paper(rgba.ok_or(ClientError::BadInput)?.into()))
 }
 
 fn ready(mut image: DynamicImage) -> Result<(Vec<u8>, Kind)> {
@@ -76,12 +80,40 @@ fn ready(mut image: DynamicImage) -> Result<(Vec<u8>, Kind)> {
 
 /// The middle of a picture for the photo of a person: `FACE` × `FACE`, JPEG without metadata.
 pub fn prepare_face(raw: &[u8]) -> Result<Vec<u8>> {
-    let (side, image) = (u32::from(FACE), decode(raw)?);
-    // Cut first: a long strip made as high as the photo would take gigabytes.
-    let (width, height) = (image.width(), image.height());
-    let least = width.min(height);
-    let middle = image.crop_imm((width - least) / 2, (height - least) / 2, least, least);
-    to_jpeg(&middle.resize_exact(side, side, FilterType::Triangle), 64 << 10)
+    let small = match on_paper(decode(raw)?) {
+        DynamicImage::ImageRgb8(image) => middle(&image).into(),
+        image => middle(&image.into_rgba8()).into(),
+    };
+    to_jpeg(&small, 64 << 10)
+}
+
+/// The middle square is only looked at: cut out, it could take as much memory as the whole picture once more. And a long
+/// strip made as high as the photo would take gigabytes.
+fn middle<P>(image: &ImageBuffer<P, Vec<u8>>) -> ImageBuffer<P, Vec<u8>>
+where
+    P: Pixel<Subpixel = u8> + 'static,
+{
+    let (width, height) = image.dimensions();
+    let (least, side) = (width.min(height), u32::from(FACE));
+    let square = imageops::crop_imm(image, (width - least) / 2, (height - least) / 2, least, least);
+    imageops::resize(&*square, side, side, FilterType::Triangle)
+}
+
+/// JPEG has no transparency: without white paper beneath, colours that were rubbed out would show again. Before the picture
+/// is made smaller: afterwards they would shine through at the edges.
+fn on_paper(image: DynamicImage) -> DynamicImage {
+    if !image.color().has_alpha() {
+        return image;
+    }
+    let mut image = image.into_rgba8();
+    for Rgba([r, g, b, a]) in image.pixels_mut() {
+        let (full, paper) = (u16::from(*a), 255 * (255 - u16::from(*a)));
+        for c in [r, g, b] {
+            *c = ((u16::from(*c) * full + paper) / 255) as u8;
+        }
+        *a = 255;
+    }
+    image.into()
 }
 
 /// Whether this is what `prepare_face` makes: one plain JPEG of that size and nothing else in the file. Somebody else's
@@ -96,7 +128,9 @@ pub fn is_face(raw: &[u8]) -> bool {
         decoder.set_limits(limits).ok()?;
         DynamicImage::from_decoder(decoder).ok()
     };
-    bare(raw).is_some() && decode().is_some_and(|image| matches!(image, DynamicImage::ImageRgb8(_)))
+    // A mistake in the decoder must not take the program with it.
+    let image = || catch_unwind(AssertUnwindSafe(decode)).ok().flatten();
+    bare(raw).is_some() && matches!(image(), Some(DynamicImage::ImageRgb8(_)))
 }
 
 /// A baseline JPEG with nothing but what it takes to draw it: no notes, no place, no preview, no other picture behind it.
@@ -124,14 +158,7 @@ fn bare(raw: &[u8]) -> Option<()> {
 }
 
 fn to_jpeg(image: &image::DynamicImage, most: usize) -> Result<Vec<u8>> {
-    // JPEG has no transparency: without white paper beneath, colours that were rubbed out would show again.
-    let mut rgb = image.to_rgb8();
-    if image.color().has_alpha() {
-        for (to, from) in rgb.pixels_mut().zip(image.to_rgba8().pixels()) {
-            let [r, g, b, a] = from.0.map(u16::from);
-            to.0 = [r, g, b].map(|c| ((c * a + 255 * (255 - a)) / 255) as u8);
-        }
-    }
+    let rgb = image.to_rgb8();
     for quality in [82, 65, 45, 25] {
         let mut out = Vec::new();
         JpegEncoder::new_with_quality(&mut out, quality)
@@ -159,7 +186,7 @@ pub fn open_photo(raw: &[u8]) -> Result<Picture> {
 
 /// A photo of our own as it is before it is changed and sent, turned the way it was taken.
 pub fn draft_photo(raw: &[u8]) -> Result<Picture> {
-    let image = decode(raw)?;
+    let image = on_paper(decode(raw)?);
     let fits = image.width().max(image.height()) <= DRAFT_SIDE;
     let side = DRAFT_SIDE;
     let image = if fits { image } else { image.resize(side, side, FilterType::Triangle) };
@@ -405,6 +432,16 @@ mod tests {
         let shown = open_photo(&prepare_photo(&png).unwrap().0).unwrap();
         assert!(shown.rgba[..3].iter().all(|c| *c > 240), "{:?}", &shown.rgba[..3]);
         assert!(shown.rgba[39 * 4..39 * 4 + 3].iter().all(|c| *c < 15), "black stays black");
+        // Made smaller, the edge between the two is grey: nothing of the red shines through.
+        let side = DRAFT_SIDE + 1001;
+        let wide = image::RgbaImage::from_fn(side, 8, |x, _| {
+            image::Rgba(if x % 7 < 4 { [200, 0, 0, 0] } else { [0, 0, 0, 255] })
+        });
+        png.clear();
+        wide.write_to(&mut Cursor::new(&mut png), image::ImageFormat::Png).unwrap();
+        let draft = draft_photo(&png).unwrap();
+        assert_eq!(draft.width, DRAFT_SIDE);
+        assert!(draft.rgba.as_chunks().0.iter().all(|[r, g, b, a]| r == g && g == b && *a == 255));
     }
 
     #[test]

@@ -120,7 +120,13 @@ async fn handle(
                 client.reached(contact);
             }
             match inbox::receive(client, contact, envelope) {
-                Ok(inbox::Found::New | inbox::Found::Other) => Response::Empty,
+                Ok(inbox::Found::New) => {
+                    if !carried {
+                        client.known(contact);
+                    }
+                    Response::Empty
+                }
+                Ok(inbox::Found::Other) => Response::Empty,
                 Ok(inbox::Found::Alien) => Response::Refused,
                 // Not saved, the disk may be full: they will repeat it soon.
                 Err(_) => return None,
@@ -241,7 +247,7 @@ struct Visit<'a>(&'a Client, u32);
 
 impl<'a> Visit<'a> {
     fn new(client: &'a Client, contact: u32, stays: bool) -> Self {
-        client.reached(contact);
+        client.known(contact);
         client.live().peer(contact).came(stays);
         Self(client, contact)
     }
@@ -402,8 +408,17 @@ mod tests {
         b.send_text(1, "ответ").unwrap();
         let write = tok(&b).send.unwrap().token(&at).unwrap();
         let put = |envelope| Request::Put { ticket: [0; 48], tok: write, envelope };
+        // It is a letter that says that they know us, and not that somebody rings with a token.
+        a.send_text(1, "ждёт").unwrap();
+        let far = crate::client::now_ms() + 3_600_000;
+        let soon = || a.live().outbox.values().all(|i| i.next_ms < far);
+        a.live().outbox.values_mut().for_each(|i| i.next_ms = far);
+        a.live().peers.remove(&1);
+        ask(&a, put(vec![7; msgr_net::store::ENVELOPE])).await;
+        assert!(!soon());
         while let Some(envelope) = outbox::hand(&b, 1, Taker::Poll) {
             assert_eq!(ask(&a, put(envelope.clone())).await, Response::Empty);
+            assert!(soon());
             assert_eq!(ask(&a, put(envelope)).await, Response::Empty);
         }
         assert_eq!(texts(&a), ["ответ"]);
@@ -424,5 +439,18 @@ mod tests {
         ] {
             assert_eq!(ask(&a, other).await, Response::Refused);
         }
+    }
+
+    /// Whoever carries the words of a reader for them may have the link and would read them.
+    #[tokio::test]
+    async fn words_about_posts_are_not_taken_from_neighbours() {
+        let (_dir, all, own, _) = crate::channels::tests::channel("carried-words");
+        let (a, c) = (&all[0], crate::channels::tests::load(&all[0], own));
+        let word = echoes::Word { number: 1, once: [1; 8], seen: true, was: 0, now: 0 };
+        let body = echoes::seal_words(&c.read, [1; 12], &[word]).unwrap();
+        let id = attachments::chunk_id(&c.read, &c.at).unwrap();
+        let mark = Request::Mark { id, nonce: [1; 12], body };
+        assert_eq!(handle(a, &c.at, &mark, None).await, Some(Response::Refused));
+        assert!(matches!(ask_at(a, &c.at, mark).await, Response::Record(_)));
     }
 }

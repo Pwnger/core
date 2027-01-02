@@ -119,7 +119,7 @@ if catalog.exists():
             direct[name] = {(ref if isinstance(ref, str) else listed["versions"][ref["ref"]], "gradle")}
     wrapper = (ROOT / "gradle/wrapper/gradle-wrapper.properties").read_text()
     direct["gradle"] = {(re.search(r"gradle-([\d.]+)-", wrapper)[1], "gradle")}
-for manifest in filter(lambda m: (ROOT / m).exists(), ["Cargo.toml", "fuzz/Cargo.toml"]):
+for manifest in filter(lambda m: (ROOT / m).exists(), ["Cargo.toml", "fuzz/Cargo.toml", "tools/emoji/pics/Cargo.toml"]):
     raw = subprocess.run(
         ["cargo", "metadata", "--format-version", "1", "--manifest-path", ROOT / manifest],
         check=True, capture_output=True).stdout

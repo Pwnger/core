@@ -342,7 +342,7 @@ impl Ratchet {
         let e = self.epochs.iter_mut().find(|e| e.epoch == h.epoch).ok_or(Error::Replay)?;
         if h.pq_n < e.recv.n {
             let at = e.skipped.iter().position(|(n, _)| *n == h.pq_n).ok_or(Error::Replay)?;
-            return Ok(*e.skipped.remove(at).1);
+            return Ok(Key::clone(&e.skipped.remove(at).1));
         }
         if h.pq_n - e.recv.n > MAX_SKIP {
             return Err(Error::Limit);
@@ -368,7 +368,8 @@ impl Ratchet {
 
     fn receive_ec(&mut self, h: &Header) -> Result<Key> {
         if let Some(at) = self.skipped.iter().position(|k| k.dh == h.dh && k.n == h.n) {
-            return Ok(*self.skipped.remove(at).key);
+            // Moved out of its box, it would leave the old place unwiped.
+            return Ok(Key::clone(&self.skipped.remove(at).key));
         }
         if self.dh_peer != Some(h.dh) || self.recv.is_none() {
             self.skip_ec(h.pn)?;

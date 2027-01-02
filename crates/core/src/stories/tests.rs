@@ -584,6 +584,15 @@ fn the_person_chooses_who_sees_the_stories() {
     assert_eq!(readers(), [2, 4]);
     a.set_audience(false, &[1, 3], &[]).unwrap();
     assert_eq!(readers(), [1], "named by the person");
+    // The same person once more, and that time they have not answered yet.
+    let load = |id| a.db.get::<Contact>(&m::contact(id)).unwrap().unwrap();
+    let save = |c: Contact| a.db.write::<_, DbError>(|t| c.save(t)).unwrap();
+    let (inviter, before) = (load(1).peer.unwrap(), load(3));
+    let stage = Stage::Joining { secret: Default::default(), inviter, pending: None };
+    save(Contact { peer: Some(inviter), hidden: false, stage, ..load(3) });
+    a.set_audience(false, &[3], &[]).unwrap();
+    assert_eq!(readers(), [1], "the story goes to them, and the screen has to say so");
+    save(before);
     a.set_audience(true, &[], &[]).unwrap();
     // A line in the chat that says who has set the timer is no letter.
     a.set_timer(1, 3600).unwrap();
@@ -749,6 +758,69 @@ fn film(n: u8) -> Media {
         width: 9,
         height: 9,
         name: String::new(),
+    }
+}
+
+/// A person under two numbers, and the one that reaches them is hidden: the story goes there, and the screen speaks of the
+/// other one. Under the number in sight they may hear nothing any more.
+#[test]
+fn a_story_goes_to_the_number_that_works() {
+    let (_dir, a, _b) = friends("story-number");
+    let twin = Contact { id: 2, made: u64::MAX, ..contact(&a) };
+    // Back through a common group after losing the database: still ours, and only the new number reaches them.
+    let back = Contact { via: Some(9), written: false, ..twin.clone() };
+    a.db.write::<_, DbError>(|t| back.save(t)).unwrap();
+    assert_eq!(a.readers().unwrap(), [2]);
+    // To the eye they are only somebody from a group: as a reader they would tell of the hidden chat.
+    a.hide(1, "тихий омут").unwrap();
+    for all in [true, false] {
+        a.reveal("тихий омут").unwrap();
+        a.set_audience(all, if all { &[] } else { &[1] }, &[]).unwrap();
+        assert_eq!(a.readers().unwrap(), [2]);
+        a.conceal();
+        assert!(a.readers().unwrap().is_empty());
+        let story = a.publish_story(&file(&a, &[2; 100], VIDEO));
+        assert!(matches!(story, Err(ClientError::NoReaders)));
+    }
+    a.reveal("тихий омут").unwrap();
+    a.unhide(1).unwrap();
+    a.set_audience(true, &[], &[]).unwrap();
+    a.db.write::<_, DbError>(|t| twin.save(t)).unwrap();
+    a.hide(2, "тайна тайна").unwrap();
+    a.conceal();
+    assert_eq!(a.readers().unwrap(), [1], "one fewer would tell that there is another number");
+    publish(&a, &[1; 100]);
+    let (_, s) = a.db.scan::<Story>(&m::stories()).unwrap().remove(0);
+    assert_eq!(s.to, [2]);
+    a.db.write(|t| watched(t, 2, &s.id, now_ms(), &mut After::default())).unwrap();
+    let who = || (mine(&a).people, mine(&a).seen.iter().map(|(id, _)| *id).collect::<Vec<_>>());
+    assert_eq!(who(), (1, vec![1]));
+    a.reveal("тайна тайна").unwrap();
+    assert_eq!(who(), (1, vec![2]));
+    a.conceal();
+    // Somebody from a common group is no reader of what is meant for everybody, and is not named as one. What was published
+    // before stays as it was.
+    change(&a, |c| (c.via, c.written) = (Some(9), false));
+    assert_eq!((a.readers().unwrap(), who()), (vec![], (1, vec![1])));
+    change(&a, |c| c.via = None);
+    // An invitation that has run out reaches nobody, however late it was made.
+    let prekey = crate::handshake::Prekey::inviter(&a.identity, 1).unwrap();
+    let stage = Stage::Invited { secret: Default::default(), prekey, answered: None };
+    let old = Contact { id: 3, restored: true, stage: stage.clone(), ..contact(&a) };
+    let out = Contact { id: 4, made: u64::MAX, stage, ..contact(&a) };
+    let all = [contact(&a), old, out].map(|c| (0, c));
+    assert_eq!(audience::same(&all, &[contact(&a)], &contact(&a)), Some(3));
+    a.reveal("тайна тайна").unwrap();
+    a.remove_contact(2).unwrap();
+    a.db.write::<_, DbError>(|t| {
+        Contact { id: 5, made: 1, ..all[2].1.clone() }.save(t)?;
+        Contact { id: 4, created_day: 0, ..all[2].1.clone() }.save(t)
+    })
+    .unwrap();
+    for (gone, left) in [(1, vec![5]), (5, vec![])] {
+        a.remove_contact(gone).unwrap();
+        let (_, s) = a.db.scan::<Story>(&m::stories()).unwrap().remove(0);
+        assert_eq!(s.to, left);
     }
 }
 
@@ -1223,4 +1295,64 @@ fn a_story_cannot_be_asked_for_at_the_address_of_a_link() {
     let at = book.names.iter().filter(|(_, o)| matches!(o, Owner::Story(_)));
     assert_eq!(at.map(|((at, _), _)| *at).collect::<Vec<_>>(), [book.main.unwrap()]);
     assert_eq!(book.own.len(), 2);
+}
+
+/// What was under way when the person was blocked.
+#[test]
+fn a_block_stops_what_is_on_its_way_but_not_a_file() {
+    let (_dir, a, b) = friends("blocked-way");
+    let mut photo = std::io::Cursor::new(Vec::new());
+    image::RgbImage::new(99, 99).write_to(&mut photo, image::ImageFormat::Png).unwrap();
+    b.set_photo(Some(&photo.into_inner())).unwrap();
+    b.send_media(1, vec![7; 40_000], Kind::Voice { ms: 5 }).unwrap();
+    let letters = || {
+        for (key, i) in queue(&b) {
+            let i = Outgoing { envelope: None, ..i };
+            b.db.write::<_, DbError>(|t| t.put(&key, &i)).unwrap();
+        }
+        let mut all = crate::offline::parse_bundle(&b.export_bundle().unwrap()).unwrap();
+        all.retain(|r| r.kind == 1);
+        a.import_bundle(&crate::testkit::bundle(&all)).unwrap();
+    };
+    letters();
+    assert!(contact(&a).card.coming.is_some());
+    publish(&a, &[1; 100]);
+    a.block(1, true).unwrap();
+    // They never hear of our story, and their new photo is not shown.
+    say(&a);
+    assert!(queue(&a).iter().all(|(_, i)| outbox::kind(i) != Some(STORY)));
+    assert!(row(&a).1.to.is_empty() && contact(&a).card.coming.is_none());
+    // The file of a message that is in the chat still comes, and until then its sender keeps it.
+    letters();
+    carry(&a, &b);
+    let sent = || b.messages(1, 1).unwrap()[0].status;
+    assert_eq!(sent(), crate::model::MessageStatus::Waiting);
+    carry(&b, &a);
+    let file = a.messages(1, 1).unwrap().remove(0);
+    assert!(matches!(file.body, crate::model::Body::Media { ready: true, .. }));
+    carry(&a, &b);
+    assert_eq!(sent(), crate::model::MessageStatus::Delivered);
+    assert!(contact(&a).card.photo.is_none());
+}
+
+/// A file they did not want does not count as delivered because its sender has been blocked since.
+#[test]
+fn a_refused_file_stays_refused_after_a_block() {
+    let (_dir, a, b) = friends("blocked-refused");
+    b.send_media(1, vec![7; 40_000], Kind::Voice { ms: 5 }).unwrap();
+    let letter = || {
+        for (key, i) in queue(&b) {
+            let i = Outgoing { envelope: None, ..i };
+            b.db.write::<_, DbError>(|t| t.put(&key, &i)).unwrap();
+        }
+        let mut all = crate::offline::parse_bundle(&b.export_bundle().unwrap()).unwrap();
+        all.retain(|r| r.kind == 1);
+        a.import_bundle(&crate::testkit::bundle(&all)).unwrap();
+    };
+    letter();
+    a.remove_message(1, a.messages(1, 1).unwrap()[0].seq).unwrap();
+    a.block(1, true).unwrap();
+    a.live().acks.clear();
+    letter();
+    assert!(a.live().acks.is_empty(), "nothing to confirm");
 }

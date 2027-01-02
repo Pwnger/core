@@ -17,7 +17,8 @@ use crate::model::{
 };
 use crate::styled::Styled;
 use crate::{
-    attachments, backup, cards, fading, groups, meeting, outbox, places, reactions, stories,
+    attachments, backup, blocked, cards, fading, groups, meeting, outbox, places, reactions,
+    stories,
 };
 
 /// Records wait this many days in mailboxes and with neighbors, and one more for clocks that are behind.
@@ -28,7 +29,7 @@ const MAX_PARTIALS: usize = 64;
 const INVITE_DAYS: u32 = 8;
 /// They have answered, but have written nothing yet: they may be away, but not for ever, and all this time we keep
 /// one more service for them.
-const PROOF_DAYS: u32 = 60;
+pub(crate) const PROOF_DAYS: u32 = 60;
 /// An invitation that was never answered. Those we know from a copy are asked again and again: `places::renew`.
 pub(crate) fn expired(c: &Contact) -> bool {
     if c.restored {
@@ -59,6 +60,10 @@ pub(crate) fn receive(client: &Client, contact: u32, envelope: &[u8]) -> Result<
         let Some(mut c) = Contact::load(t, contact)? else { return Ok(Found::Alien) };
         let opened = c.inboxes()?.iter().find_map(|q| q.open(envelope).ok());
         let Some((plain, salt)) = opened else { return Ok(Found::Alien) };
+        // Without the internet, records that we would not come for ourselves any more also end up here.
+        if expired(&c) {
+            return Err(ClientError::Expired);
+        }
         match plain.first() {
             Some(1) => decrypt(client, t, &mut c, &plain, &salt, &mut after)?,
             Some(2) => {
@@ -97,6 +102,8 @@ pub(crate) struct After {
     pub tend: bool,
     /// Their service is another one: what failed at the former says nothing about it.
     pub moved: Option<u32>,
+    /// Groups that have used up their turn for this hour.
+    pub caught_up: Vec<u32>,
 }
 
 impl After {
@@ -106,6 +113,7 @@ impl After {
         {
             let mut live = client.live();
             live.outbox.retain(|seq, _| !self.gone.contains(seq));
+            live.caught_up.extend(self.caught_up.iter().map(|id| (*id, std::time::Instant::now())));
             for id in &self.erased {
                 live.acks.remove(id);
                 live.peers.remove(id);
@@ -136,8 +144,9 @@ impl After {
     }
 }
 
-/// A letter that was waiting for a new list of group members. If it is still early, it waits further.
-pub(crate) fn again(client: &Client, key: &[u8]) -> Result<()> {
+/// A letter that was waiting for a new list of group members. If it is still early, it waits further. `true`: the groups have
+/// to be put in order. By whoever asks, when all are done: from here, each letter would begin that inside the one before it.
+pub(crate) fn again(client: &Client, key: &[u8]) -> Result<bool> {
     let mut after = After::default();
     client.db.write(|t| {
         let id = key.get(1..5).and_then(|id| id.try_into().ok()).map(u32::from_be_bytes);
@@ -151,8 +160,9 @@ pub(crate) fn again(client: &Client, key: &[u8]) -> Result<()> {
         }
         Ok::<_, ClientError>(())
     })?;
+    let tend = std::mem::take(&mut after.tend);
     after.done(client);
-    Ok(())
+    Ok(tend)
 }
 
 fn decrypt(
@@ -168,8 +178,7 @@ fn decrypt(
     let first = !matches!(c.stage, Stage::Active);
     if first {
         // The first message on the final key proves the other side's identity (§4, step 4).
-        c.stage = Stage::Active;
-        c.restored = false;
+        (c.stage, c.restored) = (Stage::Active, false);
         after.ready = Some(c.id);
         // The queue from the link is not needed any more.
         let last = c.recv.len().saturating_sub(1);
@@ -226,17 +235,7 @@ fn take(
     };
     // Nothing is common any more with somebody who was deleted: only what keeps the connection matters.
     let over = c.dropped && c.hidden && from.is_none() && groups::shared(t, c)?.is_none();
-    let body = match body {
-        // They tell the profile once, and the person may come back: see `cards::came`. And a file of the group we have left
-        // may still be loading.
-        Wire::Affair(..)
-        | Wire::Place(_)
-        | Wire::Queue { .. }
-        | Wire::Profile(_)
-        | Wire::Enough(_) => body,
-        _ if over => Wire::Unknown,
-        body => body,
-    };
+    let blocked = blocked::is(t, c.peer.as_ref())?;
     let (seconds, body) = match body {
         Wire::Fading { seconds, body } => (seconds, *body),
         body => (0, body),
@@ -276,12 +275,24 @@ fn take(
         before = Some(mark);
     }
     let repeated = before.is_some();
+    let stays = match &body {
+        // A file of the group we have left may still be loading.
+        Wire::Affair(..) | Wire::Place(_) | Wire::Queue { .. } | Wire::Enough(_) => true,
+        // They tell the profile once, and the person may come back: see `cards::came`.
+        Wire::Profile(_) => !blocked,
+        // Without the list nobody in the group would be heard.
+        Wire::Roster { .. } => !over,
+        // One that was here before may be still on its way or have been refused, and only the sender has it.
+        Wire::Media(_) if repeated => true,
+        _ => !over && !blocked,
+    };
+    let body = if stays { body } else { Wire::Unknown };
     // An attachment is confirmed when the file is assembled: until then the sender must keep it for us.
     let early = if let Wire::Media(_) | Wire::Profile(_) = &body {
         let awaited = attachments::awaited(t, &seen)?;
         let waiting = awaited.is_some();
         if let (Some(d), Wire::Media(media)) = (awaited, &body) {
-            let moved = attachments::redirect(t, d, c.id, media)?;
+            let moved = attachments::redirect(t, d, c, media)?;
             after.reread |= moved;
             // Chunks under the new key could have come through people nearby before the letter.
             client.live().recheck |= moved;
@@ -511,10 +522,6 @@ fn handshake(
     plain: &[u8],
     after: &mut After,
 ) -> Result<()> {
-    // Without the internet, records that we would not come for ourselves any more also end up here.
-    if expired(c) {
-        return Err(ClientError::Expired);
-    }
     let fragment = parse_fragment(plain)?;
     let step = fragment.step;
     let whole = c.assembly.add(fragment);
@@ -539,7 +546,9 @@ fn handshake(
                 return Err(ClientError::BadInput);
             }
             *answered = Some(h384(&[&msg]));
-            c.called = None;
+            // It has done its work, and their last step may be weeks away.
+            prekey.forget();
+            (c.called, c.made) = (None, t.next(m::COUNTER)?);
             let step3_to = Invite::queues(secret)?.from_inviter;
             c.peer = Some(session.peer);
             c.renew.get_or_insert(session.renew);
@@ -567,15 +576,15 @@ fn handshake(
             c.ratchet = Some(session.ratchet);
             c.send = Some(session.send);
             c.recv = vec![Inbox::new(session.recv, today())];
-            c.stage = Stage::Active;
+            (c.stage, c.made) = (Stage::Active, t.next(m::COUNTER)?);
             inherit_verification(t, c)?;
             c.save(t)?;
             client.live().recheck = true;
             after.gone.extend(outbox::drop_handshake(client, t, c)?);
             groups::remind_again(client, t, c, after)?;
             // The very first letter will prove to the other side that it is us.
-            places::tell(client, t, c)?;
-            cards::tell(client, t, c)?;
+            after.gone.extend(places::tell(client, t, c)?);
+            after.gone.extend(cards::tell(client, t, c)?);
             (after.tend, after.ready) = (true, Some(c.id));
         }
         _ => {
@@ -630,6 +639,40 @@ mod tests {
     use crate::model::MessageStatus;
     use crate::offline::parse_bundle;
     use crate::testkit::{bundle, carry, contact, friends, outbox as queued, setup, texts};
+
+    /// They answered the invitation and were away for months: a letter brought by hand does not bring it back to life.
+    #[test]
+    fn a_letter_does_not_revive_what_has_expired() {
+        let (_dir, a, b) = setup("revived");
+        let (_, link) = a.invite("Борис").unwrap();
+        b.join(&link, "Анна").unwrap();
+        carry(&a, &b);
+        carry(&b, &a);
+        // Their last step is made, and the keys that are no longer needed for it are gone.
+        let Stage::Invited { prekey, answered: Some(_), .. } = contact(&a).stage else { panic!() };
+        let mut spent = prekey.clone();
+        spent.forget();
+        assert!(postcard::to_allocvec(&prekey) == postcard::to_allocvec(&spent));
+        carry(&a, &b);
+        b.send_text(1, "привет").unwrap();
+        let pass = |days: i64| {
+            let day = i64::from(today()) - days;
+            crate::testkit::change(&a, |c| c.created_day = day as u32);
+        };
+        pass(i64::from(PROOF_DAYS) + 1);
+        carry(&b, &a);
+        assert!(texts(&a).is_empty() && !matches!(contact(&a).stage, Stage::Active));
+        pass(i64::from(PROOF_DAYS));
+        let again = || {
+            for (key, o) in queued(&b) {
+                let o = m::Outgoing { envelope: None, ..o };
+                b.db.write::<_, DbError>(|t| t.put(&key, &o)).unwrap();
+            }
+        };
+        again();
+        carry(&b, &a);
+        assert_eq!(texts(&a), ["привет"]);
+    }
 
     /// A part that found no room is not confirmed and comes again.
     #[test]

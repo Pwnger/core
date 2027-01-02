@@ -85,6 +85,8 @@ pub struct Contact {
     pub pinned: bool,
     /// Hidden, but its password has been typed: otherwise it would not be here.
     pub hidden: bool,
+    /// Nothing from them is shown, here or in a group.
+    pub blocked: bool,
     /// What they say about themselves.
     pub about: String,
     /// What they call themselves, if it is not the name they are shown under.
@@ -153,6 +155,7 @@ impl From<ContactView> for Contact {
             via: c.via,
             pinned: c.pinned,
             hidden: c.hidden,
+            blocked: c.blocked,
             about: c.about,
             calls: c.calls,
             photo: c.photo.map(Into::into),
@@ -259,6 +262,8 @@ pub struct Member {
     pub me: bool,
     pub contact: Option<i64>,
     pub verified: bool,
+    /// Nothing from them is shown.
+    pub blocked: bool,
 }
 
 impl From<MemberView> for Member {
@@ -270,6 +275,7 @@ impl From<MemberView> for Member {
             me: m.me,
             contact: m.contact.map(Into::into),
             verified: m.verified,
+            blocked: m.blocked,
         }
     }
 }

@@ -4,7 +4,7 @@ There has been no external audit. The [limits](docs/limits.md) are known and nee
 
 ## Report a vulnerability
 
-Use [private reporting](https://github.com/Pwnger/core/security/advisories/new) on GitHub, for every repository of Pwnger. Please do not open a public issue before there is a fix.
+Use [private reporting](https://github.com/Pwnger/core/security/advisories/new) on GitHub, for every repository of Pwnger, or write to abuse-pwnger@pwn-all.com. Please do not open a public issue before there is a fix.
 
 Say what an attacker needs, what they get, and how to repeat it. A test or a few lines of code help most.
 

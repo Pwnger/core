@@ -465,6 +465,10 @@ msgid "There are too many already"
 msgstr "すでに数が多すぎます"
 
 #: client.rs
+msgid "You have blocked this person"
+msgstr "この人をブロックしています"
+
+#: client.rs
 msgid "Nobody would see it: choose who is shown your stories"
 msgstr "このままでは誰もストーリーを見ることができません。ストーリーの公開相手を選んでください"
 

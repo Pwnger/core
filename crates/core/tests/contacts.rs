@@ -82,10 +82,12 @@ fn duress_password() {
     let c = open("другой").unwrap();
     assert!(!c.replaced());
     c.set_duress("другой", Some("третий")).unwrap();
+    assert!(!c.is_erased());
     let erased = ClientError::Db(DbError::Erased);
     assert_eq!(c.words("третий").err(), Some(erased));
     assert_eq!(erased.text(), ClientError::Db(DbError::WrongPassword).text());
-    assert!(c.contacts().is_err());
+    assert!(c.is_erased() && c.contacts().is_err());
+    assert_eq!(c.check_screen("третий").err(), Some(erased), "a locked window has to hear of it");
     drop(c);
     assert_ne!(*open("третий").unwrap().words("третий").unwrap(), *words);
 }

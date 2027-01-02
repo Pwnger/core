@@ -102,35 +102,39 @@ pub fn parse_fragment(plain: &[u8]) -> Result<Fragment> {
     let mut r = Reader::new(plain);
     let (kind, step, id) = (r.u8()?, r.u8()?, r.array()?);
     let (index, total, len) = (r.u8()?, r.u8()?, r.u16()?);
+    let size = usize::from(len);
     if kind != 2
+        || !(1..=3).contains(&step)
         || index >= total
         || usize::from(total) > MAX_FRAGMENTS
-        || usize::from(len) > FRAGMENT
+        || size > FRAGMENT
+        || index + 1 < total && size != FRAGMENT
     {
         return Err(Error::Format);
     }
-    Ok(Fragment { step, id, index, total, data: r.take(len.into())?.to_vec() })
+    Ok(Fragment { step, id, index, total, data: r.take(size)?.to_vec() })
 }
 
 /// Assembly of handshake messages. Whoever intercepted the link can write to the same queue, so parts of different
 /// messages are not mixed, and the finished one is checked against the hash.
 #[derive(Default, Clone, serde::Serialize, serde::Deserialize)]
-pub struct Assembly(Vec<([u8; 8], Parts)>);
+pub struct Assembly(Vec<(u8, [u8; 8], Parts)>);
 
 type Parts = Vec<Option<Vec<u8>>>;
 
 impl Assembly {
     pub fn add(&mut self, f: Fragment) -> Option<Vec<u8>> {
-        let same =
-            |(id, parts): &([u8; 8], Parts)| *id == f.id && parts.len() == usize::from(f.total);
+        let same = |(step, id, parts): &(u8, [u8; 8], Parts)| {
+            (*step, *id, parts.len()) == (f.step, f.id, f.total.into())
+        };
         let at = self.0.iter().position(same).unwrap_or_else(|| {
             if self.0.len() >= MAX_ASSEMBLIES {
                 self.0.remove(0);
             }
-            self.0.push((f.id, vec![None; f.total.into()]));
+            self.0.push((f.step, f.id, vec![None; f.total.into()]));
             self.0.len() - 1
         });
-        let (_, parts) = self.0.get_mut(at)?;
+        let (.., parts) = self.0.get_mut(at)?;
         *parts.get_mut(usize::from(f.index))? = Some(f.data);
         let msg = parts.iter().cloned().collect::<Option<Vec<_>>>()?.concat();
         self.0.remove(at);
@@ -183,5 +187,15 @@ mod tests {
         for tail in [[3, 3, 0, 0], [0, 1, 0xff, 0xff], [0, 9, 0, 1]] {
             assert!(parse_fragment(&[&[2, 1][..], &[0; 8], &tail].concat()).is_err());
         }
+        // A short piece in the middle, a step that does not exist, and pieces of two steps.
+        plains.reverse();
+        let change = |at: usize, to: u8| {
+            let mut bad = plains[0].to_vec();
+            bad[at] = to;
+            parse_fragment(&bad)
+        };
+        assert!(change(13, 0).is_err() && change(1, 0).is_err() && change(1, 4).is_err());
+        a.add(change(1, 2).unwrap());
+        assert!(plains[1..].iter().all(|p| a.add(parse_fragment(p).unwrap()).is_none()));
     }
 }

@@ -906,19 +906,16 @@ impl Client {
         let (send, recv, sum) = timed(greet(&mut rd, &mut wr, initiator)).await?;
         let mut tx = Sealed { io: wr, key: send, n: 0 };
         let mut rx = Sealed { io: rd, key: recv, n: 0 };
-        let mut all = Summary::default();
         let mut talk =
             Talk { via, line, own, sum, left: via.most(), letters: LETTERS, ..Talk::default() };
         for round in 0..MAX_ROUNDS {
             match self.round(&mut tx, &mut rx, &mut talk).await {
-                Ok(None) => break,
-                Ok(Some(sum)) => {
-                    all.own += sum.own;
-                    all.carried += sum.carried;
-                }
+                Ok(true) => {}
+                Ok(false) => break,
                 // What has been taken before the break stays taken.
-                Err(e) if round == 0 || matches!(e, ClientError::Db(_)) => return Err(e),
-                Err(_) => return Ok(Summary { given: talk.arrived, ..all }),
+                Err(e) if matches!(e, ClientError::Db(_)) => return Err(e),
+                Err(e) if round == 0 && talk.taken.own + talk.taken.carried == 0 => return Err(e),
+                Err(_) => return Ok(Summary { given: talk.arrived, ..talk.taken }),
             }
         }
         // "I have everything", both ways: a closed Bluetooth channel drops what the other side has
@@ -930,17 +927,17 @@ impl Client {
             self.talked(via, talk.peer, talk.told);
         }
         let _ = timed(async { Ok(tx.io.shutdown().await?) }).await;
-        Ok(Summary { given: talk.arrived, ..all })
+        Ok(Summary { given: talk.arrived, ..talk.taken })
     }
 
-    /// Lists of what each has, then what the other lacks. `None` — neither lacked anything, and both
+    /// Lists of what each has, then what the other lacks. `false` — neither lacked anything, and both
     /// see it.
     async fn round<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
         &self,
         tx: &mut Sealed<W>,
         rx: &mut Sealed<R>,
         talk: &mut Talk,
-    ) -> Result<Option<Summary>> {
+    ) -> Result<bool> {
         let newest = self.live().newest;
         // A receipt named right after a letter would tell the neighbour whose that letter is. Not in the same
         // conversation either, however long it is.
@@ -1047,13 +1044,21 @@ impl Client {
         }
         // Not all fitted: come again soon.
         talk.told = Some(if all { newest } else { 0 });
-        let (sent, got) = tokio::join!(tx.send_all(&out), rx.recv_all(talk.via.most()));
-        sent?;
-        let got = parse_records(&got?)?;
-        if talk.given == 0 && got.is_empty() {
-            return Ok(None);
+        let mut got = Vec::new();
+        let most = talk.via.most();
+        let (sent, heard) = tokio::join!(tx.send_all(&out), rx.recv_into(&mut got, most));
+        if heard.is_err() {
+            // They have walked away in the middle. Each record is whole by itself, and the radio has worked for them.
+            got.truncate(whole(&got));
         }
-        self.accept(got, true, &mut talk.errands).map(Some)
+        let got = parse_records(&got)?;
+        let more = talk.given > 0 || !got.is_empty();
+        if more {
+            let sum = self.accept(got, true, &mut talk.errands)?;
+            talk.taken.own += sum.own;
+            talk.taken.carried += sum.carried;
+        }
+        sent.and(heard).map(|()| more)
     }
 }
 
@@ -1114,6 +1119,8 @@ struct Talk {
     given: usize,
     /// So many records have certainly come to them.
     arrived: usize,
+    /// What we have got.
+    taken: Summary,
 }
 
 /// First into the other side's mailbox: there it is sure to be accepted, while they themselves may be offline.
@@ -1153,6 +1160,17 @@ pub fn parse_records(raw: &[u8]) -> crate::Result<Vec<Record>> {
         out.push(record);
     }
     Ok(out)
+}
+
+/// How many bytes at the beginning are whole records.
+fn whole(raw: &[u8]) -> usize {
+    let mut end = 0;
+    while let Some(size) = raw.get(end).and_then(|kind| Record::size(*kind))
+        && raw.len() - end > size
+    {
+        end += 1 + size;
+    }
+    end
 }
 
 /// A communication error with a neighbor: it can be retried at any moment.
@@ -1253,6 +1271,11 @@ impl<W: AsyncWrite + Unpin> Sealed<W> {
 impl<R: AsyncRead + Unpin> Sealed<R> {
     async fn recv_all(&mut self, max: usize) -> Result<Vec<u8>> {
         let mut out = Vec::new();
+        self.recv_into(&mut out, max).await.map(|()| out)
+    }
+
+    /// Into the empty `out`, where what has come before a break stays.
+    async fn recv_into(&mut self, out: &mut Vec<u8>, max: usize) -> Result<()> {
         loop {
             let nonce = self.nonce();
             let chunk = timed(async {
@@ -1266,9 +1289,10 @@ impl<R: AsyncRead + Unpin> Sealed<R> {
             })
             .await?;
             if chunk.is_empty() {
-                return Ok(out);
+                return Ok(());
             }
             if out.len() + chunk.len() > max {
+                out.clear();
                 return Err(ClientError::TooLarge);
             }
             out.extend_from_slice(&chunk);
@@ -1528,7 +1552,7 @@ pub(crate) mod tests {
             let (via, own) = (Near::Lan, b.nearby_name().unwrap());
             let mut talk =
                 Talk { via, own, sum, left: via.most(), letters: LETTERS, ..Talk::default() };
-            b.round(&mut tx, &mut rx, &mut talk).await.unwrap().unwrap();
+            assert!(b.round(&mut tx, &mut rx, &mut talk).await.unwrap());
             let lines = [&own[..], &(LETTERS as u32).to_be_bytes(), &[0; 4]].concat();
             tx.send_all(&lines).await.unwrap();
             if waits {
@@ -1538,6 +1562,31 @@ pub(crate) mod tests {
         let (ours, ()) = tokio::join!(a.sync(x, Near::Lan, true), theirs);
         assert_eq!(texts(&b), ["раз"]);
         assert!(ours.unwrap().given > 0);
+    }
+
+    /// They always walk apart in the middle, and every time some letters more have got across.
+    #[tokio::test]
+    async fn letters_before_a_break_stay() {
+        let (_dir, a, b) = crate::testkit::friends("walks-away");
+        for i in 0..30 {
+            a.send_text(1, i.to_string()).unwrap();
+        }
+        let mut before = 0;
+        for _ in 0..6 {
+            let (x, y) = tokio::io::duplex(1 << 10);
+            let (rd, wr) = split(y);
+            let cut = tokio::io::join(rd.take(3 * FRAME as u64), wr);
+            let (_, theirs) =
+                tokio::join!(a.sync(x, Near::Lan, true), b.sync(cut, Near::Lan, false));
+            let now = texts(&b).len();
+            assert!(now > before && theirs.unwrap().own >= now - before, "{before}, {now}");
+            assert!(before > 0 || now < 20, "not all at once: {now}");
+            before = now;
+            if now == 30 {
+                return;
+            }
+        }
+        panic!("only {before}");
     }
 
     #[test]

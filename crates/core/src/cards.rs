@@ -11,7 +11,7 @@ use crate::media::{FACE, prepare_face};
 use crate::model::{
     self as m, Body, Card, Contact, Download, Face, Kind, Message, Outgoing, Payload,
 };
-use crate::{outbox, places};
+use crate::{blocked, outbox, places};
 
 /// Bytes of a photo from somebody else.
 const MAX_FACE: u32 = 128 << 10;
@@ -28,11 +28,12 @@ pub(crate) fn tell(client: &Client, t: &mut Tx<'_>, c: &Contact) -> Result<Vec<u
     let ready = c.ratchet.as_ref().is_some_and(|r| r.can_send());
     // What we do not say any more goes first, whether the new one can go now or not: its photo is no longer here.
     // And nothing goes to one whom we do not take for ours any more.
-    let stale = |n: u32| n != card.number || !known(c);
+    let ours = known(c) && !blocked::is(t, c.peer.as_ref())?;
+    let stale = |n: u32| n != card.number || !ours;
     let old = |i: &Outgoing| matches!(&i.payload, Payload::Content { raw, .. } if number(raw).is_some_and(stale));
     let gone = outbox::cancel(client, t, c.id, old)?;
     let same = |raw: &[u8]| number(raw) == Some(card.number);
-    if !ready || c.carded >= card.number || !known(c) || places::pending(client, t, c.id, same)? {
+    if !ready || c.carded >= card.number || !ours || places::pending(client, t, c.id, same)? {
         return Ok(gone);
     }
     let (mut photo, mut upload) = (None, None);
@@ -119,6 +120,16 @@ pub(crate) fn missed(t: &mut Tx<'_>, c: &mut Contact, blob: u64) -> Result<bool>
     let its = arrived(t, c, blob, false)?;
     c.card.number = c.card.number.saturating_sub(u32::from(its));
     Ok(its)
+}
+
+/// A new photo of theirs that is on its way is not to be shown.
+pub(crate) fn stop(t: &mut Tx<'_>, c: &mut Contact) -> Result<()> {
+    if let Some(blob) = c.card.coming.map(|face| face.blob) {
+        missed(t, c, blob)?;
+        attachments::forget(t, blob)?;
+        c.save(t)?;
+    }
+    Ok(())
 }
 
 /// The file has come: `whole` if it is what was said. `false`: it was not the photo of this contact.

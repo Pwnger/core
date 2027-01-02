@@ -181,9 +181,8 @@ impl Reader {
     }
 }
 
-/// Removes what has no place in a copy. The transaction is then rolled back, the database itself does not change.
+/// Removes what has no place in a copy. It is undone then, the database itself does not change.
 fn strip(t: &mut Tx<'_>) -> Result<()> {
-    files::sweep(t, true)?;
     stories::strip(t)?;
     tongues::strip(t)?;
     // What is disappearing must disappear, not lie in a file.
@@ -204,6 +203,8 @@ fn strip(t: &mut Tx<'_>) -> Result<()> {
         }
         fades.insert(m::seq_of(&key));
     }
+    // After that: a file for one look that was still coming and would disappear may come again.
+    files::sweep(t, true)?;
     for (key, mut item) in t.scan::<Outgoing>(&m::outbox())? {
         // A list of a group waits for the person to look through it, see `groups::overtake`, and then a new one is made.
         let about = |raw: &[u8]| {
@@ -211,7 +212,9 @@ fn strip(t: &mut Tx<'_>) -> Result<()> {
         };
         let stale = matches!(&item.payload, Payload::Content { raw, .. } if about(raw));
         let about = |id| faded.contains(&(item.chat, id));
+        // So do introductions: one of the two may have been removed since. They are asked for again.
         if stale
+            || groups::introduces_somebody(&item)
             || item.once
             || item.message.is_some_and(|seq| fades.contains(&seq))
             || !faded.is_empty() && reactions::target_of(&item).is_some_and(about)
@@ -295,24 +298,6 @@ fn fades_away(body: &Wire) -> bool {
     }
 }
 
-/// How a transaction that must be rolled back in any case ended.
-enum Stop {
-    Done,
-    Failed(ClientError),
-}
-
-impl From<DbError> for Stop {
-    fn from(e: DbError) -> Self {
-        Self::Failed(e.into())
-    }
-}
-
-impl From<ClientError> for Stop {
-    fn from(e: ClientError) -> Self {
-        Self::Failed(e)
-    }
-}
-
 /// The counters shared by the two start over together with the session.
 fn reset(c: &mut Contact) {
     (c.queue_number, c.peer_queue_number, c.told, c.place.number) = (0, 0, 0, 0);
@@ -393,6 +378,10 @@ pub(crate) fn greeted(
             }
             let (answer, pending) = respond(&client.identity, &secret, &peer, msg, now_secs())?;
             if !greets {
+                // Their letter of long ago, or they will soon hear that another one works.
+                if groups::spare(&groups::everyone(t)?, c) {
+                    return Ok(false);
+                }
                 // They answer ours and not we theirs. But if they did so before they came back, they know nothing of it
                 // any more, and neither our last step nor theirs is awaited by anyone: so once more from the beginning.
                 c.again = vec![Again { seen, begun: when, pending: None }];
@@ -433,7 +422,7 @@ pub(crate) fn greeted(
             let newer = c.again.iter().any(|a| a.pending.is_some());
             (c.ratchet, c.send) = (Some(session.ratchet), Some(session.send));
             c.recv = vec![Inbox::new(session.recv, today())];
-            (c.stage, c.restored) = (Stage::Active, false);
+            (c.stage, c.restored, c.made) = (Stage::Active, false, t.next(m::COUNTER)?);
             crate::inbox::inherit_verification(t, c)?;
             // Their mailbox may be one the copy knows nothing of, and they are silent until our first letter. They are
             // here now and fetch it themselves, and then say where they read.
@@ -450,7 +439,7 @@ pub(crate) fn greeted(
             groups::remind_again(client, t, c, after)?;
             client.live().recheck = true;
             // The very first letter will prove to them that it is us.
-            places::tell(client, t, c)?;
+            after.gone.extend(places::tell(client, t, c)?);
             (after.ready, after.tend, after.renew) = (Some(c.id), true, true);
         }
         _ => return Ok(false),
@@ -464,15 +453,8 @@ impl Client {
     pub fn export_backup(&self, to: &Path) -> Result<()> {
         self.write_out(to, |file| {
             let mut out = self.identity.root(|seed| Writer::new(file, seed))?;
-            let stop = self.db.write(|t| {
-                strip(t)?;
-                t.each(|key, value| out.record(key, value).map_err(Stop::from))?;
-                Err::<(), _>(Stop::Done)
-            });
-            match stop {
-                Err(Stop::Failed(e)) => Err(e),
-                _ => out.finish(),
-            }
+            self.db.after(strip, |key, value| out.record(key, value))?;
+            out.finish()
         })
     }
 
@@ -527,7 +509,7 @@ fn fill(t: &mut Tx<'_>, input: &mut Reader, own: &Identity, seed: &Seed) -> Resu
     if t.get::<Key>(m::SEED)?.is_none_or(|own| seed.with(|seed| *own != *seed)) {
         return Err(ClientError::BadBackup);
     }
-    s.addresses.look_ahead();
+    s.addresses.look_ahead(s.direct);
     // Whether neighbours may see this device and use its internet is decided on it anew.
     s.offline = false;
     t.del(m::SHARE)?;
@@ -859,7 +841,7 @@ mod tests {
             let mut id = [n; 16];
             id[15] = 0;
             let letter = Content { id, time_ms: now_ms(), body };
-            a.db.write(|t| groups::hold(&a, t, &crate::testkit::contact(&a), &letter)).unwrap();
+            a.db.write(|t| groups::hold(&a, t, &mut crate::testkit::contact(&a), &letter)).unwrap();
         };
         hold(1, [1; 32], text("дождётся списка"));
         hold(2, [2; 32], Box::new(Wire::Fading { seconds: 60, body: text("не дождётся") }));
@@ -914,8 +896,12 @@ mod tests {
         let long = "слово ".repeat(700);
         b.send_text(1, long.trim()).unwrap();
         b.send_media(1, vec![7; 60_000], crate::model::Kind::Voice { ms: 5 }).unwrap();
+        if theirs {
+            let once = crate::model::Kind::Voice { ms: 6 };
+            b.answer_media(1, None, vec![8; 60_000], once, true).unwrap();
+        }
         b.export_bundle().unwrap();
-        // The file has not come, nor has the first part of the text.
+        // The files have not come, nor has the first part of the text.
         let letters = outbox(&b).into_iter().filter(|(_, i)| i.message.is_some()).skip(1);
         let letters: Vec<_> =
             letters.map(|(_, i)| Record { kind: 1, data: i.envelope.unwrap() }).collect();
@@ -931,10 +917,11 @@ mod tests {
         talk(&a, &b);
         assert_eq!(texts(&a), [long.trim()]);
         let whole = |m: &Message| matches!(m.body, Body::Media { ready: true, .. });
-        assert!(a.messages(1, 9).unwrap().iter().any(whole));
+        let all = a.messages(1, 9).unwrap();
+        assert_eq!(all.iter().filter(|m| whole(m)).count(), 1 + usize::from(theirs));
         let ours = b.messages(1, 9).unwrap().into_iter().filter(|m| m.outgoing);
         let ours: Vec<_> = ours.filter(|m| !matches!(m.body, Body::Timer(_))).collect();
-        assert_eq!(ours.len(), 2);
+        assert_eq!(ours.len(), 2 + usize::from(theirs));
         assert!(ours.iter().all(|m| m.status == MessageStatus::Delivered));
     }
 
@@ -1178,12 +1165,7 @@ mod tests {
         let write = |extra: &[u8], long: u32| {
             let file = File::create(&copy).unwrap();
             let mut out = seed(&a).with(|seed| Writer::new(file, seed)).unwrap();
-            a.db.write(|t| {
-                t.each(|key, value| out.record(key, value).map_err(Stop::from))?;
-                Err::<(), Stop>(Stop::Done)
-            })
-            .err()
-            .unwrap();
+            a.db.after(|_| Ok(()), |key, value| out.record(key, value)).unwrap();
             out.put(&long.to_be_bytes()).unwrap();
             out.put(extra).unwrap();
             out.flush(true).unwrap();

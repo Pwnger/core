@@ -230,6 +230,19 @@
              }
          }
      }
+@@ -1473,7 +1405,11 @@
+ const DROP_OLD_AUTHCERTS: &str = "DELETE FROM Authcerts WHERE expires < ?;";
+ /// Query: Discard every consensus that's been expired for at least
+ /// two days.
+-const DROP_OLD_CONSENSUSES: &str = "DELETE FROM Consensuses WHERE valid_until < ?;";
++/// msgr: nor is one kept after a newer one has come into use. The newest stays for as long as upstream says: the next one is asked for
++/// as the difference from it. In memory every other is some megabytes for nothing.
++const DROP_OLD_CONSENSUSES: &str = "
++    DELETE FROM Consensuses WHERE valid_until < ? OR pending = 0 AND valid_until <
++        (SELECT MAX(c.valid_until) FROM Consensuses AS c WHERE c.pending = 0 AND c.flavor = Consensuses.flavor);";
+ /// Query: Discard every bridge descriptor that is too old, or from the future.  (Both ?=now.)
+ #[cfg(feature = "bridge-client")]
+ const DROP_OLD_BRIDGEDESCS: &str = "DELETE FROM BridgeDescs WHERE ? > until OR fetched > ?;";
 --- a/tor-hsservice/src/lib.rs
 +++ b/tor-hsservice/src/lib.rs
 @@ -1112,3 +1112,6 @@

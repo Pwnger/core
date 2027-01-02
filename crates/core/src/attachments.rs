@@ -381,21 +381,25 @@ pub(crate) fn awaited(t: &Tx<'_>, seen: &[u8]) -> Result<Option<Download>> {
     Ok(all.into_iter().map(|(_, d)| d).find(|d| d.seen == seen))
 }
 
-/// The sender changed the contact and sent the letter about the same file again: from here on take it there. A copy from the
-/// old contact could be late, so go back only if the file was not found here.
+/// The sender changed the contact and sent the letter about the same file again: from here on take it there. Letters to a
+/// group go to the contact whose session was made last, and a copy from an older one could be late: go back to that only if
+/// the file was not found here.
 pub(crate) fn redirect(
     t: &mut Tx<'_>,
     mut d: Download,
-    contact: u32,
+    c: &Contact,
     media: &Media,
 ) -> Result<bool> {
-    // The same contact again: what was to be sent has been given a new key meanwhile, and the old one opens nothing.
-    let other = d.contact < contact
-        || d.contact == contact && d.key != media.key
-        || d.contact > contact && d.tries > 0;
+    let other = if d.contact == c.id {
+        // What was to be sent has been given a new key meanwhile, and the old one opens nothing.
+        d.key != media.key
+    } else {
+        let old = Contact::load(t, d.contact)?.map(|old| (old.made, old.id));
+        d.tries > 0 || old < Some((c.made, c.id))
+    };
     let moved = other && d.hash == media.hash && d.size == media.size;
     if moved {
-        (d.contact, d.key) = (contact, media.key.clone());
+        (d.contact, d.key) = (c.id, media.key.clone());
         (d.next_ms, d.tries) = (0, 0);
         t.put(&m::download(d.blob), &d)?;
     }
@@ -490,11 +494,16 @@ pub(crate) async fn run(client: &Arc<Client>) {
 fn due(client: &Client) -> Result<Duration> {
     let goes = client.connected() || client.alone();
     let downs = client.db.scan::<Download>(&m::downloads())?.into_iter().map(|(_, d)| d);
-    let ups = client.db.scan::<Upload>(&m::uploads())?.into_iter().map(|(_, u)| u);
+    let all = client.db.scan::<Upload>(&m::uploads())?;
+    let own = by_ourselves(client);
+    let drops = client.live().drops.iter().filter(|f| own && is_free(f, &all)).map(|f| f.at).min();
+    let ups = all.into_iter().map(|(_, u)| u);
     let ups = ups.filter(|u| goes && !u.left.is_empty() && !unsure(client, u)).map(|u| u.next_ms);
     let downs = downs.filter(|d| !d.held && goes && fits(client, d)).map(|d| d.next_ms);
     let left = |next: u64| Duration::from_millis(next.saturating_sub(now_ms()));
-    Ok(ups.chain(downs).min().map_or(PAUSES.1, left).clamp(PAUSES.0, PAUSES.1))
+    let next = ups.chain(downs).min().map_or(PAUSES.1, left).clamp(PAUSES.0, PAUSES.1);
+    Ok(drops
+        .map_or(next, |at| next.min(at.saturating_duration_since(Instant::now()).max(PAUSES.0))))
 }
 
 /// The transfers whose turn it is. Those that share a place in a mailbox go one after another: the place is small, and
@@ -598,9 +607,13 @@ pub(crate) async fn step(client: &Client) -> Result<bool> {
     if !client.connected() && !client.alone() {
         return Ok(false);
     }
-    if let Some((boxes, key)) = unwanted(client)? {
+    if let Some(file) = unwanted(client)? {
         // Not more than one after another: they may be many, after a chat is deleted.
-        let _ = timeout(CLEAN, clean(client, &boxes, &key)).await;
+        let _ = timeout(CLEAN, clean(client, &file.boxes, &file.key)).await;
+        if file.again {
+            let at = Instant::now() + client.options.pause * 4;
+            client.live().drops.push(Unwanted { at, again: false, ..file });
+        }
         return Ok(true);
     }
     // The sender showed up: their files no longer need to wait for the scheduled time.
@@ -671,15 +684,26 @@ pub(crate) fn give_up(client: &Client) -> Result<Option<u64>> {
     Ok(next)
 }
 
-/// The next file to take out of the mailboxes. While its transfer is still there, the deletion is not written yet, or it
-/// has failed: then the file is needed.
+/// Whether a file can be taken out of the mailboxes now. While its transfer is still there, the deletion is not written yet, or
+/// it has failed: then the file is needed.
+fn is_free(file: &Unwanted, all: &[(Vec<u8>, Upload)]) -> bool {
+    all.iter().all(|(_, u)| u.key != file.key)
+}
+
+/// The network is there, and our requests go by it already: for a moment after it has come back they still go through people
+/// nearby.
+fn by_ourselves(client: &Client) -> bool {
+    client.connected() && !client.alone()
+}
+
+/// The next file to take out of the mailboxes.
 fn unwanted(client: &Client) -> Result<Option<Unwanted>> {
-    if !client.connected() || client.live().drops.is_empty() {
+    if client.live().drops.is_empty() || !by_ourselves(client) {
         return Ok(None);
     }
     let all = client.db.scan::<Upload>(&m::uploads())?;
     let drops = &mut client.live().drops;
-    let at = drops.iter().position(|(_, key)| all.iter().all(|(_, u)| u.key != *key));
+    let at = drops.iter().position(|f| f.at <= Instant::now() && is_free(f, &all));
     Ok(at.map(|at| drops.swap_remove(at)))
 }
 
@@ -960,9 +984,12 @@ async fn download(client: &Client, d: Download) -> Result<bool> {
                 d.next_ms = now_ms();
             } else if cut && !client.connected() {
                 // Our connection was lost, not the chunk: when it is back, go on soon. Somebody looks at the place of a story.
-                d.next_ms = now_ms() + if d.story { 0 } else { 30_000 };
+                // Those nearby are asked more and more rarely, but the way back to the internet must not wait for hours.
+                let near = client.alone();
+                let pause = if near { search_pause(d.tries).min(600_000) } else { 30_000 };
+                d.next_ms = now_ms() + if d.story { 0 } else { pause };
                 // A story has not been looked for yet then: it gets its first time once more, though its term may be near.
-                d.tries = if d.story { 0 } else { d.tries };
+                d.tries = if d.story { 0 } else { d.tries + u32::from(near) };
             } else if all.is_empty() {
                 // The sender has not been asked yet: ask when it is allowed to call.
                 let pause = if pause.is_zero() { PAUSES.1 } else { pause }.min(rest);
@@ -1394,6 +1421,42 @@ mod tests {
         assert_eq!(awake(0, 1, &[now, late]), 1, "counted from ours, where the letter lies");
         assert_eq!(awake(0, 0, &[late, soon]), 1, "all are silent: the one to be asked first");
         assert_eq!(awake(3, 0, &[]), 3);
+    }
+
+    /// Only our own network can take a file back: until then nothing wakes us for it.
+    #[tokio::test]
+    async fn a_file_taken_back_without_a_network_waits_in_silence() {
+        let (_dir, a, _b) = friends("drop-alone");
+        let file = || Unwanted {
+            boxes: Vec::new(),
+            key: zeroize::Zeroizing::new([7; 32]),
+            at: Instant::now(),
+            again: false,
+        };
+        a.live().drops.push(file());
+        a.set_offline(true).unwrap();
+        a.live().cut = true;
+        assert!(a.alone() && unwanted(&a).unwrap().is_none());
+        assert_eq!(due(&a).unwrap(), PAUSES.1);
+        // The transfer is still there: its deletion is not written.
+        a.send_media(1, vec![1; 100], m::Kind::Photo { width: 1, height: 1 }).unwrap();
+        let all = a.db.scan::<Upload>(&m::uploads()).unwrap();
+        let own = || Unwanted { key: all[0].1.key.clone(), ..file() };
+        a.live().drops.push(own());
+        let check = async {
+            a.net.state().wait_for(|s| *s == msgr_net::net::State::Ready).await.unwrap();
+            assert!(!is_free(&own(), &all));
+            assert!(unwanted(&a).unwrap().is_none(), "it would be lost among people nearby");
+            a.live().cut = false;
+            assert!(unwanted(&a).unwrap().is_some_and(|f| f.key == file().key));
+            assert!(unwanted(&a).unwrap().is_none());
+            a.db.write(|t| t.del(&all[0].0)).unwrap();
+            assert!(unwanted(&a).unwrap().is_some());
+        };
+        tokio::select! {
+            () = a.net.run() => panic!(),
+            () = check => {}
+        }
     }
 
     /// The mailbox had no room for the second file for a whole night. In the morning they take the first one.

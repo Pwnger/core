@@ -247,6 +247,11 @@ fn both_tick_a_list_and_nobody_touches_the_ticks_of_the_other() {
 
     assert_eq!(a.tick(1, seq(&a), 3, true), Err(ClientError::BadInput));
     assert_eq!(a.send_list(1, None, &list("пусто", &[" "])), Err(ClientError::BadInput));
+    // What it answers may disappear while it is being written.
+    a.send_list(1, Some(999), &list("ответ", &["раз"])).unwrap();
+    let late = a.messages(1, 1).unwrap().pop().unwrap();
+    assert!(late.reply.is_none() && matches!(late.body, Body::List(_)));
+    a.remove_message(1, late.seq).unwrap();
     let long = vec!["я"; MAX_POINTS + 1];
     assert_eq!(a.send_list(1, None, &list("", &long)), Err(ClientError::TooLarge));
     // A tick at a point that is not there comes to nothing.
@@ -403,5 +408,11 @@ fn a_pin_waits_for_its_letter() {
     assert_eq!(pins(&a), (vec!["поздно".into()], vec![(false, true)]));
     // An older word changes nothing.
     a.db.write(|t| put(t, 1, &to, new(false, 4), false, &mut After::default())).unwrap();
+    assert_eq!(pins(&a), (vec!["поздно".into()], vec![(false, true)]));
+    // Of somebody who was blocked before the letter came nothing is shown.
+    a.db.write(|t| put(t, 1, &[8; 16], new(true, 6), false, &mut After::default())).unwrap();
+    a.block(1, true).unwrap();
+    let late = Message { tag: [8; 16], seq: 901, ..msg };
+    a.db.write(|t| crate::fading::keep(t, 1, &late, 0)).unwrap();
     assert_eq!(pins(&a), (vec!["поздно".into()], vec![(false, true)]));
 }

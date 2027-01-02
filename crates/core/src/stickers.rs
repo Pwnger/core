@@ -33,6 +33,12 @@ impl Client {
             self.live().proved.insert(blob);
             return Ok(player);
         }
+        self.spoiled(chat, seq, blob)?;
+        Err(ClientError::BadInput)
+    }
+
+    /// The file is not what the letter says: it is erased, and the letter shows that.
+    pub(crate) fn spoiled(&self, chat: u32, seq: u64, blob: u64) -> Result<()> {
         self.db.write(|t| {
             crate::files::drop_blob(t, blob)?;
             crate::outbox::set_status(t, chat, seq, |msg| {
@@ -43,7 +49,7 @@ impl Client {
             })
         })?;
         self.emit(Event::Messages(chat));
-        Err(ClientError::BadInput)
+        Ok(())
     }
 
     /// Somebody's sticker as a file.

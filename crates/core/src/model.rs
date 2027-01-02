@@ -37,6 +37,8 @@ pub const CHUNKS_SIZE: &[u8] = b"#g";
 /// What we say about ourselves, and who is shown our stories.
 pub const CARD: &[u8] = b"#p";
 pub const AUDIENCE: &[u8] = b"#a";
+/// The keys of those of whom nothing is shown.
+pub const BLOCKED: &[u8] = b"#x";
 /// Which start of each of our mailboxes we know: `Vec<(Onion, Born)>`.
 pub const BORN: &[u8] = b"#b";
 
@@ -257,9 +259,16 @@ pub struct Addresses {
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Former {
     pub mailbox: Mailbox,
-    /// The last day we look there.
+    /// The day on which we stop looking there.
     pub until: u32,
     pub named: Named,
+}
+
+impl Former {
+    /// Whether our place with this number named it.
+    pub(crate) fn knew(&self, number: u32) -> bool {
+        self.named.iter().any(|(since, last)| (*since..=*last).contains(&number))
+    }
 }
 
 /// From which to which number our `Place` named a mailbox. More than one such time if we came back to it.
@@ -354,6 +363,9 @@ pub struct Contact {
     /// The current queue is the last one.
     pub recv: Vec<Inbox>,
     pub ratchet: Option<Ratchet>,
+    /// When the session was made, or the acquaintance begun if there is none yet, counted in order: of two contacts with one
+    /// person the latest is surely theirs.
+    pub made: u64,
     pub assembly: Assembly,
     /// Accepted messages that have not been reported yet.
     pub acks: Vec<MessageId>,
@@ -431,6 +443,8 @@ pub struct Story {
     pub time_ms: u64,
     /// Who gets it: those who were chosen when it was published.
     pub to: Vec<u32>,
+    /// Because of which numbers they were chosen: see `audience::shown`.
+    pub why: Vec<u32>,
     /// Who has seen it and when.
     pub seen: Vec<(u32, u64)>,
     /// They have been told about it.
@@ -1378,8 +1392,10 @@ mod tests {
             CHUNKS_SIZE,
             CARD,
             AUDIENCE,
+            BLOCKED,
             BORN,
         ];
+        assert_eq!(std::collections::HashSet::from(own).len(), own.len());
         for key in own.into_iter().chain(crate::db::LOCKS) {
             assert!(!TAGS.contains(&key[0]), "{}", String::from_utf8_lossy(key));
         }

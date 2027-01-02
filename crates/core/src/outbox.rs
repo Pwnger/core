@@ -8,7 +8,7 @@ use msgr_net::net::Onion;
 use msgr_net::store::{RecordId, Token, record_id};
 
 use crate::attachments::MAX_SEARCH_MS;
-use crate::client::{Client, ClientError, Event, Live, Result, now_ms, today};
+use crate::client::{Client, ClientError, Event, Live, Result, Unwanted, now_ms, today};
 use crate::content::{
     Body, Content, GROUP, MAX_ACKS, PLACE, PROFILE, QUEUE, ROSTER, STORY, TIMER, WATCHED,
 };
@@ -17,6 +17,7 @@ use crate::envelope::{Queue, new_salt};
 use crate::files::SMALL;
 use crate::invite::Invite;
 use crate::model::{self as m, Contact, Download, Group, Message, Outgoing, Payload, Upload};
+use crate::network::REFUSED;
 use crate::{attachments, cards, groups, offline, places};
 
 const RETRY_MS: u64 = 600_000;
@@ -168,10 +169,13 @@ pub(crate) fn expects(live: &Live, contact: u32) -> bool {
 }
 
 /// Together with the contact again: what is unconfirmed may have stayed in a mailbox they will not look into any more. We wait
-/// a minute in case they still take it themselves, then give it directly. What waited only for our next try goes now.
-pub(crate) fn together(live: &mut Live, contact: u32) {
+/// a minute in case they still take it themselves, then give it directly. What waited only for our next try goes now. Until they
+/// know us (`knows`), that is only the handshake.
+pub(crate) fn together(live: &mut Live, contact: u32, knows: bool) {
     let soon = now_ms() + SOON_MS;
-    for i in live.outbox.values_mut().filter(|i| i.contact == contact && i.next_ms != u64::MAX) {
+    let goes =
+        |i: &&mut Meta| i.contact == contact && i.next_ms != u64::MAX && (knows || i.handshake);
+    for i in live.outbox.values_mut().filter(goes) {
         i.next_ms = i.next_ms.min(soon);
         // Given to a poll just before we parted, it was lost together with the connection.
         (i.busy, i.held) = (i.busy.filter(|_| i.calling), None);
@@ -436,8 +440,12 @@ pub(crate) fn taken(client: &Client, contact: u32, id: &RecordId) {
             live.peer(contact).urgent = !urgent;
         }
     }
-    if let Some(seq) = seq {
-        let _ = finish(client, seq, *id, At::Person);
+    if let Some(seq) = seq
+        && finish(client, seq, *id, At::Person).is_err()
+        && let Some(meta) = client.live().outbox.get_mut(&seq)
+    {
+        // The disk does not take it: given again at once, the letter would go round and round.
+        meta.held = Some(Instant::now() + REFUSED);
     }
 }
 
@@ -605,6 +613,7 @@ pub(crate) fn expire(client: &Client) -> Result<()> {
             }
             take_back(t, &item)?;
             erase(Some(client), t, &key, &item)?;
+            groups::ask_on(client, t, &item)?;
             gone.push((m::seq_of(&key), item.chat));
         }
         Ok::<_, ClientError>(gone)
@@ -630,7 +639,11 @@ fn erase(client: Option<&Client>, t: &mut Tx<'_>, key: &[u8], item: &Outgoing) -
         {
             // Nobody will come for its pieces any more. They may lie in a mailbox, or be on the way there. The mailboxes are
             // named now: later the contact may be gone.
-            client.live().drops.push((boxes, u.key.clone()));
+            let (key, at) = (u.key.clone(), Instant::now());
+            let drops = &mut client.live().drops;
+            // Of a deletion that could not be written.
+            drops.retain(|f| f.key != key);
+            drops.push(Unwanted { boxes, key, at, again: true });
         }
         t.del(&m::upload(id))?;
         if u.round > 1 || u.round > 0 && u.left.len() < attachments::count(u.size).into() {
@@ -923,6 +936,13 @@ mod tests {
         a.db.full.store(true, std::sync::atomic::Ordering::Relaxed);
         assert!(taken().is_err() && a.is_busy() && a.live().outbox[&seq].fresh());
         a.db.full.store(false, std::sync::atomic::Ordering::Relaxed);
+        // Nor is it given to the person again at once: both phones would do nothing else until there is room.
+        let id = record_id(item.envelope.as_deref().unwrap());
+        a.live().outbox.get_mut(&seq).unwrap().given = Some(id);
+        a.db.full.store(true, std::sync::atomic::Ordering::Relaxed);
+        super::taken(&a, 1, &id);
+        a.db.full.store(false, std::sync::atomic::Ordering::Relaxed);
+        assert!(choose(&a, 1, HELD, Taker::Poll).is_none());
         taken().unwrap();
         assert!(!a.is_busy());
     }
@@ -1141,7 +1161,7 @@ mod tests {
         // Given to their poll, and the connection died with the network.
         live.outbox.get_mut(&3).unwrap().release();
         live.outbox.get_mut(&3).unwrap().held = Some(Instant::now() + HELD);
-        together(&mut live, 1);
+        together(&mut live, 1, true);
         assert!(live.outbox[&3].hold(Taker::Call).is_zero());
         assert!(live.outbox[&1].next_ms <= now_ms() + SOON_MS);
         assert_eq!((live.outbox[&2].next_ms, live.outbox[&5].next_ms), (u64::MAX, 1));

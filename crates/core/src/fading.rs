@@ -13,7 +13,7 @@ use crate::model::{
     Reactions, Timer,
 };
 use crate::outbox::{self, GIVE_UP_MS};
-use crate::{attachments, groups, reactions, stories};
+use crate::{attachments, blocked, groups, reactions, stories};
 
 /// A letter cannot be read in less, and the peer can set the timer too.
 pub const MIN_SECONDS: u32 = 30;
@@ -29,6 +29,11 @@ impl Fading {
         let going = matches!(msg.status, MessageStatus::Waiting | MessageStatus::Sent);
         let more = if msg.outgoing && going { GIVE_UP_MS } else { 0 };
         self.due().is_some_and(|due| now >= due.saturating_add(more))
+    }
+
+    /// Theirs, and it has not been on the screen. Seen anywhere but in its chat, it would not begin to disappear.
+    pub(crate) fn unseen(self, msg: &Message) -> bool {
+        !msg.outgoing && self.since.is_none()
     }
 
     /// When the letter will disappear. `None`: it has not been read yet.
@@ -188,26 +193,30 @@ fn sweep(client: &Client) -> Result<Option<u64>> {
     if !late.is_empty() {
         let mut after = After::default();
         let done = client.db.write(|t| {
-            let mut chats = Vec::new();
+            let (mut chats, mut over) = (Vec::new(), Vec::new());
             for (key, f) in &late {
                 let chat = chat_of(key)?;
                 match t.get::<Message>(&m::message(chat, m::seq_of(key)))? {
-                    Some(msg) if f.over(&msg, now) => {
-                        // Those we have met lately could still get it, and anybody our reaction to it.
-                        let going = msg.outgoing && msg.status != MessageStatus::Delivered;
-                        let this = |i: &Outgoing| {
-                            going && i.message == Some(msg.seq)
-                                || i.chat == chat && reactions::target_of(i) == Some(msg.tag)
-                        };
-                        for c in groups::everyone(t)? {
-                            after.gone.extend(outbox::cancel(client, t, c.id, this)?);
-                        }
-                        erase(t, chat, &msg)?;
-                    }
+                    Some(msg) if f.over(&msg, now) => over.push((chat, msg)),
                     Some(_) => continue,
                     None => t.del(key)?,
                 }
                 chats.push(chat);
+            }
+            // Those we have met lately could still get it, and anybody our reaction to it. The queue is read once for all.
+            let going = |msg: &Message| msg.outgoing && msg.status != MessageStatus::Delivered;
+            let letters: HashSet<u64> =
+                over.iter().filter(|(_, msg)| going(msg)).map(|(_, msg)| msg.seq).collect();
+            let targets: HashSet<_> = over.iter().map(|(chat, msg)| (*chat, msg.tag)).collect();
+            let this = |i: &Outgoing| {
+                i.message.is_some_and(|seq| letters.contains(&seq))
+                    || reactions::target_of(i).is_some_and(|tag| targets.contains(&(i.chat, tag)))
+            };
+            for c in if over.is_empty() { Vec::new() } else { groups::everyone(t)? } {
+                after.gone.extend(outbox::cancel(client, t, c.id, this)?);
+            }
+            for (chat, msg) in &over {
+                erase(t, *chat, msg)?;
             }
             chats.dedup();
             after
@@ -265,6 +274,7 @@ impl Client {
         }
         let gone = self.db.write(|t| {
             Contact::load(t, chat)?.ok_or(ClientError::NotFound)?;
+            blocked::stop(t, chat)?;
             let old = t.get::<Timer>(&m::timer(chat))?.map_or(0, |timer| timer.number);
             // By the clock: a database that came back from an old copy must not give a number out twice.
             let number = old.checked_add(1).ok_or(ClientError::TooLarge)?.max(now_secs());

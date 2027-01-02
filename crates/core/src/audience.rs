@@ -5,7 +5,10 @@ use std::collections::HashSet;
 
 use crate::client::{Client, ClientError, Event, Result, clean_name};
 use crate::db::Tx;
-use crate::model::{self as m, Audience, Contact, Corner, List, Stage};
+use crate::inbox::expired;
+use crate::model::{self as m, Audience, Contact, List, Stage};
+use crate::shelf::Shelf;
+use crate::{blocked, groups};
 
 const MAX_LISTS: usize = 100;
 
@@ -31,36 +34,51 @@ fn numbers(t: &Tx<'_>, named: &HashSet<u32>) -> Result<(Vec<Contact>, HashSet<u3
 }
 
 /// Those who would get a story published now, also people whose chats are hidden: for them everything goes on as usual, and
-/// only the screen says nothing about it.
-pub(crate) fn readers(t: &Tx<'_>) -> Result<Vec<Contact>> {
+/// only the screen says nothing about it. And the numbers because of which they are among them: see `shown`.
+pub(crate) fn readers(t: &Tx<'_>) -> Result<(Vec<Contact>, Vec<u32>)> {
     let audience: Audience = t.get(m::AUDIENCE)?.unwrap_or_default();
-    let mut named: HashSet<u32> = audience.people.iter().copied().collect();
+    let mut chosen: HashSet<u32> = audience.people.iter().copied().collect();
     for id in &audience.lists {
-        named.extend(t.get::<List>(&m::list(*id))?.into_iter().flat_map(|l| l.people));
+        chosen.extend(t.get::<List>(&m::list(*id))?.into_iter().flat_map(|l| l.people));
     }
-    let (all, named) = numbers(t, &named)?;
-    let mut out = Vec::new();
-    for c in all {
+    let (all, named) = numbers(t, &chosen)?;
+    // Chosen under a number that has not met yet, they get it under the one that has.
+    let named_so = |c: &Contact| !c.hidden && chosen.contains(&c.id);
+    let why = |c: &&Contact| if audience.all { known(c) } else { named_so(c) };
+    let why: Vec<u32> = all.iter().filter(why).map(|c| c.id).collect();
+    // Whoever is ours stays so under any number: after losing their database they may have come back through a group.
+    let ours: HashSet<_> = all.iter().filter(|c| known(c)).map(|c| c.peer).collect();
+    let (mut out, blocked) = (Vec::new(), blocked::all(t)?);
+    for c in all.into_iter().filter(|c| c.peer.is_none_or(|peer| !blocked.contains(&peer))) {
         let is_named = named.contains(&c.id);
-        if if audience.all { !is_named && known(&c) } else { is_named && met(&c) } {
-            let corner = t.get::<Corner>(&m::corner(c.id))?;
-            let hidden = corner.is_some_and(|corner| corner.hidden.is_some());
-            out.push(((!matches!(c.stage, Stage::Active), hidden, Reverse(c.id)), c));
+        if met(&c) && if audience.all { !is_named && ours.contains(&c.peer) } else { is_named } {
+            out.push(c);
         }
     }
-    // One person may be here under several numbers: the one that works, then one in sight, then the newest.
-    out.sort_by_key(|(order, _)| *order);
+    // One person may be here under several numbers: the one that works, then the one whose session was made last. The others
+    // may reach nobody any more, even if only they are in sight.
+    out.sort_by_key(|c| (!matches!(c.stage, Stage::Active), Reverse((c.made, c.id))));
     let mut there = HashSet::new();
-    Ok(out.into_iter().map(|(_, c)| c).filter(|c| there.insert(c.peer)).collect())
+    out.retain(|c| there.insert(c.peer));
+    Ok((out, why))
 }
 
-/// Another number of the same person, not one of those that are `gone` or that only a group needs: the one that works, then
-/// the newest.
+/// Under which number the screen speaks of a reader: of a hidden chat it says nothing, but the same person may be in sight
+/// under another one. And they must be a reader because of a number in sight, or it would tell of the hidden one.
+pub(crate) fn shown(all: &[Contact], why: &[u32], shelf: &Shelf, id: u32) -> Option<u32> {
+    let peer = all.iter().find(|c| c.id == id)?.peer?;
+    let seen = |c: &&Contact| c.peer == Some(peer) && why.contains(&c.id) && !shelf.veiled(c.id);
+    let known = all.iter().find(seen)?.id;
+    Some(if shelf.veiled(id) { known } else { id })
+}
+
+/// Another number of the same person, not one of those that are `gone` or over or that only a group needs: the one that
+/// works, then the one whose session was made last.
 pub(crate) fn same<K>(all: &[(K, Contact)], gone: &[Contact], who: &Contact) -> Option<u32> {
-    let left = |c: &&Contact| !c.hidden && gone.iter().all(|g| g.id != c.id);
+    let left = |c: &&Contact| !c.hidden && !expired(c) && gone.iter().all(|g| g.id != c.id);
     let all = all.iter().map(|(_, c)| c).filter(left);
     let same = all.filter(|c| c.peer.is_some() && c.peer == who.peer);
-    same.max_by_key(|c| (matches!(c.stage, Stage::Active), c.id)).map(|c| c.id)
+    same.max_by_key(|c| (matches!(c.stage, Stage::Active), met(c), c.made, c.id)).map(|c| c.id)
 }
 
 /// The contacts are gone, or only a group needs them now.
@@ -207,7 +225,9 @@ impl Client {
     /// Those who would get a story published now. Of the hidden ones not a word until their password is named.
     pub fn readers(&self) -> Result<Vec<u32>> {
         let shelf = self.shelf()?;
-        let all = self.db.write(|t| readers(t))?.into_iter().map(|c| c.id);
-        Ok(all.filter(|id| !shelf.veiled(*id)).collect())
+        self.db.write(|t| {
+            let (people, (all, why)) = (groups::everyone(t)?, readers(t)?);
+            Ok(all.into_iter().filter_map(|c| shown(&people, &why, &shelf, c.id)).collect())
+        })
     }
 }

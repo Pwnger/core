@@ -47,6 +47,17 @@ fn newest(a: &Client, own: u32) -> (Post, Digest) {
     open_page(&c.read, &public, head.last, &page(a, own, head.last as u16).unwrap()).unwrap()
 }
 
+/// It was pinned and came first; then the connection broke before the others were there.
+#[test]
+fn a_pinned_post_that_came_before_the_others_is_not_shown_again() {
+    let (_dir, all, own, there) = channel("twice");
+    all[0].send_text(own, "раз").unwrap();
+    let (post, hash) = newest(&all[0], own);
+    let come = || all[1].db.write(|t| show(t, there, post.clone(), &hash)).unwrap();
+    assert_eq!((come(), come()), (true, false));
+    assert_eq!(texts(&all[1], there), ["раз"]);
+}
+
 pub(crate) fn texts(c: &Client, id: u32) -> Vec<String> {
     let text = |m: Message| match m.body {
         Body::Text(text) => text.plain(),
@@ -89,6 +100,11 @@ async fn posts_reach_the_reader_and_only_the_owner_writes() {
     let view = &b.channels().unwrap()[0];
     assert_eq!((view.name.as_str(), view.mine, view.unread), ("Новости", false, 4));
     assert!(view.online && !view.broken);
+    assert_eq!(
+        b.live().peer(there).refused,
+        0,
+        "the pause after the first failure would be twice as long"
+    );
     let first = b.messages(there, 4).unwrap().remove(0).body;
     assert!(matches!(first, Body::Text(t) if t.runs() == bold));
     let Body::Media { blob, .. } = b.messages(there, 3).unwrap()[0].body else { panic!() };
@@ -178,6 +194,22 @@ async fn a_log_that_changed_its_past_is_not_read_further() {
     a.send_text(own, "и ещё").unwrap();
     until(&all, || b.channels().unwrap()[0].broken).await;
     assert_eq!(texts(b, there), ["одна", "другая"]);
+}
+
+/// The head names one last post, and another one signed by the same owner lies at its place.
+#[tokio::test]
+async fn a_post_the_head_does_not_speak_of_is_not_taken() {
+    let (_dir, all, own, there) = channel("other");
+    let (a, b) = (&all[0], &all[1]);
+    let before = load(a, own);
+    a.send_text(own, "одна").unwrap();
+    let body = Wire::Text { part: 0, parts: 1, bytes: "другая".into() };
+    let other = Post { number: 2, prev: before.hash, time_ms: 5, name: before.name, body };
+    let (signed, _) = sign(&owner(before.seed.as_ref().unwrap()).unwrap(), &other).unwrap();
+    let signed = seal_page(&before.read, 2, signed, [1; 12]).unwrap();
+    a.db.write::<_, DbError>(|t| t.put(&m::page(own, 2), &signed)).unwrap();
+    until(&all, || b.channels().unwrap()[0].broken).await;
+    assert!(texts(b, there).is_empty());
 }
 
 /// The owner signed the last number, for which the reader would not have enough memory. The channel does not answer,
@@ -289,9 +321,9 @@ fn forged_and_foreign_pages_are_refused() {
 
 fn sample(last: u32) -> Head {
     let mut tally = Tally { views: 1000, ..Tally::default() };
-    (tally.kinds[0], tally.kinds[23]) = (7, u32::MAX);
-    let tallies = vec![tally, Tally::default(), Tally::default()];
-    let tallies = tallies.into_iter().take(last.min(3) as usize).collect();
+    (tally.kinds[0], tally.kinds[23]) = (7, rough(u32::MAX));
+    let mut tallies = vec![tally];
+    tallies.resize(last.min(WINDOW) as usize, Tally::default());
     let (pins, hash) = (vec![1, last], Bytes([3; 48]));
     let pins = if last == 1 { vec![1] } else { pins };
     Head { version: 5, last, hash, reactions: true, pins, tallies }
@@ -301,19 +333,20 @@ fn sample(last: u32) -> Head {
 fn a_head_says_nothing_impossible() {
     let read = |head: &Head| Head::decode(&head.encode().unwrap()).map(|(head, _)| head);
     let good = sample(9);
-    assert!(read(&good).unwrap() == good && good.first() == 7);
+    assert!(read(&good).unwrap() == good && good.first() == 1 && sample(99).first() == 50);
     let raw = good.encode().unwrap();
     assert_eq!(Head::decode(&[&raw[..], &[0; 9]].concat()).unwrap().1, raw.len());
     assert!((0..raw.len()).all(|len| Head::decode(&raw[..len]).is_err()));
     let pins = |pins| read(&Head { pins, ..good.clone() }).is_err();
     assert!(pins(vec![0]) && pins(vec![10]) && pins(vec![3, 3]) && pins(vec![4, 3]));
-    let many = |n| read(&Head { last: 99, pins: (1..=n).collect(), ..good.clone() }).is_err();
+    let many = |n| read(&Head { last: 99, pins: (1..=n).collect(), ..sample(99) }).is_err();
     assert!(!many(MAX_PINS as u32) && many(MAX_PINS as u32 + 1));
     let tallies = |last, n| {
         read(&Head { last, pins: vec![], tallies: vec![Tally::default(); n], ..good.clone() })
             .is_err()
     };
-    assert!(tallies(9, 0) && tallies(9, 10) && tallies(99, 51) && !tallies(99, 50));
+    assert!(tallies(0, 0) && tallies(9, 8) && tallies(9, 10) && !tallies(9, 9));
+    assert!(tallies(99, 49) && tallies(99, 51) && !tallies(99, 50));
     assert!(!tallies(65_535, 50) && tallies(65_536, 50));
     // The fullest one fits into its page.
     let tallies = vec![Tally { views: 1, kinds: [1; KINDS] }; WINDOW as usize];
@@ -325,6 +358,13 @@ fn a_head_says_nothing_impossible() {
         let mut raw = raw.clone();
         (raw[76], raw[81]) = kinds.into();
         assert!(Head::decode(&raw).is_err(), "{kinds:?}");
+    }
+    // More exact than it is shown, or nothing at all.
+    for (views, first) in [(1_001, 7), (1_000, 1_001), (1_000, 0)] {
+        let mut raw = raw.clone();
+        raw[71..75].copy_from_slice(&u32::to_be_bytes(views));
+        raw[77..81].copy_from_slice(&u32::to_be_bytes(first));
+        assert!(Head::decode(&raw).is_err(), "{views} {first}");
     }
 }
 

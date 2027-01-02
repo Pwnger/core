@@ -45,9 +45,16 @@ struct State {
     torn: bool,
 }
 
+const ENDS: [&str; 2] = ["keys0", "keys1"];
+
+/// A database of this name would be taken for the keys of another one and deleted when that is made.
+pub(crate) fn named_like_one(db: &Path) -> bool {
+    db.extension().is_some_and(|end| ENDS.iter().any(|ours| end == *ours))
+}
+
 /// The two files of the database `db`.
 pub(crate) fn beside(db: &Path) -> [PathBuf; 2] {
-    ["keys0", "keys1"].map(|ext| {
+    ENDS.map(|ext| {
         let mut name = db.as_os_str().to_owned();
         name.push(format!(".{ext}"));
         name.into()

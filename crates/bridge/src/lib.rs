@@ -77,6 +77,12 @@ pub fn speak(language: &str) {
     choose(&[], closest(SHARED, language));
 }
 
+/// Where complaints, reports of abuse and questions of security are taken.
+#[uniffi::export]
+pub fn complaints() -> String {
+    msgr_words::first::COMPLAINTS.into()
+}
+
 /// Reactions offered as a choice.
 #[uniffi::export]
 pub fn usual_reactions() -> Vec<String> {
@@ -1257,8 +1263,11 @@ impl Session {
         if size as usize > SMALL {
             return Err(ClientError::TooLarge.into());
         }
-        // A recording that waits in the chat may end in the middle of a frame.
-        let (whole, _) = trim_voice(&self.client.read_file(blob, 0, size)?, 0, u32::MAX)?;
+        let whole = match self.client.media(blob)? {
+            Some(whole) => whole,
+            // A recording that waits in the chat may end in the middle of a frame.
+            None => trim_voice(&self.client.read_file(blob, 0, size)?, 0, u32::MAX)?.0,
+        };
         let samples = decode_voice(&whole)?;
         Ok(samples.iter().flat_map(|s| s.to_le_bytes()).collect())
     }
@@ -1308,6 +1317,17 @@ impl Session {
 
     pub fn remove_contact(&self, contact: i64) -> Result<()> {
         Ok(self.client.remove_contact(id(contact)?)?)
+    }
+
+    /// Shows nothing from this person any more, in common groups either, or shows them again. They are not told.
+    pub fn block(&self, contact: i64, on: bool) -> Result<()> {
+        Ok(self.client.block(id(contact)?, on)?)
+    }
+
+    /// The same for a member of a group.
+    pub fn block_member(&self, peer: Vec<u8>, on: bool) -> Result<()> {
+        let peer = Bytes(peer.try_into().map_err(|_| ClientError::NotFound)?);
+        Ok(self.client.block_person(&peer, on)?)
     }
 
     /// Common groups: while there are any, the link to a removed person remains.

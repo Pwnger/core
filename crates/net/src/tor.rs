@@ -65,6 +65,8 @@ const UNUSED: Duration = Duration::from_secs(600);
 const LOST: Duration = Duration::from_secs(300);
 /// This long we let services come back by themselves: most often one rendezvous point is lost.
 const UNSEEN: Duration = Duration::from_secs(600);
+/// The longest pause between two tries: each keeps the radio busy for a minute.
+const REST: Duration = Duration::from_secs(600);
 const TICK: Duration = Duration::from_secs(5);
 /// A live channel to an entry node is not silent this long: in an hour of measurements the longest pause was 14 seconds.
 const QUIET: Duration = Duration::from_secs(45);
@@ -497,7 +499,8 @@ impl Tor {
                 self.set(State::Blocked);
                 tokio::select! {
                     _ = rules.changed() => {}
-                    // The program that hides the bridges may have been installed since.
+                    // The program that hides the bridges may have been installed since, and nobody tells us.
+                    () = tokio::time::sleep(REST) => {}
                     () = self.again.notified() => {}
                     () = self.soon.notified() => {}
                     () = rerouted(home) => {}
@@ -579,9 +582,11 @@ impl Tor {
             trust = trust.saturating_sub(closed.into());
             fails += 1;
             self.set(State::Blocked);
-            // Ten minutes at most: every try keeps the radio busy for a minute. Whoever opens the app, writes or goes to
-            // another network does not wait for the end of it.
-            let pause = Duration::from_secs(5 << fails.min(7));
+            // Asked for already, the next try begins at once, and nobody would see that this one has failed: letters go through
+            // people nearby only after that.
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            // Whoever opens the app, writes or goes to another network does not wait for the end of it.
+            let pause = Duration::from_secs(5 << fails.min(7)).min(REST);
             let over = async {
                 let _ = tokio::time::timeout(pause, self.soon.notified()).await;
             };
@@ -776,8 +781,14 @@ impl Tor {
                 services.retain(|(to, ..)| !to.is_closed());
                 for door in doors.iter() {
                     if services.iter().all(|(to, ..)| !to.same_channel(&door.to)) {
-                        let service = launch(client, door, &mut streams)?;
-                        services.push((door.to.clone(), service, Instant::now()));
+                        match launch(client, door, &mut streams) {
+                            Ok(service) => {
+                                services.push((door.to.clone(), service, Instant::now()));
+                            }
+                            // No reason to cut off the others: it is tried again at the next look.
+                            Err(_) if !services.is_empty() => {}
+                            Err(why) => return Err(why),
+                        }
                     }
                 }
             }
@@ -873,7 +884,11 @@ fn launch(
     let to = door.to.clone();
     streams.spawn(async move {
         let mut requests = Box::pin(handle_rend_requests(requests));
-        while let Some(request) = requests.next().await {
+        // Closed for good, it also lets go of those who are still connected: `arti` would leave them on the line.
+        while let Some(request) = tokio::select! {
+            request = requests.next() => request,
+            () = to.closed() => None,
+        } {
             let to = to.clone();
             tokio::spawn(accept(request, to));
         }

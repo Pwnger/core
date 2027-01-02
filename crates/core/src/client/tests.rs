@@ -465,3 +465,20 @@ fn a_link_brings_back_somebody_kept_for_a_group() {
     talk();
     assert_eq!(texts(&a), ["это снова я"]);
 }
+
+/// What is out of date cannot be thrown away when there is no room: that is no reason to keep the person out.
+#[test]
+fn a_full_disk_lets_in() {
+    let (dir, a, _b) = crate::testkit::friends("full-login");
+    let a_name = a.db.name(b"long ago").unwrap();
+    let old = || m::seen(&[1], &a_name);
+    a.db.write::<_, DbError>(|t| t.put(&old(), &1u64)).unwrap();
+    drop(a);
+    let db = Db::open(&dir.0.join("0"), "x", stand_in).unwrap();
+    db.full.store(true, std::sync::atomic::Ordering::Relaxed);
+    let a = Client::load(db, crate::testkit::options(&dir)).unwrap();
+    assert!(a.db.has(&old()).unwrap());
+    a.db.full.store(false, std::sync::atomic::Ordering::Relaxed);
+    a.tidy().unwrap();
+    assert!(!a.db.has(&old()).unwrap());
+}

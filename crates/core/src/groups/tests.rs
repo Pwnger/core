@@ -1,14 +1,15 @@
 use std::sync::Arc;
 
 use super::*;
-use crate::content::Content;
+use crate::attachments;
+use crate::content::{Content, Media, MediaKind};
 use crate::db::DbError;
 use crate::identity::Seed;
 use msgr_net::crypto::Bytes;
 
-use crate::model::{Attached, Kind, MessageStatus, Place, Settings, Spot, Upload};
+use crate::model::{Attached, Download, Kind, MessageStatus, Place, Settings, Spot, Upload};
 use crate::offline::parse_bundle;
-use crate::testkit::{Dir, bundle, carry, options, outbox as queue, people};
+use crate::testkit::{Dir, bundle, carry, contact, friends, options, outbox as queue, people};
 
 const NAMES: [&str; 5] = ["Анна", "Борис", "Вера", "Глеб", "Дина"];
 
@@ -208,6 +209,100 @@ fn a_crowd_is_let_in_together() {
     change(a, |g| g.members.retain(|e| e.peer != peer));
     tend(a).unwrap();
     assert!(load(a).coming.is_empty());
+
+    // Two groups wait, each as long as it has to.
+    let second = a.create_group("Дача", "Аня").unwrap();
+    let wait = |id, ago: u64| {
+        let mut g: Group = a.db.get(&m::group(id)).unwrap().unwrap();
+        (g.given_ms, g.coming) = (now_ms() - ago, vec![g.members[0].clone()]);
+        a.db.write::<_, DbError>(|t| g.save(t)).unwrap();
+    };
+    let round = (a.options.pause * ROUND).as_millis() as u64;
+    wait(id, 0);
+    let long = nearest(a).unwrap();
+    wait(second, round / 2);
+    let near = nearest(a).unwrap();
+    assert!(near <= a.options.pause * ROUND / 2 && near < long, "{near:?} {long:?}");
+    wait(second, round * 2);
+    assert_eq!(nearest(a), Some(Duration::ZERO));
+    // Nothing is left of the names when the group is gone.
+    a.leave_group(second).unwrap();
+    a.leave_group(id).unwrap();
+    assert_eq!(nearest(a), None);
+}
+
+/// Its time has come while it was being looked at: nobody waits for another minute. Only what has failed does.
+#[tokio::test]
+async fn a_list_that_is_due_does_not_wait() {
+    use futures_util::FutureExt;
+    let (_dir, all, id) = group("due", 2);
+    let a = &all[0];
+    let look = |full| {
+        change(a, |g| (g.given_ms, g.coming) = (now_ms() - 3_600_000, vec![g.members[0].clone()]));
+        a.db.full.store(full, std::sync::atomic::Ordering::Relaxed);
+        a.coming.notify_one();
+        assert!(Box::pin(run(a)).now_or_never().is_none());
+        a.db.full.store(false, std::sync::atomic::Ordering::Relaxed);
+        a.db.get::<Group>(&m::group(id)).unwrap().unwrap().coming.len()
+    };
+    assert_eq!((look(true), look(false)), (1, 0));
+}
+
+/// The disk refuses the new list after it has taken the removal: the others do not write to the removed person for an hour.
+#[tokio::test]
+async fn a_list_that_was_refused_goes_out_soon() {
+    let (_dir, all, id) = group("refused", 3);
+    round(&all);
+    round(&all);
+    let (a, out) = (&all[0], all[2].fingerprint());
+    let waiting = || a.db.scan::<Outgoing>(&m::outbox()).unwrap().len();
+    let fails = async {
+        // By now `run` has nothing to do and sleeps.
+        tokio::time::sleep(a.options.pause * 3).await;
+        // Somebody has a newer list than ours, and the first try to go beyond it is lost.
+        change(a, |g| g.heard = g.epoch + 5);
+        a.live().caught_up.clear();
+        a.db.full.store(true, std::sync::atomic::Ordering::Relaxed);
+        assert!(tend(a).is_err());
+        a.db.full.store(false, std::sync::atomic::Ordering::Relaxed);
+        assert!(a.live().caught_up.is_empty());
+        change(a, |g| {
+            g.members.retain(|e| e.peer != out);
+            g.guests.retain(|x| x.peer != out);
+            (g.epoch, g.heard) = (g.epoch + 1, 0);
+            g.guests.iter_mut().for_each(|x| x.told = 0);
+        });
+        let before = waiting();
+        tokio::time::sleep(a.options.pause * 10).await;
+        assert!(waiting() > before, "{id}: nobody hears of it");
+    };
+    tokio::select! {
+        () = run(a) => panic!(),
+        () = fails => {}
+    }
+}
+
+/// The leader came back from a copy in which nobody had answered yet, and this person has to wait for the next list: what they
+/// write meanwhile waits with them.
+#[test]
+fn a_member_who_waits_to_be_let_in_again_is_not_unheard() {
+    let (_dir, all, id) = group("again", 3);
+    round(&all);
+    let (a, c) = (&all[0], &all[2]);
+    let (me, own) = (c.fingerprint(), load(a).members[0].clone());
+    change(a, |g| {
+        g.coming.extend(g.members.extract_if(.., |e| e.peer == me));
+        g.members.extend((0..CROWD as u8).map(|n| Entry { peer: Bytes([n; 48]), ..own.clone() }));
+        g.guests.iter_mut().filter(|x| x.peer == me).for_each(|x| x.standing = Standing::Agreed);
+        (g.epoch, g.given_ms) = (g.epoch + 100, now_ms());
+    });
+    c.send_text(view(c).id, "я здесь").unwrap();
+    direct(c, a);
+    tend(a).unwrap();
+    assert!(!said(a).iter().any(|line| line.ends_with("я здесь")));
+    change(a, |g| g.given_ms -= 3_600_000);
+    tend(a).unwrap();
+    assert!(said(a).iter().any(|line| line.ends_with("я здесь")), "{:?} {id}", said(a));
 }
 
 #[test]
@@ -518,7 +613,7 @@ fn contact_from_a_shared_group_is_hidden_not_erased() {
     a.set_verified(1, true).unwrap();
     // To look at the chat is not to write.
     a.show_contact(1).unwrap();
-    let readers = || a.db.write(|t| crate::audience::readers(t)).unwrap();
+    let readers = || a.db.write(|t| crate::audience::readers(t)).unwrap().0;
     assert!(readers().iter().all(|c| c.id != 1));
     a.send_text(1, "рада слышать").unwrap();
     assert!(readers().iter().any(|c| c.id == 1));
@@ -622,7 +717,7 @@ fn a_deleted_person_does_not_return_through_the_contact_of_a_group() {
     v.send_text(theirs, "это я").unwrap();
     round(&all);
     assert!(b.contacts().unwrap().iter().any(|c| c.id == ours && c.verified));
-    let readers = || b.db.write(|t| crate::audience::readers(t)).unwrap();
+    let readers = || b.db.write(|t| crate::audience::readers(t)).unwrap().0;
     assert!(readers().iter().all(|c| c.peer != Some(v.fingerprint())));
     b.send_text(ours, "рад слышать").unwrap();
     assert!(readers().iter().any(|c| c.id == ours));
@@ -1076,6 +1171,7 @@ fn twins_do_not_lose_letters() {
         early.id = first.1;
         let mut late = Contact::load(t, first.1)?.unwrap();
         late.id = second.id;
+        std::mem::swap(&mut early.made, &mut late.made);
         early.save(t)?;
         Ok(late.save(t)?)
     })
@@ -1092,6 +1188,199 @@ fn twins_do_not_lose_letters() {
     assert_eq!(said(b).iter().filter(|s| *s == "Вера: по прежнему").count(), 1);
     assert_eq!(said(b).iter().filter(|s| *s == "Вера: файл true").count(), 1);
     assert_eq!(said(v).iter().filter(|s| *s == "Борис: файл true").count(), 1);
+}
+
+/// A file of a group is taken from the contact whose session was made last, whatever its number: a late letter from the other
+/// one must not lead it back, for there its pieces may never come.
+#[test]
+fn a_file_is_taken_from_the_latest_session() {
+    let (_dir, a, _) = friends("file-session");
+    let old = Contact { id: 2, ..contact(&a) };
+    let new = Contact { made: old.made + 1, ..contact(&a) };
+    let media = |key: u8| Media {
+        kind: MediaKind::Photo,
+        once: false,
+        key: Zeroizing::new([key; 32]),
+        size: 9,
+        hash: Bytes([7; 48]),
+        duration_ms: 0,
+        width: 1,
+        height: 1,
+        name: String::new(),
+    };
+    let from = |c: &Contact, key, tries| Download {
+        contact: c.id,
+        chat: 9,
+        id: [1; 16],
+        seen: vec![1],
+        message: 1,
+        blob: 1,
+        key: media(key).key,
+        size: 9,
+        hash: Bytes([7; 48]),
+        have: vec![false],
+        story: false,
+        held: false,
+        next_ms: 0,
+        tries,
+        created_ms: 0,
+    };
+    a.db.write::<_, ClientError>(|t| {
+        old.save(t)?;
+        new.save(t)?;
+        let mut moves = |d, c, key| attachments::redirect(t, d, c, &media(key));
+        assert!(moves(from(&old, 2, 0), &new, 1)?);
+        assert!(!moves(from(&new, 1, 0), &old, 2)?);
+        assert!(moves(from(&new, 1, 1), &old, 2)?, "it was not found there");
+        assert!(!moves(from(&new, 1, 1), &new, 1)?);
+        assert!(moves(from(&new, 1, 0), &new, 3)?, "a new key");
+        Ok(())
+    })
+    .unwrap();
+}
+
+/// Both contacts with one person come back from a copy at the same time, and the two sides finish them in another order: the
+/// one the other side will write to is not taken for a spare one.
+#[test]
+fn a_contact_that_waits_for_the_first_letter_is_no_spare_one() {
+    let (dir, all, _) = group("spare", 3);
+    round(&all);
+    round(&all);
+    // If both come back at once, the one with the larger number answers.
+    let larger = usize::from(all[1].fingerprint() > all[2].fingerprint());
+    let (b, v) = (&all[1 + larger], &all[2 - larger]);
+    let hidden = (link(b, v).unwrap().id, link(v, b).unwrap().id);
+    let (_, invite) = b.invite("Вера").unwrap();
+    v.join(&invite, "Борис").unwrap();
+    for _ in 0..4 {
+        direct(b, v);
+        direct(v, b);
+    }
+    let own = link(b, v).unwrap().id;
+    let copy = dir.0.join("copy");
+    b.export_backup(&copy).unwrap();
+    let seed = Seed::from_words(&b.words("x").unwrap()).unwrap();
+    let b = Client::restore(&dir.0.join("b2"), "x", &seed, &copy, options(&dir)).unwrap();
+    let only = |from: &Client, to: &Client, ids: &[u32]| {
+        let mut all = parse_bundle(&from.export_bundle().unwrap()).unwrap();
+        all.retain(|r| r.kind == 1);
+        all.retain(|r| inbox::owner(to, &r.data).unwrap().is_some_and(|id| ids.contains(&id)));
+        to.import_bundle(&bundle(&all)).unwrap();
+    };
+    let v_own = link(v, &b).unwrap().id;
+    assert!(own != hidden.0 && v_own != hidden.1);
+    let made =
+        || [own, hidden.0].map(|id| b.db.write(|t| Contact::load(t, id)).unwrap().unwrap().made);
+    let before = made();
+    only(&b, v, &[v_own, hidden.1]);
+    only(v, &b, &[own, hidden.0]);
+    let latest = before.into_iter().max();
+    assert!(
+        made().into_iter().all(|now| Some(now) > latest),
+        "their answers have made two sessions"
+    );
+    only(&b, v, &[v_own]);
+    only(&b, v, &[hidden.1]);
+    assert_eq!(link(v, &b).unwrap().id, hidden.1, "finished last there");
+    only(v, &b, &[own]);
+    // Moved long ago: what is spare goes at once.
+    let clear = || {
+        b.db.write::<_, DbError>(|t| {
+            let mut s: Settings = t.get(m::SETTINGS)?.unwrap();
+            s.addresses.moved = 0;
+            t.put(m::SETTINGS, &s)
+        })
+        .unwrap();
+        tend(&b).unwrap();
+    };
+    clear();
+    assert_eq!(link(&b, v).unwrap().id, own, "the other one waits for their first letter");
+    let waits = || b.db.write(|t| Contact::load(t, hidden.0)).unwrap();
+    assert!(waits().as_ref().is_some_and(stepped), "they write to it");
+    // They begin anew with a letter of long ago: that does not touch it either.
+    let kept = v.db.write(|t| Contact::load(t, hidden.1)).unwrap().unwrap();
+    let sent = parse_bundle(&v.export_bundle().unwrap()).unwrap();
+    let knock = |t: &mut Tx<'_>| crate::backup::knock_again(v, t, &mut kept.clone());
+    v.db.write(knock).unwrap();
+    let mut new = parse_bundle(&v.export_bundle().unwrap()).unwrap();
+    new.retain(|r| r.kind == 1 && sent.iter().all(|old| old.data != r.data));
+    assert!(!new.is_empty());
+    b.import_bundle(&bundle(&new)).unwrap();
+    assert!(waits().as_ref().is_some_and(stepped), "it has not begun anew");
+    v.db.write(|t| kept.save(t)).unwrap();
+    // Not before two months are over: whoever begins anew throws the session away that they hold.
+    let pass = |days| {
+        b.db.write::<_, DbError>(|t| {
+            let mut c = Contact::load(t, hidden.0)?.unwrap();
+            c.created_day -= days;
+            c.save(t)
+        })
+        .unwrap();
+        crate::places::renew(&b, today()).unwrap();
+        clear();
+    };
+    pass(PROOF_DAYS);
+    assert!(waits().as_ref().is_some_and(stepped));
+    // Its first letter comes at last, later than the session of another one was made: that one stays in use.
+    let made = waits().unwrap().made;
+    let set = |id, made| {
+        b.db.write::<_, DbError>(|t| Contact { made, ..Contact::load(t, id)?.unwrap() }.save(t))
+    };
+    set(own, made + 1).unwrap();
+    let late = b.db.write(|t| Contact::load(t, hidden.0)).unwrap();
+    only(v, &b, &[hidden.0]);
+    assert!(matches!(waits().unwrap().stage, Stage::Active));
+    assert_eq!(link(&b, v).unwrap().id, own);
+    b.db.write(|t| late.clone().unwrap().save(t)).unwrap();
+    pass(1);
+    assert!(waits().is_none());
+    // Without our last step they have nothing to write with: it goes at once, whenever its session was made.
+    let mut bare = Contact { made: u64::MAX, created_day: today(), ..late.unwrap() };
+    let Stage::Invited { answered, .. } = &mut bare.stage else { panic!() };
+    *answered = None;
+    b.db.write(|t| bare.save(t)).unwrap();
+    clear();
+    assert!(waits().is_none());
+}
+
+/// They have asked for an acquaintance while ours was under way, and the request comes after our last step: they may be
+/// writing to the contact already.
+#[test]
+fn a_late_request_does_not_undo_an_acquaintance() {
+    let (_dir, all, _) = group("late-request", 3);
+    round(&all);
+    round(&all);
+    let (small, big) = if all[1].fingerprint() < all[2].fingerprint() { (1, 2) } else { (2, 1) };
+    let (small, big) = (&all[small], big);
+    let peer = all[big].fingerprint();
+    let of = || {
+        let mut all = small.db.write(|t| everyone(t)).unwrap();
+        all.retain(|c| c.peer == Some(peer));
+        all
+    };
+    let [mut c] = <[_; 1]>::try_from(of()).ok().unwrap();
+    let id = c.id;
+    small
+        .db
+        .write::<_, ClientError>(|t| {
+            let prekey = Prekey::inviter(&small.identity, now_secs())?;
+            let secret = Default::default();
+            c.stage = Stage::Invited { secret, prekey, answered: Some(h384(&[])) };
+            Ok(c.save(t)?)
+        })
+        .unwrap();
+    let invite = Zeroizing::new(Vec::new());
+    let mut kept = None;
+    for _ in 0..3 {
+        change(small, |g| g.asks.clear());
+        forge(&all[0], small, Affair::Introduce { peer, invite: invite.clone() });
+        let (old, new): (Vec<_>, Vec<_>) = of().into_iter().partition(stepped);
+        assert_eq!((old.len(), new.len(), old[0].id), (1, 1, id));
+        // Another one each time would make void what is on its way.
+        assert_eq!(*kept.get_or_insert(new[0].id), new[0].id);
+        // Through the other leaders goes the one that they can still answer.
+        assert_eq!(pending(&of(), &peer).unwrap().id, new[0].id);
+    }
 }
 
 /// Whoever does not know the password cannot answer an invitation that was hidden, nor learn of it.
@@ -1216,7 +1505,7 @@ fn deleting_what_is_hidden_leaves_no_member_behind() {
     round(&all);
     let b = &all[1];
     let member = link(b, &all[2]).unwrap().id;
-    b.verify(member, true).ok();
+    b.verify(member, true, Vec::new()).ok();
     b.show_contact(member).unwrap();
     let chats = vec![member, view(b).id];
     chats.iter().for_each(|chat| b.hide(*chat, "тихий омут").unwrap());
@@ -1597,6 +1886,67 @@ fn a_member_back_from_an_old_copy_is_invited_again() {
     }
 }
 
+/// Before they have agreed again the list would be thrown away there and still be confirmed. And they may say it again while
+/// it is on its way.
+#[test]
+fn whoever_is_asked_again_gets_one_list_after_the_answer() {
+    let (_dir, all, _) = group("asked-again", 2);
+    round(&all);
+    round(&all);
+    let (a, b) = (&all[0], &all[1]);
+    let (at_b, at_a) = (link(b, a).unwrap().id, link(a, b).unwrap());
+    let lists = || {
+        let mut all = queue(a);
+        all.retain(|(_, i)| kind(i) == Some(ROSTER));
+        all.into_iter().map(|(seq, _)| seq).collect::<Vec<_>>()
+    };
+    let mut g = load(a);
+    g.guests[0].told = 0;
+    a.db.write::<_, DbError>(|t| g.save(t)).unwrap();
+    tend(a).unwrap();
+    assert!(!lists().is_empty(), "one from before");
+    a.db.write(|t| remind_again(a, t, &at_a, &mut After::default())).unwrap();
+    tend(a).unwrap();
+    assert!(lists().is_empty());
+    let agree = || {
+        let answer = Affair::Accept { seat: load(b).seat, name: "Боря".into() };
+        b.db.write(|t| say(b, t, at_b, &load(b), answer)).unwrap();
+        direct(b, a);
+    };
+    agree();
+    let list = lists();
+    assert!(!list.is_empty());
+    agree();
+    assert_eq!(lists(), list);
+    // The question has run out on its way: they say nothing, and without the list would write to whoever is removed.
+    let ask = |i: &Outgoing| matches!(about(i), Some(Affair::Invite { .. }));
+    a.db.write::<_, ClientError>(|t| {
+        remind_again(a, t, &at_a, &mut After::default())?;
+        cancel(a, t, at_a.id, ask).map(drop)
+    })
+    .unwrap();
+    tend(a).unwrap();
+    let list = lists();
+    assert!(!list.is_empty());
+    tend(a).unwrap();
+    assert_eq!(lists(), list);
+    agree();
+    assert!(
+        !lists().is_empty() && lists().iter().all(|seq| !list.contains(seq)),
+        "thrown away there"
+    );
+    // Too often for a new list to everybody: theirs goes at once all the same.
+    a.db.write(|t| remind_again(a, t, &at_a, &mut After::default())).unwrap();
+    After { caught_up: vec![load(a).id], ..After::default() }.done(a);
+    change(b, |g| {
+        let newer = turn(&g.seat) + 1;
+        g.seat[..4].copy_from_slice(&newer.to_be_bytes());
+    });
+    assert!(lists().is_empty());
+    agree();
+    assert!(!lists().is_empty());
+}
+
 /// A group we were in keeps what was being written there, whatever we answer to a new invitation.
 #[test]
 fn a_draft_outlives_a_declined_invitation() {
@@ -1725,6 +2075,156 @@ fn a_waiting_introduction_does_not_replace_the_invitation() {
     assert_eq!(view(&b).standing, Standing::Invited);
 }
 
+/// The leader came back from a copy. One of the members in it may have been removed since.
+#[test]
+fn nobody_is_introduced_before_the_list_has_been_looked_through() {
+    let (dir, all, id) = group("unsure-introduced", 3);
+    round(&all);
+    let (a, b, c) = (&all[0], &all[1], &all[2]);
+    let invite = || Zeroizing::new(vec![1; 200]);
+    let to_them = |c: &Client| {
+        queue(c).iter().filter(|(_, i)| i.contact == 2 && introduces_somebody(i)).count()
+    };
+    let affair = Affair::Introduce { peer: b.fingerprint(), invite: invite() };
+    a.db.write(|t| say(a, t, 2, &load(a), affair)).unwrap();
+    assert_eq!(to_them(a), 1);
+    let copy = dir.0.join("copy");
+    a.export_backup(&copy).unwrap();
+    let seed = Seed::from_words(&a.words("x").unwrap()).unwrap();
+    let a = Client::restore(&dir.0.join("a2"), "x", &seed, &copy, options(&dir)).unwrap();
+    assert!(load(&a).unsure && to_them(&a) == 0, "nor does one come with the copy");
+    for _ in 0..3 {
+        for x in [b, c] {
+            direct(&a, x);
+            direct(x, &a);
+        }
+    }
+    forge(b, &a, Affair::Introduce { peer: c.fingerprint(), invite: invite() });
+    assert_eq!(to_them(&a), 0);
+    a.confirm_group(id).unwrap();
+    forge(b, &a, Affair::Introduce { peer: c.fingerprint(), invite: invite() });
+    assert_eq!(to_them(&a), 1);
+}
+
+/// In the copy a member is removed, and after it they were invited again: only the leader can tell, and looks first.
+#[test]
+fn nobody_is_sent_away_before_the_list_has_been_looked_through() {
+    let (dir, all, id) = group("unsure-removed", 3);
+    round(&all);
+    let (a, b, c) = (&all[0], &all[1], &all[2]);
+    a.remove_member(id, &b.fingerprint()).unwrap();
+    round(&all);
+    assert_eq!(view(b).standing, Standing::Out);
+    let copy = dir.0.join("copy");
+    a.export_backup(&copy).unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(1100));
+    a.invite_to_group(id, 1).unwrap();
+    round(&all);
+    b.join_group(view(b).id, NAMES[1]).unwrap();
+    round(&all);
+    assert_eq!(view(b).standing, Standing::Member);
+    let seed = Seed::from_words(&a.words("x").unwrap()).unwrap();
+    let a = Client::restore(&dir.0.join("a2"), "x", &seed, &copy, options(&dir)).unwrap();
+    assert!(load(&a).unsure);
+    let talk = || {
+        for x in [b, c, b, c, b, c] {
+            direct(&a, x);
+            direct(x, &a);
+        }
+    };
+    talk();
+    b.send_text(view(b).id, "я здесь").unwrap();
+    talk();
+    assert_eq!(view(b).standing, Standing::Member);
+    a.confirm_group(id).unwrap();
+    b.send_text(view(b).id, "а теперь?").unwrap();
+    talk();
+    assert_eq!(view(b).standing, Standing::Out);
+}
+
+/// They have come back from a copy that knows neither the group nor a later contact with the leader, and the first question
+/// runs out on its way.
+#[test]
+fn whoever_comes_back_is_asked_until_they_hear_it() {
+    let (dir, all) = company("asked-on", 2);
+    let (a, b, copy) = (&all[0], &all[1], dir.0.join("copy"));
+    b.export_backup(&copy).unwrap();
+    let id = a.create_group("Поход", "Аня").unwrap();
+    a.invite_to_group(id, 1).unwrap();
+    round(&all);
+    b.join_group(view(b).id, NAMES[1]).unwrap();
+    round(&all);
+    assert_eq!(view(b).standing, Standing::Member);
+    let twin = Contact { id: 99, ..link(a, b).unwrap() };
+    a.db.write::<_, DbError>(|t| twin.save(t)).unwrap();
+    assert_eq!(link(a, b).unwrap().id, 99);
+    let seed = Seed::from_words(&b.words("x").unwrap()).unwrap();
+    let b = Client::restore(&dir.0.join("b2"), "x", &seed, &copy, options(&dir)).unwrap();
+    let asks = || {
+        let mut all = queue(a);
+        all.retain(|(_, i)| matches!(about(i), Some(Affair::Invite { .. })));
+        all
+    };
+    for _ in 0..5 {
+        direct(&b, a);
+        if !asks().is_empty() {
+            break;
+        }
+        direct(a, &b);
+    }
+    let [(_, mut item)] = <[_; 1]>::try_from(asks()).ok().unwrap();
+    assert_eq!((item.contact, link(a, &b).unwrap().id), (1, 1));
+    // Stories go there too, and letters while neither of the two has a session again.
+    let mut both = a.db.write(|t| everyone(t)).unwrap();
+    both.retain(|c| c.peer == Some(b.fingerprint()));
+    assert_eq!(both.iter().map(|c| c.id).collect::<Vec<_>>(), [1, 99]);
+    let all = crate::model::Audience { all: true, ..Default::default() };
+    let readers = a.db.write(|t| {
+        t.put(m::AUDIENCE, &all)?;
+        crate::audience::readers(t)
+    });
+    assert_eq!(readers.unwrap().0.iter().map(|c| c.id).collect::<Vec<_>>(), [1]);
+    for c in &mut both {
+        let stage =
+            Stage::Joining { secret: Default::default(), inviter: b.fingerprint(), pending: None };
+        (c.stage, c.restored) = (stage, true);
+    }
+    assert_eq!(reachable(&both, &b.fingerprint()).unwrap().id, 1);
+    // Asked under both numbers, one after the other: one question stays, and the other number does not repeat it. Nor is that
+    // one asked again when its first letter comes late.
+    let one = link(a, &b).unwrap();
+    a.db.write::<_, ClientError>(|t| {
+        for (c, made) in [(&twin, one.made + 1), (&one, twin.made), (&twin, twin.made)] {
+            Contact { made, ..twin.clone() }.save(t)?;
+            remind_again(a, t, c, &mut After::default())?;
+        }
+        ask_on(a, t, &item)?;
+        ask_on(a, t, &Outgoing { contact: 99, ..item.clone() })
+    })
+    .unwrap();
+    assert_eq!(asks().iter().map(|(_, i)| i.contact).collect::<Vec<_>>(), [1]);
+    let (key, _) = asks().remove(0);
+    item.created_ms -= GIVE_UP_MS + 1;
+    a.db.write::<_, DbError>(|t| t.put(&key, &item)).unwrap();
+    // Also while they wait to be let in.
+    change(a, |g| g.guests[0].standing = Standing::Agreed);
+    outbox::expire(a).unwrap();
+    change(a, |g| g.guests[0].standing = Standing::Member);
+    tend(a).unwrap();
+    assert!(asks().iter().all(|(new, i)| *new != key && i.contact == 1) && asks().len() == 1);
+    for _ in 0..3 {
+        direct(a, &b);
+        direct(&b, a);
+    }
+    assert_eq!(view(&b).standing, Standing::Invited);
+    b.join_group(view(&b).id, NAMES[1]).unwrap();
+    for _ in 0..3 {
+        direct(&b, a);
+        direct(a, &b);
+    }
+    assert_eq!((view(&b).standing, view(&b).members.len()), (Standing::Member, 2));
+}
+
 /// Somebody has another list with the very number the new one gets: one more list is due.
 #[test]
 fn a_list_with_a_number_heard_before_is_made_anew() {
@@ -1781,4 +2281,121 @@ fn an_old_list_does_not_let_us_in_again() {
     round(&all);
     assert!([a, b].iter().all(|c| load(c).members.iter().any(|e| e.name == "Боря")));
     assert_eq!(view(a).members.len(), 2);
+}
+
+/// The disk refuses the new name of a member, and the letter comes again within the hour.
+#[test]
+fn an_answer_that_was_not_saved_counts_when_it_comes_again() {
+    let (_dir, all, _) = group("unsaved-answer", 2);
+    let (a, b) = (&all[0], &all[1]);
+    round(&all);
+    a.live().caught_up.clear();
+    let seat = next_seat(load(a).guests.first(), load(a).epoch).unwrap();
+    let (at_b, at_a) = (link(b, a).unwrap().id, link(a, b).unwrap().id);
+    let answer = Affair::Accept { seat, name: "Боря".into() };
+    b.db.write(|t| say(b, t, at_b, &load(b), answer)).unwrap();
+    let letters: Vec<_> =
+        std::iter::from_fn(|| crate::outbox::hand(b, at_b, crate::outbox::Taker::Poll)).collect();
+    assert!(!letters.is_empty());
+    let take = || letters.iter().filter(|l| inbox::receive(a, at_a, l).is_err()).count();
+    a.db.full.store(true, std::sync::atomic::Ordering::Relaxed);
+    assert!(take() > 0);
+    a.db.full.store(false, std::sync::atomic::Ordering::Relaxed);
+    assert_eq!(take(), 0);
+    round(&all);
+    assert!(load(a).members.iter().any(|e| e.name == "Боря"));
+}
+
+/// Nothing from a blocked person is shown, and they are not told.
+#[test]
+fn a_blocked_person_is_not_heard() {
+    let (_dir, all, id) = group("blocked", 3);
+    round(&all);
+    round(&all);
+    let (a, b, v) = (&all[0], &all[1], &all[2]);
+    let anna = contact(b).id;
+    let silent = |c: &Client| (c.messages(anna, 9).unwrap().len(), said(c).len());
+    a.send_text(1, "привет").unwrap();
+    round(&all);
+    let before = silent(b);
+    assert!(matches!(b.block_person(&b.fingerprint(), true), Err(ClientError::BadInput)));
+    b.block(anna, true).unwrap();
+    b.block(anna, true).unwrap();
+    let last = b.messages(anna, 1).unwrap()[0].seq;
+    assert_eq!(b.send_text(anna, "и тебе"), Err(ClientError::Blocked));
+    assert_eq!(b.react(anna, last, "👍"), Err(ClientError::Blocked));
+    assert_eq!(b.set_timer(anna, 3600), Err(ClientError::Blocked));
+    let third = b.create_group("Третья", "Боря").unwrap();
+    assert_eq!(b.invite_to_group(third, anna), Err(ClientError::Blocked));
+    b.remove_group(third).unwrap();
+    assert!(b.contacts().unwrap()[0].blocked && b.readers().unwrap().is_empty());
+    let marked = |c: &Client| -> Vec<bool> {
+        let all = view(c).members.into_iter();
+        all.map(|m| m.blocked && m.peer == a.fingerprint()).collect()
+    };
+    assert_eq!(marked(b).into_iter().filter(|m| *m).count(), 1);
+    a.set_name("Анна-Мария").unwrap();
+    a.send_text(1, "ты тут?").unwrap();
+    // Nor what they say about the list of the group.
+    let list = load(a).list;
+    change(a, |g| g.list = h384(&[b"another"]));
+    a.send_text(id, "все тут?").unwrap();
+    change(a, |g| g.list = list);
+    v.send_text(view(v).id, "я тут").unwrap();
+    let other = a.create_group("Второй", "Аня").unwrap();
+    a.invite_to_group(other, 1).unwrap();
+    round(&all);
+    assert_eq!(silent(b), (before.0, before.1 + 1), "only Vera is heard");
+    assert!(!load(b).split && load(v).split);
+    assert!(said(v).iter().any(|line| line.ends_with("все тут?")));
+    assert_eq!(b.groups().unwrap().len(), 1, "nor do they invite anywhere");
+    assert_eq!(b.contacts().unwrap()[0].calls, None, "nor are they called otherwise");
+    let sent = a.messages(1, 1).unwrap().remove(0);
+    assert_eq!(sent.status, MessageStatus::Delivered, "to them all is as before");
+    // The list of the group is another matter: without it nobody would hear from anybody.
+    a.remove_member(id, &v.fingerprint()).unwrap();
+    round(&all);
+    assert_eq!(view(b).members.len(), 2);
+    b.block_person(&a.fingerprint(), false).unwrap();
+    a.send_text(1, "а теперь?").unwrap();
+    a.send_text(id, "и здесь").unwrap();
+    round(&all);
+    assert!(!b.contacts().unwrap()[0].blocked && !marked(b).contains(&true));
+    assert_eq!(silent(b).0, before.0 + 1);
+    assert!(said(b).iter().any(|line| line.ends_with("и здесь")));
+}
+
+/// A letter that waited for the list and a changed invitation do not get past it either.
+#[test]
+fn what_waits_does_not_get_past_the_block() {
+    let (_dir, all, id) = group("blocked-held", 2);
+    round(&all);
+    let (a, b) = (&all[0], &all[1]);
+    b.block(1, true).unwrap();
+    change(b, |g| g.standing = Standing::Agreed);
+    a.send_text(id, "все тут?").unwrap();
+    round(&all);
+    assert!(b.db.keys(&m::held(1)).unwrap().is_empty());
+    let other = a.create_group("Второй", "Аня").unwrap();
+    b.block(1, false).unwrap();
+    change(b, |g| g.standing = Standing::Member);
+    round(&all);
+    assert!(!said(b).iter().any(|line| line.ends_with("все тут?")));
+    a.invite_to_group(other, 1).unwrap();
+    direct(a, b);
+    let invited = || b.groups().unwrap().into_iter().find(|g| g.standing == Standing::Invited);
+    assert_eq!(invited().unwrap().name, "Второй");
+    b.block(1, true).unwrap();
+    a.db.write(|t| {
+        let g = Group::load(t, other)?.unwrap();
+        let seat = next_seat(g.guests.first(), now_secs())?;
+        say(a, t, 1, &g, Affair::Invite { seat, name: "Плохое имя".into() })
+    })
+    .unwrap();
+    direct(a, b);
+    assert!(invited().is_none(), "the former one is void");
+    // They take us out of a group we are in and call us back: of that only the first is of any use.
+    let seat = next_seat(load(a).guests.first(), now_secs()).unwrap();
+    forge(a, b, Affair::Invite { seat, name: "Поход".into() });
+    assert_eq!((view(b).standing, view(b).unread), (Standing::Out, 0));
 }

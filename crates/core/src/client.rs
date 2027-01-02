@@ -36,8 +36,8 @@ use crate::offline::Hash;
 use crate::places::Book;
 use crate::styled::Styled;
 use crate::{
-    Error, attachments, audience, backup, cards, channels, echoes, fading, files, groups, inbox,
-    lan, network, offline, outbox, places, reactions, service, stories, tongues,
+    Error, attachments, audience, backup, blocked, cards, channels, echoes, fading, files, groups,
+    inbox, lan, network, offline, outbox, places, reactions, service, stories, tongues,
 };
 
 const CHORES: Duration = Duration::from_secs(3600);
@@ -85,6 +85,8 @@ pub enum ClientError {
     NotFound,
     /// The channel is someone else's.
     ReadOnly,
+    /// Nothing is written to somebody whom we have blocked.
+    Blocked,
     /// Without a service of our own nobody can take a big file from us, and mailboxes have no room for it.
     NeedsDirect,
     /// The link once opened with this secret named another person.
@@ -136,6 +138,7 @@ impl ClientError {
             Self::OwnInvite => "This is your own invitation",
             Self::TooLarge => "Too large",
             Self::TooMany => "There are too many already",
+            Self::Blocked => "You have blocked this person",
             Self::NoReaders => "Nobody would see it: choose who is shown your stories",
             Self::NotFound => "Not found",
             Self::ReadOnly => "Only the owner can write here",
@@ -254,6 +257,8 @@ pub struct ContactView {
     pub pinned: bool,
     /// The chat is hidden, and visible now only because its password was given.
     pub hidden: bool,
+    /// Nothing from them is shown, here or in a group.
+    pub blocked: bool,
     /// What they say about themselves.
     pub about: String,
     /// What they call themselves, if it is not the name they are shown under.
@@ -282,6 +287,8 @@ pub(crate) struct Live {
     /// A new queue or download appeared: what was taken for carrying could turn out to be ours.
     pub recheck: bool,
     pub active: Vec<u32>,
+    /// The groups could not be put in order: a list that is not given out yet may be the only sign of it.
+    pub untended: bool,
     /// When we, the leader, took over the epoch of a member: each time all the others get the list anew.
     pub caught_up: HashMap<u32, Instant>,
     /// The time of the last content sent.
@@ -332,15 +339,22 @@ pub(crate) struct Live {
 }
 
 /// A file that nobody needs from the mailboxes any more, and where it may lie.
-pub(crate) type Unwanted = (Vec<(To, bool)>, Key);
+pub(crate) struct Unwanted {
+    pub boxes: Vec<(To, bool)>,
+    pub key: Key,
+    pub at: Instant,
+    /// A piece that was on its way and lands after this takes the place of the whole file again, and the order itself may not
+    /// get its turn among the calls: so it is given twice.
+    pub again: bool,
+}
 
 impl Live {
-    /// Not more often than once an hour: a member could make us give out list after list.
-    pub fn may_catch_up(&mut self, group: u32) -> bool {
+    /// Not more often than once an hour: a member could make us give out list after list. Counted once it is written.
+    pub fn may_catch_up(&self, group: u32, after: &mut After) -> bool {
         let hour = Duration::from_secs(3600);
         let may = self.caught_up.get(&group).is_none_or(|at| at.elapsed() >= hour);
         if may {
-            self.caught_up.insert(group, Instant::now());
+            after.caught_up.push(group);
         }
         may
     }
@@ -401,6 +415,14 @@ fn begin(t: &mut Tx<'_>, seed: &Seed, rules: Rules) -> std::result::Result<(), D
     t.put(m::SETTINGS, &Settings::new(rules)?)
 }
 
+/// A full disk must let those in who only read: what is out of date is thrown away another time.
+fn spare<T, E: Into<ClientError>>(done: std::result::Result<T, E>) -> Result<()> {
+    match done.map_err(Into::into) {
+        Ok(_) | Err(ClientError::Db(DbError::Full)) => Ok(()),
+        Err(e) => Err(e),
+    }
+}
+
 impl Client {
     pub fn create(path: &Path, password: &str, seed: &Seed, options: Options) -> Result<Self> {
         let db = Db::create(path, password, stand_in, |t| begin(t, seed, Rules::default()))?;
@@ -445,7 +467,7 @@ impl Client {
     pub(crate) fn load(db: Db, options: Options) -> Result<Self> {
         let settings: Settings = db.get(m::SETTINGS)?.ok_or(DbError::Damaged)?;
         let identity = Identity::from_seed(&Seed::stored(&db)?)?;
-        db.write(|t| files::sweep(t, false))?;
+        spare(db.write(|t| files::sweep(t, false)))?;
         let net = if let Some(net) = options.net.clone() {
             net
         } else {
@@ -489,10 +511,10 @@ impl Client {
 
     /// Throws away everything whose term is over.
     fn tidy(&self) -> Result<()> {
-        inbox::forget_old(self)?;
-        reactions::forget_old(self)?;
-        offline::forget_old(&self.db)?;
-        stories::sweep(self)?;
+        spare(inbox::forget_old(self))?;
+        spare(reactions::forget_old(self))?;
+        spare(offline::forget_old(&self.db))?;
+        spare(stories::sweep(self))?;
         let uploads = self.db.scan::<Upload>(&m::uploads())?;
         // Also those that the disk refused to take when their turn came.
         let owed = self.db.scan::<Contact>(&m::contacts())?.into_iter().map(|(_, c)| c);
@@ -502,7 +524,7 @@ impl Client {
         live.given.retain(|id, _| uploads.iter().any(|(_, u)| u.id == *id));
         live.chunks.retain(|id, _| uploads.iter().any(|(_, u)| u.id == *id));
         drop(live);
-        outbox::expire(self)
+        spare(outbox::expire(self))
     }
 
     pub(crate) fn live(&self) -> MutexGuard<'_, Live> {
@@ -564,9 +586,15 @@ impl Client {
 
     // --- the covered screen of a program that goes on running ---
 
+    /// Somebody has given the duress password or PIN meanwhile: this one has to be closed.
+    pub fn is_erased(&self) -> bool {
+        self.db.is_erased()
+    }
+
     /// What was typed there: the password or the PIN. After five mistakes in a row only the password helps.
     pub fn check_screen(&self, typed: &str) -> Result<()> {
-        let quiet = self.settings()?.rules.only_bridges;
+        // A database that has been erased has no settings any more, and says so itself. Unsure means quiet.
+        let quiet = self.settings().map_or(true, |s| s.rules.only_bridges);
         Ok(self.db.check_screen(typed, quiet)?)
     }
 
@@ -722,7 +750,7 @@ impl Client {
                 // We will not look into the previous mailbox anymore, and letters could be lying in it.
                 let live = &mut *self.live();
                 let contacts: HashSet<u32> = live.outbox.values().map(|i| i.contact).collect();
-                contacts.into_iter().for_each(|id| outbox::together(live, id));
+                contacts.into_iter().for_each(|id| outbox::together(live, id, true));
             }
             self.reread();
             self.emit(Event::Status);
@@ -865,7 +893,8 @@ impl Client {
         let id = id.id;
         // The reply could have come from a neighbor before the person pasted the link.
         self.live().recheck = true;
-        self.recheck_carried()?;
+        // The contact is there already: what fails here is tried again by `tidy`.
+        let _ = self.recheck_carried();
         self.emit(Event::Contacts);
         self.emit(Event::Stories);
         self.reread();
@@ -920,6 +949,7 @@ impl Client {
             None => Ok::<_, ClientError>(None),
         };
         let met = all.iter().map(via).collect::<Result<Vec<_>>>()?;
+        let blocked: Vec<Fingerprint> = self.db.get(m::BLOCKED)?.unwrap_or_default();
         let live = self.live();
         Ok(all
             .iter()
@@ -936,6 +966,7 @@ impl Client {
                 via,
                 pinned: shelf.pinned(c.id),
                 hidden: shelf.hidden(c.id),
+                blocked: c.peer.is_some_and(|peer| blocked.contains(&peer)),
                 about: c.card.about.clone(),
                 calls: Some(&c.card.name).filter(|n| !n.is_empty() && **n != c.name).cloned(),
                 photo: c.card.photo,
@@ -977,11 +1008,13 @@ impl Client {
     /// What is verified is the identity, not the record: the mark concerns all contacts of this person.
     pub fn set_verified(&self, id: u32, verified: bool) -> Result<()> {
         self.shown(id)?;
-        self.verify(id, verified)
+        self.verify(id, verified, Vec::new())
     }
 
-    pub(crate) fn verify(&self, id: u32, verified: bool) -> Result<()> {
+    /// `say` goes to them together with the mark.
+    pub(crate) fn verify(&self, id: u32, verified: bool, say: Vec<Wire>) -> Result<()> {
         let gone = self.db.write(|t| {
+            self.enqueue(t, id, say)?;
             let (mut gone, peer) =
                 (Vec::new(), Contact::load(t, id)?.ok_or(ClientError::NotFound)?.peer);
             for (_, mut c) in t.scan::<Contact>(&m::contacts())? {
@@ -1015,7 +1048,7 @@ impl Client {
     /// a photo that was still loading. A chat without letters is read by zeros: an invitation has a badge too. The largest
     /// number means all of it.
     pub fn mark_read(&self, chat: u32, seen: u64, newest: u64, shown: &HashSet<u64>) -> Result<()> {
-        self.wish(chat, shown.iter().copied());
+        self.on_screen(chat, shown.iter().copied());
         let waits = fading::waits(self, chat)?;
         let person = self.db.get::<Contact>(&m::contact(chat))?.map(|c| c.unread);
         let group = self.db.get::<Group>(&m::group(chat))?.map(|g| g.unread);
@@ -1314,22 +1347,33 @@ impl Client {
         self.shown(chat)?;
         // Those that came last, in the order of writing: a late letter must not stay behind the edge of the page. A
         // short page holds the last one written as well, so it may be longer than asked for.
-        // Their times are from the same moment: one that vanishes in between must not look like one that stays.
-        let (fading, all) = self.db.view(|v| {
-            let all = v.last::<Message>(&m::messages(chat), limit.max(OVERTAKEN + 1))?;
-            Ok((v.scan::<Fading>(&m::fading_in(chat))?, all))
-        })?;
         let now = now_ms();
-        let first =
-            all.len().checked_sub(limit).and_then(|at| all.get(at)).map_or(0, |(_, m)| m.seq);
-        let mut all: Vec<_> = all.into_iter().map(|(_, v)| v).collect();
-        let fading: HashMap<u64, Fading> =
-            fading.into_iter().map(|(key, f)| (m::seq_of(&key), f)).collect();
-        // The term could have run out while the program was asleep.
-        all.retain_mut(|msg| {
-            msg.fading = fading.get(&msg.seq).copied();
-            !msg.fading.is_some_and(|f| f.over(msg, now))
-        });
+        let least = limit.max(OVERTAKEN + 1);
+        // Their times are from the same moment: one that vanishes in between must not look like one that stays.
+        let mut all = self.db.view(|v| {
+            let fading: HashMap<u64, Fading> = v
+                .scan::<Fading>(&m::fading_in(chat))?
+                .into_iter()
+                .map(|(key, f)| (m::seq_of(&key), f))
+                .collect();
+            let mut most = least;
+            loop {
+                let all = v.last::<Message>(&m::messages(chat), most)?;
+                let whole = all.len() < most;
+                let mut all: Vec<_> = all.into_iter().map(|(_, msg)| msg).collect();
+                // The term could have run out while the program was asleep.
+                all.retain_mut(|msg| {
+                    msg.fading = fading.get(&msg.seq).copied();
+                    !msg.fading.is_some_and(|f| f.over(msg, now))
+                });
+                // A short page would say that there is nothing before it.
+                if whole || all.len() >= least {
+                    return Ok(all);
+                }
+                most += least - all.len();
+            }
+        })?;
+        let first = all.len().checked_sub(limit).and_then(|at| all.get(at)).map_or(0, |m| m.seq);
         if self.db.get::<Channel>(&m::channel(chat))?.is_none() {
             in_order(&mut all);
         }
@@ -1523,7 +1567,9 @@ impl Client {
         let fading: Option<Fading> = self.db.get(&m::fading(chat, seq))?;
         let Some(msg) = self.db.get::<Message>(&m::message(chat, seq))? else { return Ok(None) };
         let gone = fading.is_some_and(|f| f.over(&msg, now));
+        let unseen = fading.is_some_and(|f| f.unseen(&msg));
         let Message { outgoing, from, body, .. } = msg;
+        let body = if unseen { Body::Text("…".into()) } else { body };
         Ok((!gone).then_some(Quote { seq, outgoing, from, body }))
     }
 
@@ -1606,6 +1652,7 @@ impl Client {
             if Contact::load(t, chat)?.is_some_and(|c| c.hidden) {
                 return Err(ClientError::NotFound);
             }
+            blocked::stop(t, chat)?;
             let seq = t.next(m::COUNTER)?;
             let body = body(t, seq)?;
             if let Some(c) = t.get::<Channel>(&m::channel(chat))? {
@@ -1853,6 +1900,7 @@ fn new_contact(t: &mut Tx<'_>, name: &str, stage: Stage, inbox: Queue) -> Result
         send: None,
         recv: vec![Inbox::new(inbox, today())],
         ratchet: None,
+        made: t.next(m::COUNTER)?,
         assembly: Assembly::default(),
         acks: Vec::new(),
         unread: 0,

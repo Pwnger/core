@@ -243,9 +243,9 @@ fn only_those_we_know_are_told() {
     // The code was compared by mistake: neither we nor those who carry it nearby say anything any more.
     let carried = || crate::offline::parse_bundle(&a.export_bundle().unwrap()).unwrap().len();
     let before = carried();
-    a.verify(1, false).unwrap();
+    a.verify(1, false, Vec::new()).unwrap();
     assert!(told_of(&a).is_empty() && carried() < before);
-    a.verify(1, true).unwrap();
+    a.verify(1, true, Vec::new()).unwrap();
     meet(&a, &b);
     assert_eq!(view(&b).0, "Для своих");
     // They think of us as of a contact, and to us they are only from a group: it is there when we open the chat.
@@ -298,5 +298,22 @@ fn a_photo_that_overtakes_its_letter_is_put_together() {
     assert!(!pieces.is_empty());
     b.import_bundle(&crate::testkit::bundle(&pieces)).unwrap();
     b.import_bundle(&crate::testkit::bundle(&letters)).unwrap();
+    assert!(view(&b).1.is_some());
+}
+
+/// Whoever is blocked does not learn our new name and photo; unblocked, they get what we say then.
+#[test]
+fn what_we_say_of_ourselves_stops_at_a_block() {
+    let (_dir, a, b) = friends("card-blocked");
+    a.set_photo(Some(&picture(1))).unwrap();
+    assert_eq!(told_of(&a).len(), 1);
+    a.block(1, true).unwrap();
+    assert!(told_of(&a).is_empty() && a.db.keys(&m::uploads()).unwrap().is_empty());
+    a.set_photo(Some(&picture(2))).unwrap();
+    places::renew(&a, crate::client::today()).unwrap();
+    assert!(told_of(&a).is_empty());
+    a.block(1, false).unwrap();
+    assert_eq!(told_of(&a), [a.card().unwrap().number]);
+    meet(&a, &b);
     assert!(view(&b).1.is_some());
 }

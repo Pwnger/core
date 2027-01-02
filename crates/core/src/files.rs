@@ -258,7 +258,7 @@ pub fn file_name(name: &str) -> String {
     let device = matches!(&first[..], "CON" | "PRN" | "AUX" | "NUL")
         || port.is_some_and(|n| n.chars().count() == 1 && n.contains(char::is_numeric));
     match short {
-        "" => "file".into(),
+        _ if crate::content::blank(short) => format!("file{ext}"),
         _ if device => format!("_{}{ext}", cut(room - 1)),
         _ => format!("{short}{ext}"),
     }
@@ -864,6 +864,9 @@ mod tests {
         assert!(b.spot(blob).is_err() && last(&b).spent);
         let loose = a.answer_media(1, None, spot.encode(), Kind::Spot, false);
         assert_eq!(loose, Err(ClientError::BadInput), "any other place is a letter");
+        // It is looked at as soon as it has come: opened, it would be gone.
+        let nowhere = a.answer_media(1, None, vec![0x7f; 12], Kind::Spot, true);
+        assert_eq!(nowhere, Err(ClientError::BadInput));
     }
 
     #[test]
@@ -954,6 +957,8 @@ mod tests {
             ("a\nb\0.txt", "a b.txt"),
             ("a\u{301}\u{301}\u{301}\u{301}\u{301}.txt", "á\u{301}\u{301}.txt"),
             ("...", "file"),
+            (".\u{fe0f}", "file"),
+            ("\u{fe0f}.txt", "file.txt"),
             ("CON.pdf", "_CON.pdf"),
             ("aux", "_aux"),
             ("COM¹.txt", "_COM¹.txt"),

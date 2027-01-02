@@ -12,7 +12,7 @@ use crate::client::{Client, ClientError, Result};
 use crate::db::{DbError, Tx};
 use crate::files::{self, Blob};
 use crate::media::read_most;
-use crate::model::{self as m, Attached, Body, Kind};
+use crate::model::{self as m, Attached, Body, Kind, Spot};
 
 /// So many sets are kept, and so many single stickers.
 const MAX_SETS: usize = 64;
@@ -97,7 +97,7 @@ impl Pack {
 }
 
 impl Client {
-    /// Whether the whole file `blob` is what its letter says. Only stickers and sets are looked into.
+    /// Whether the whole file `blob` is what its letter says. Photos and videos are not looked into.
     pub(crate) fn sound(&self, blob: u64, kind: Kind, name: &str) -> Result<bool> {
         match kind {
             Kind::Sticker { width, height, ms } => {
@@ -112,6 +112,8 @@ impl Client {
                 };
                 Ok(set.is_some_and(|s| s.name == name && s.stickers.len() == usize::from(count)))
             }
+            // Opened, a one-time place is destroyed at once: too late to find out that it is none.
+            Kind::Spot => Ok(Spot::decode(&self.read_part(blob, 0, u32::MAX, |_| true)?).is_ok()),
             _ => Ok(true),
         }
     }
@@ -128,13 +130,21 @@ impl Client {
         sent
     }
 
-    /// The set in a letter, to be looked at and added.
+    /// The set in a letter, to be looked at and added. Decodes every frame of it the first time: takes a while.
     pub fn set_in(&self, chat: u32, seq: u64) -> Result<Pack> {
         let msg = self.letters(chat, [seq])?.pop().ok_or(ClientError::NotFound)?;
         let Body::Media { kind: Kind::Set { .. }, blob, ready: true, .. } = msg.body else {
             return Err(ClientError::NotFound);
         };
-        Pack::open(self.media(blob)?.ok_or(ClientError::NotFound)?, None)
+        let pack = Pack::open(self.media(blob)?.ok_or(ClientError::NotFound)?, None)?;
+        if !self.live().proved.contains(&blob) {
+            if pack.check().is_err() {
+                self.spoiled(chat, seq, blob)?;
+                return Err(ClientError::BadSet);
+            }
+            self.live().proved.insert(blob);
+        }
+        Ok(pack)
     }
 
     /// Adds a set to those that are kept, and tells its number. The same one is not added twice. Decodes every frame of it: takes a
@@ -236,7 +246,9 @@ impl Client {
             let full = msgr_pack::full_name(&set.name, &record.hash[..]);
             Ok(Kept { id: m::seq_of(&key), set, full })
         };
-        all.into_iter().map(open).collect()
+        // One that the disk has spoiled does not take the others with it.
+        let spoiled = |kept: &Result<Kept>| matches!(kept, Err(ClientError::Db(DbError::Damaged)));
+        all.into_iter().map(open).filter(|kept| !spoiled(kept)).collect()
     }
 
     /// A whole set that is kept here, to be passed on or saved.

@@ -432,3 +432,43 @@ fn a_clock_set_back_does_not_keep_a_letter() {
     .unwrap();
     assert!(sweep(&b).unwrap().unwrap() <= now_ms() + u64::from(HOUR) * 1000);
 }
+
+/// Read in an answer or in the bar above the chat, it would never begin to disappear.
+#[test]
+fn what_has_not_been_seen_is_not_quoted() {
+    let (_dir, a, b) = friends("fading-quote");
+    b.set_timer(1, HOUR).unwrap();
+    b.send_text(1, "тайна").unwrap();
+    let asked = b.messages(1, 1).unwrap()[0].seq;
+    b.answer_text(1, Some(asked), "вот").unwrap();
+    b.pin_letter(1, asked, true).unwrap();
+    meet(&a, &b);
+    let seq = a.messages(1, 9).unwrap().into_iter().find(|m| m.body == Body::Text("тайна".into()));
+    let seq = seq.unwrap().seq;
+    let shown = |c: &Client| {
+        let quote = c.messages(1, 9).unwrap().into_iter().find_map(|m| m.quote).unwrap();
+        (quote.body, c.pinned(1).unwrap().remove(0).body)
+    };
+    let both = |text: &str| (Body::Text(text.into()), Body::Text(text.into()));
+    assert_eq!((shown(&a), shown(&b)), (both("…"), both("тайна")));
+    crate::testkit::read(&a, 1, seq);
+    assert_eq!(shown(&a), both("тайна"));
+}
+
+/// A page shorter than asked for means that there is nothing before it.
+#[test]
+fn letters_that_are_over_do_not_shorten_a_page() {
+    let (_dir, a, _b) = friends("fading-page");
+    let page = crate::client::OVERTAKEN + 1;
+    for i in 0..page + 2 {
+        a.send_text(1, i.to_string()).unwrap();
+    }
+    a.set_timer(1, HOUR).unwrap();
+    for _ in 0..3 {
+        a.send_text(1, "на час").unwrap();
+    }
+    age(&a, 30 * 86_400);
+    let all = a.messages(1, page).unwrap();
+    assert_eq!(all.len(), page);
+    assert!(all.iter().all(|m| m.fading.is_none()));
+}

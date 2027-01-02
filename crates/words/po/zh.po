@@ -465,6 +465,10 @@ msgid "There are too many already"
 msgstr "数量已经太多了"
 
 #: client.rs
+msgid "You have blocked this person"
+msgstr "你已屏蔽此人"
+
+#: client.rs
 msgid "Nobody would see it: choose who is shown your stories"
 msgstr "没人能看到这条限时动态，请选择谁可以查看你的限时动态"
 

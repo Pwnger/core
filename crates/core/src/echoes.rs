@@ -137,7 +137,10 @@ pub(crate) fn hear(client: &Client, id: u32, nonce: [u8; 12], body: &[u8]) -> Op
     let words = open_words(&c.read, nonce, body).ok()?;
     let mut live = client.live();
     let heard = &mut live.heard;
-    if heard.words.len() + words.len() > HEARD {
+    // Here and not when they are written down: what we have confirmed counts, even if a new post comes in between. And what
+    // does not count any more is not confirmed: its reader drops it after the next visit and says the rest again.
+    let late = |w: &Word| !c.recent().contains(&w.number) && !heard.known.contains(&w.once);
+    if words.iter().any(late) || heard.words.len() + words.len() > HEARD {
         return None;
     }
     for word in words {
@@ -157,7 +160,11 @@ pub(crate) fn hear(client: &Client, id: u32, nonce: [u8; 12], body: &[u8]) -> Op
 
 /// Writes down what has been heard.
 fn count(client: &Client) -> Result<()> {
-    let words = std::mem::take(&mut client.live().heard.words);
+    // They keep their place until they are on the disk: whatever comes meanwhile stands behind them.
+    let words = client.live().heard.words.clone();
+    if words.is_empty() {
+        return Ok(());
+    }
     let mut all: BTreeMap<u32, Vec<Word>> = BTreeMap::new();
     for (id, word) in &words {
         all.entry(*id).or_default().push(*word);
@@ -166,15 +173,15 @@ fn count(client: &Client) -> Result<()> {
         for (id, words) in &all {
             let Some(mut c) = t.get::<Channel>(&m::channel(*id))? else { continue };
             let mut sums: BTreeMap<u32, Echo> = BTreeMap::new();
-            for w in words.iter().filter(|w| c.recent().contains(&w.number)) {
+            for w in words {
                 let echo = match sums.entry(w.number) {
                     std::collections::btree_map::Entry::Occupied(known) => known.into_mut(),
                     std::collections::btree_map::Entry::Vacant(new) => {
                         new.insert(t.get(&m::echo(*id, w.number))?.unwrap_or_default())
                     }
                 };
-                let (was, now) = if c.reactions { (w.was, w.now) } else { (0, 0) };
-                echo.tally.add(w.seen, was, now);
+                // Said before the owner turned reactions off, it is true when they are on again.
+                echo.tally.add(w.seen, w.was, w.now);
             }
             for (number, echo) in &sums {
                 t.put(&m::echo(*id, *number), echo)?;
@@ -185,58 +192,76 @@ fn count(client: &Client) -> Result<()> {
         }
         Ok::<_, ClientError>(())
     });
-    if done.is_err() {
-        // The disk is full for now.
-        client.live().heard.words.extend(words);
-    } else {
+    if done.is_ok() {
+        client.live().heard.words.drain(..words.len());
         all.keys().for_each(|id| client.emit(Event::Messages(*id)));
     }
     done
 }
 
+/// The readers have been told that their words have arrived: the last minute is written down also when the program closes.
+struct Closing<'a>(&'a Client);
+
+impl Drop for Closing<'_> {
+    fn drop(&mut self) {
+        let _ = count(self.0);
+    }
+}
+
 // --- the reader ---
 
 impl Echo {
-    /// What the owner has not heard from us yet: the former word if it is not known whether it has arrived, then the view, then
-    /// the reaction.
+    /// What the owner has not heard from us yet: the former word if it is not known whether it has arrived, otherwise the
+    /// reaction together with the view.
     fn next(&self, reactions: bool) -> Option<(Option<Once>, (bool, u8))> {
         if let Some((once, to)) = self.going {
             return Some((Some(once), to));
         }
-        let ((seen, mine), (told, known)) = (self.said, self.known);
-        if seen && !told {
-            return Some((None, (true, known)));
-        }
-        (reactions && mine != known).then_some((None, (told, mine)))
+        let to = (self.said.0, if reactions { self.said.1 } else { self.known.1 });
+        (to != self.known).then_some((None, to))
     }
 }
 
+/// Whether anything can still be said about this post.
+fn counted(c: &Channel, post: u32) -> bool {
+    !c.broken && c.recent().contains(&post)
+}
+
 /// Takes what the owner says about a post, unless it is not clear whether our own word is in it already.
-fn heed(client: &Client, echo: &mut Echo, tally: &Tally) -> bool {
+fn heed(client: &Client, echo: &mut Echo, tally: &Tally, reactions: bool, asked_ms: u64) -> bool {
     let counted = client.options.pause * COUNT + Duration::from_secs(1);
-    let since = now_ms().saturating_sub(echo.told_ms);
-    if echo.told_ms != 0 && u128::from(since) < counted.as_millis() && now_ms() >= echo.told_ms {
+    // The clock may have been put back between the two.
+    let since = asked_ms.min(now_ms()).saturating_sub(echo.told_ms);
+    let fresh =
+        echo.told_ms != 0 && u128::from(since) < counted.as_millis() && now_ms() >= echo.told_ms;
+    if fresh || echo.going.is_some() {
         return false;
     }
-    let same = echo.tally == *tally && echo.counted == echo.known;
-    (echo.tally, echo.counted) = (tally.clone(), echo.known);
+    let (mut tally, mut counted) = (tally.clone(), echo.known);
+    if !reactions {
+        // The sums are not given out while they are off: the last ones stay until they are on again.
+        (tally.kinds, counted.1) = (echo.tally.kinds, echo.counted.1);
+    }
+    let same = echo.tally == tally && echo.counted == counted;
+    (echo.tally, echo.counted) = (tally, counted);
     !same
 }
 
 /// What the head of a channel says besides the log. Believed by its number, or if it came straight from the service: there is
-/// nothing newer than that.
-pub(crate) fn apply(client: &Client, id: u32, head: &channels::Head, direct: bool) -> Result<()> {
+/// nothing newer than that. Asked for at `asked_ms`: many posts may have been read since.
+pub(crate) fn apply(
+    client: &Client,
+    id: u32,
+    head: &channels::Head,
+    (direct, asked_ms): (bool, u64),
+) -> Result<()> {
     let changed = client.db.write(|t| {
         let Some(mut c) = t.get::<Channel>(&m::channel(id))? else { return Ok(false) };
         if c.broken || !direct && head.version <= c.version {
             return Ok(false);
         }
-        if c.last == head.last && c.hash != head.hash {
-            c.broken = true;
-            t.put(&m::channel(id), &c)?;
-            return Ok(true);
-        }
         let mut changed = c.reactions != head.reactions;
+        let known = c.version == head.version;
         // To a new reader nothing has just been pinned.
         let new = std::mem::replace(&mut c.version, head.version) == 0;
         let now: std::collections::BTreeSet<u32> = head.pins.iter().copied().collect();
@@ -249,10 +274,13 @@ pub(crate) fn apply(client: &Client, id: u32, head: &channels::Head, direct: boo
             }
         }
         (c.reactions, c.pins) = (head.reactions, head.pins.clone());
-        t.put(&m::channel(id), &c)?;
+        // Most visits bring nothing new, and then nothing is written. After a backup of the owner two heads may have one number.
+        if !known || changed {
+            t.put(&m::channel(id), &c)?;
+        }
         for (number, tally) in (head.first()..).zip(&head.tallies) {
             if let Some(mut echo) = t.get::<Echo>(&m::echo(id, number))?
-                && heed(client, &mut echo, tally)
+                && heed(client, &mut echo, tally, c.reactions, asked_ms)
             {
                 t.put(&m::echo(id, number), &echo)?;
                 changed = true;
@@ -267,21 +295,26 @@ pub(crate) fn apply(client: &Client, id: u32, head: &channels::Head, direct: boo
     Ok(())
 }
 
-/// Which words wait: the views of a channel go together, every reaction alone. Somebody who has just got the link and looks
-/// through fifty posts stands out, and what they think of one of them must not stand beside that.
+/// Which words wait: the views of a channel go together, every reaction alone, with the view of its own post. Somebody who has
+/// just got the link and looks through fifty posts stands out, and what they think of one of them must not stand beside that.
 type Errand = (u32, Option<u32>);
+
+/// An owner who does not hand out the log does not hear either, and the visits have pauses that grow.
+fn listens(client: &Client, c: &Channel) -> bool {
+    !c.broken && client.live().peer(c.id).answered()
+}
 
 fn owed(client: &Client) -> Result<Vec<Errand>> {
     let mut all = Vec::new();
     for (_, c) in client.db.scan::<Channel>(&m::channels())? {
-        if c.seed.is_some() || c.broken {
+        if c.seed.is_some() || !listens(client, &c) {
             continue;
         }
         let mut views = false;
         for number in c.recent() {
             let Some(echo) = client.db.get::<Echo>(&m::echo(c.id, number))? else { continue };
             match echo.next(c.reactions) {
-                Some((_, (true, now))) if !echo.known.0 && now == echo.known.1 => views = true,
+                Some((_, (_, now))) if now == echo.known.1 => views = true,
                 Some(_) => all.push((c.id, Some(number))),
                 None => {}
             }
@@ -293,27 +326,42 @@ fn owed(client: &Client) -> Result<Vec<Errand>> {
     Ok(all)
 }
 
+type Said = (Word, (bool, u8));
+
+/// The words of one errand and what will be known of us when they have arrived.
+fn gather(t: &mut Tx<'_>, c: &Channel, only: Option<u32>) -> Result<Vec<Said>> {
+    let mut words = Vec::new();
+    for number in c.recent().filter(|n| only.is_none_or(|only| only == *n)) {
+        let Some(echo) = t.get::<Echo>(&m::echo(c.id, number))? else { continue };
+        let Some((once, to)) = echo.next(c.reactions) else { continue };
+        let (was, now) = (echo.known.1, to.1);
+        if (was == now) != only.is_none() {
+            continue;
+        }
+        let (old, seen) = (once.is_some(), to.0 && !echo.known.0);
+        let (was, now) = if was == now { (0, 0) } else { (was, now) };
+        let word = Word { number, once: once.map_or_else(random, Ok)?, seen, was, now };
+        words.push((old, echo, (word, to)));
+    }
+    // What is repeated goes as it went: with new ones beside it, it would tell that one person has come twice.
+    let again = words.iter().any(|(old, ..)| *old);
+    words.retain(|(old, ..)| *old == again);
+    let mut out = Vec::new();
+    for (_, mut echo, (word, to)) in words {
+        // Before it goes: whether it has arrived may stay unknown, and it must not be counted twice.
+        echo.going = Some((word.once, to));
+        t.put(&m::echo(c.id, word.number), &echo)?;
+        out.push((word, to));
+    }
+    Ok(out)
+}
+
 /// Says what waits under one errand.
 async fn say(client: &Client, (id, only): Errand) -> Result<()> {
-    let Some(c) = client.db.get::<Channel>(&m::channel(id))? else { return Ok(()) };
-    let words = client.db.write(|t| {
-        let mut words = Vec::new();
-        for number in c.recent().filter(|n| only.is_none_or(|only| only == *n)) {
-            let Some(mut echo) = t.get::<Echo>(&m::echo(id, number))? else { continue };
-            let Some((once, to)) = echo.next(c.reactions) else { continue };
-            let view = to.0 && !echo.known.0;
-            if view != only.is_none() {
-                continue;
-            }
-            let once = once.map_or_else(random, Ok)?;
-            let (was, now) = if view { (0, 0) } else { (echo.known.1, to.1) };
-            words.push((Word { number, once, seen: view, was, now }, to));
-            // Before it goes: whether it has arrived may stay unknown, and it must not be counted twice.
-            echo.going = Some((once, to));
-            t.put(&m::echo(id, number), &echo)?;
-        }
-        Ok::<_, ClientError>(words)
-    })?;
+    // Another errand may have taken minutes since this one was looked up.
+    let c = client.db.get::<Channel>(&m::channel(id))?.filter(|c| listens(client, c));
+    let Some(c) = c else { return Ok(()) };
+    let words = client.db.write(|t| gather(t, &c, only))?;
     if words.is_empty() {
         return Ok(());
     }
@@ -328,15 +376,20 @@ async fn say(client: &Client, (id, only): Errand) -> Result<()> {
     let Ok(Response::Record(_)) = client.request(&to, &request, || ()).await else {
         return Err(ClientError::NoNetwork);
     };
-    client.db.write(|t| {
-        for (word, to) in &words {
-            if let Some(mut echo) = t.get::<Echo>(&m::echo(id, word.number))? {
-                (echo.known, echo.going, echo.told_ms) = (*to, None, now_ms());
-                t.put(&m::echo(id, word.number), &echo)?;
-            }
-        }
-        Ok::<_, ClientError>(())
-    })
+    client.db.write(|t| words.iter().try_for_each(|(word, to)| arrived(t, id, word, *to)))?;
+    if only.is_some() {
+        // Where nothing can be changed any more, only what has arrived is shown.
+        client.emit(Event::Messages(id));
+    }
+    Ok(())
+}
+
+/// The owner has this word. If the letter has been deleted meanwhile, nothing is left to remember.
+fn arrived(t: &mut Tx<'_>, id: u32, word: &Word, to: (bool, u8)) -> Result<()> {
+    let key = m::echo(id, word.number);
+    let echo = t.get::<Echo>(&key)?.filter(|echo| echo.going == Some((word.once, to)));
+    let Some(echo) = echo else { return Ok(()) };
+    Ok(t.put(&key, &Echo { known: to, going: None, told_ms: now_ms(), ..echo })?)
 }
 
 fn later(client: &Client) -> Duration {
@@ -347,6 +400,7 @@ fn later(client: &Client) -> Duration {
 /// Counts what the readers of our channels say, and says our own words in those of others.
 pub(crate) async fn run(client: &Client) {
     let counting = async {
+        let _closing = Closing(client);
         loop {
             client.heeds.notified().await;
             while !client.live().heard.words.is_empty() {
@@ -359,7 +413,8 @@ pub(crate) async fn run(client: &Client) {
         let mut due: HashMap<Errand, Instant> = HashMap::new();
         loop {
             let (said, woken) = (client.said.notified(), client.wake.notified());
-            if !client.connected() || client.alone() {
+            let away = || !client.connected() || client.alone();
+            if away() {
                 // The moment is drawn anew after coming online. Nobody nearby carries these words: they would see them.
                 due.clear();
                 client.rest(woken, MAX_PAUSE).await;
@@ -371,14 +426,20 @@ pub(crate) async fn run(client: &Client) {
                 let at = *due.entry(errand).or_insert_with(|| Instant::now() + later(client));
                 let wait = at.saturating_duration_since(Instant::now());
                 if wait.is_zero() {
-                    due.remove(&errand);
-                    // It did not get through: it is owed still and gets another moment.
+                    // It did not get through: it is owed still and gets another moment. So does what came due meanwhile: right
+                    // behind it, both would be known to come from one person.
                     let _ = say(client, errand).await;
+                    due.retain(|_, at| *at > Instant::now());
                     next = Duration::ZERO;
                 }
                 next = next.min(wait);
             }
-            client.rest(said, next).await;
+            // Gone offline and back before that moment, we would not know it. Whatever else wakes us is no reason to look
+            // through all posts.
+            tokio::select! {
+                () = client.rest(said, next) => {}
+                () = client.until(away) => {}
+            }
         }
     };
     tokio::join!(counting, saying);
@@ -389,16 +450,24 @@ pub(crate) async fn run(client: &Client) {
 /// The numbers under a post.
 pub(crate) fn of(db: &Db, c: &Channel, msg: &mut Message) -> Result<()> {
     let Some(echo) = db.get::<Echo>(&m::echo(c.id, msg.post))? else { return Ok(()) };
+    let live = counted(c, msg.post);
+    // Its sums have never come to us, so there is nothing to show.
+    let nothing = echo.tally == Tally::default() && echo.known == (false, 0);
+    if c.seed.is_none() && !live && nothing {
+        return Ok(());
+    }
+    // What has not been said in time is not in the sum and never will be.
+    let said = if live { echo.said } else { echo.known };
     let ours = |all: u32, counted: bool, now: bool| {
         all.saturating_sub(counted.into()).saturating_add(now.into())
     };
-    let views = ours(echo.tally.views, echo.counted.0, echo.said.0);
-    msg.echo = Some(Echoed { views, open: c.reactions && c.recent().contains(&msg.post) });
+    let views = ours(echo.tally.views, echo.counted.0, said.0);
+    msg.echo = Some(Echoed { views, open: c.reactions && live });
     if !c.reactions {
         return Ok(());
     }
     for ((place, emoji), all) in (1..).zip(USUAL).zip(echo.tally.kinds) {
-        let mine = echo.said.1 == place;
+        let mine = said.1 == place;
         let count = ours(all, echo.counted.1 == place, mine) as usize;
         if count > 0 {
             msg.reactions.push(Reacted { emoji: emoji.into(), count, mine });
@@ -410,12 +479,12 @@ pub(crate) fn of(db: &Db, c: &Channel, msg: &mut Message) -> Result<()> {
 
 /// These posts are on the screen. Of our own channel we say nothing.
 pub(crate) fn seen(client: &Client, chat: u32, seqs: &[u64]) -> Result<()> {
-    if client.db.get::<Channel>(&m::channel(chat))?.is_none_or(|c| c.seed.is_some()) {
-        return Ok(());
-    }
+    let c = client.db.get::<Channel>(&m::channel(chat))?.filter(|c| c.seed.is_none());
+    let Some(c) = c else { return Ok(()) };
     let mut new = Vec::new();
     for seq in seqs {
-        let Some(msg) = client.db.get::<Message>(&m::message(chat, *seq))? else { continue };
+        let msg = client.db.get::<Message>(&m::message(chat, *seq))?;
+        let Some(msg) = msg.filter(|msg| counted(&c, msg.post)) else { continue };
         let key = m::echo(chat, msg.post);
         if client.db.get::<Echo>(&key)?.is_some_and(|echo| !echo.said.0) {
             new.push(key);
@@ -462,7 +531,7 @@ pub(crate) fn react(t: &mut Tx<'_>, mut c: Channel, seq: u64, emoji: &str) -> Re
         None => return Err(ClientError::BadInput),
     };
     let post = t.get::<Message>(&m::message(c.id, seq))?.ok_or(ClientError::NotFound)?.post;
-    if !c.reactions || !c.recent().contains(&post) {
+    if !c.reactions || !counted(&c, post) {
         return Err(ClientError::NotFound);
     }
     let mut echo = t.get::<Echo>(&m::echo(c.id, post))?.ok_or(ClientError::NotFound)?;

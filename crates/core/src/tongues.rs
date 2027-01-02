@@ -338,6 +338,7 @@ impl Client {
 
     /// `None`: letters of this chat are translated only by hand.
     pub fn chat_tongue(&self, chat: u32) -> Result<Option<Heard>> {
+        self.shown(chat)?;
         let corner: Option<Corner> = self.db.get(&m::corner(chat))?;
         if corner.and_then(|corner| corner.tongue).is_none() {
             return Ok(None);
@@ -410,14 +411,15 @@ impl Client {
     /// These letters are before the eyes of the person now. `mark_read` says it too; a program that calls that only when there
     /// is something new to read says the rest here.
     pub fn on_screen(&self, chat: u32, letters: impl IntoIterator<Item = u64>) {
+        let letters: Vec<u64> = letters.into_iter().collect();
+        // If the disk is full, the next look says it again.
+        let _ = echoes::seen(self, chat, &letters);
         self.wish(chat, letters.into_iter());
     }
 
-    /// These letters are on the screen, the newest are looked at first.
+    /// These letters are wanted in the language of the person, the newest are looked at first.
     pub(crate) fn wish(&self, chat: u32, letters: impl Iterator<Item = u64>) {
         let letters: Vec<u64> = letters.collect();
-        // If the disk is full, the next look says it again.
-        let _ = echoes::seen(self, chat, &letters);
         let corner = self.db.get::<Corner>(&m::corner(chat)).ok().flatten();
         let first = corner.and_then(|corner| corner.tongue);
         let mut queue = lock(&self.translator.queue);
@@ -495,7 +497,9 @@ impl Client {
         let Some(made) = self.render(&parts, &from, own, asked, &still)? else { return Ok(None) };
         let made = Some(made).filter(|made| made.plain() != text.plain());
         let shows = made.is_some();
-        let translation = Translation { from, to: own.clone(), text: made, original: false };
+        // Into another language now, but they have asked to see it as it came.
+        let original = !asked && msg.translation.as_ref().is_some_and(|t| t.original);
+        let translation = Translation { from, to: own.clone(), text: made, original };
         self.shown(chat)?;
         self.db.write(|t| {
             // It may have been deleted or have disappeared.
@@ -505,7 +509,13 @@ impl Client {
             let other = now.translation.as_ref().filter(|_| now.translation != msg.translation);
             // And the language to translate into may be another one by now.
             let into = t.get::<Settings>(m::SETTINGS)?.and_then(|s| s.tongue);
-            if other.is_some_and(|t| t.text.is_some())
+            // Switched off while the engine was at work.
+            let off = || {
+                let corner = t.get::<Corner>(&m::corner(chat))?;
+                Ok::<_, DbError>(!asked && corner.and_then(|c| c.tongue).is_none())
+            };
+            if off()?
+                || other.is_some_and(|t| t.text.is_some())
                 || into.is_some_and(|to| to != translation.to)
             {
                 return Ok(());
@@ -786,11 +796,13 @@ async fn work(client: &Arc<Client>) {
         if let Some((chat, seq)) = translator.next() {
             let client = client.clone();
             let turns = lock(&translator.queue).turns;
-            // A letter that cannot be translated stays as it is.
+            // A letter that cannot be translated stays as it is, also one that the engine has stumbled over.
             let done = tokio::task::spawn_blocking(move || client.turn(chat, seq, false)).await;
             let mut queue = lock(&translator.queue);
-            if matches!(done, Ok(Ok(Some(_)) | Err(ClientError::NoLanguage)))
-                && queue.turns == turns
+            if matches!(
+                done,
+                Ok(Ok(Some(_)) | Err(ClientError::NoLanguage | ClientError::Internal))
+            ) && queue.turns == turns
             {
                 queue.idle.insert((chat, seq));
             }
@@ -1201,8 +1213,12 @@ mod tests {
             t.put(&corner, &Corner { tongue: Some(oldest + 1), ..now })
         })
         .unwrap();
+        // Its turn from the switching on may not have come yet.
+        lock(&a.translator.queue).first.clear();
         a.on_screen(1, [oldest]);
-        assert!(lock(&a.translator.queue).letters.is_empty());
+        assert!(!lock(&a.translator.queue).letters.contains(&(1, oldest)));
+        quiet().await;
+        assert!(a.letters(1, [oldest]).unwrap()[0].translation.is_none());
 
         // In our language, in none that we have, and without words: nothing happens.
         for text in ["Привет, что нового?", "שלום", "👍 12:30"] {

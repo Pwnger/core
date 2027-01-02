@@ -139,7 +139,15 @@ fn nothing_wrong_is_kept() {
         torn[at..at + 9].fill(0xff);
         Pack::open(torn, None).ok().filter(|p| p.sticker(0).is_none())
     });
-    assert_eq!(b.add_set(&half.unwrap()).err(), Some(ClientError::BadSet));
+    let half = half.unwrap();
+    assert_eq!(b.add_set(&half).err(), Some(ClientError::BadSet));
+    // Nothing of it is shown, and it goes with the first look at it.
+    force(&a, &half.raw, half.kind(), "Hamster");
+    carry(&a, &b);
+    let bad = last(&b);
+    let Body::Media { blob, ready: true, .. } = bad.body else { panic!() };
+    assert_eq!(b.set_in(1, bad.seq).err(), Some(ClientError::BadSet));
+    assert!(last(&b).status == MessageStatus::Failed && b.media(blob).unwrap().is_none());
     assert!(b.sets().unwrap().is_empty());
     let loose = Attached { kind, blob: b.store(&raw).unwrap(), name: "Hamster".into(), once: true };
     assert_eq!(b.send_file(1, None, loose), Err(ClientError::BadInput), "not for one look");

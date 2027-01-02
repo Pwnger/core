@@ -114,7 +114,7 @@ impl Client {
     /// To be asked when the person presses the button. Preparing a video takes minutes, and what they choose meanwhile for
     /// the next story must not show this one to more people.
     pub fn who_sees(&self) -> Result<Readers> {
-        let now = self.db.write(|t| audience::readers(t))?;
+        let now = self.db.write(|t| Ok::<_, ClientError>(audience::readers(t)?.0))?;
         // Not by their numbers: the same person may get another one meanwhile.
         Ok(Readers(now.into_iter().filter_map(|c| c.peer).collect()))
     }
@@ -167,11 +167,12 @@ impl Client {
             if alive + ready.len() > MAX_ALIVE {
                 return Err(ClientError::TooMany);
             }
-            let mut now = audience::readers(t)?;
+            let (mut now, why) = audience::readers(t)?;
             now.retain(|c| c.peer.is_some_and(|peer| to.0.contains(&peer)));
             let now: Vec<u32> = now.into_iter().map(|c| c.id).collect();
+            let people = groups::everyone(t)?;
             // If only hidden ones would see it, that must not be noticed.
-            if now.iter().all(|id| shelf.veiled(*id)) {
+            if now.iter().all(|id| audience::shown(&people, &why, &shelf, *id).is_none()) {
                 return Err(ClientError::NoReaders);
             }
             // Here and together: the hashing took its time, and the parts of a film must keep their order.
@@ -191,6 +192,7 @@ impl Client {
                     id: mark.id,
                     time_ms: mark.time_ms,
                     to: now.clone(),
+                    why: why.clone(),
                     seen: Vec::new(),
                     told: false,
                     lies: Vec::new(),
@@ -210,15 +212,18 @@ impl Client {
     /// Our stories that are still alive, the oldest first.
     pub fn my_stories(&self) -> Result<Vec<Mine>> {
         let (shelf, now, book) = (self.shelf()?, now_ms(), self.book()?);
+        let people: Vec<Contact> =
+            self.db.scan(&m::contacts())?.into_iter().map(|(_, c)| c).collect();
         let all = self.db.scan::<Story>(&m::stories())?.into_iter().map(|(_, s)| s);
         let alive = all.filter(|s| !over(s.time_ms, now));
         Ok(alive
             .map(|s| {
+                let shown = |id| audience::shown(&people, &s.why, &shelf, id);
                 let all = usize::from(attachments::count(s.file.size));
                 let begun = s.lies.last() == book.mailbox.as_ref();
                 let here = if begun { all - s.file.left.len().min(all) } else { 0 };
                 let mut seen: Vec<_> =
-                    s.seen.into_iter().filter(|(id, _)| !shelf.veiled(*id)).collect();
+                    s.seen.into_iter().filter_map(|(id, at)| Some((shown(id)?, at))).collect();
                 // Our clock may have been ahead when they told us.
                 seen.iter_mut().for_each(|(_, at)| *at = (*at).min(now));
                 seen.sort_by_key(|(_, at)| std::cmp::Reverse(*at));
@@ -227,7 +232,7 @@ impl Client {
                     kind: s.file.kind,
                     blob: s.file.blob,
                     time_ms: s.time_ms,
-                    people: s.to.iter().filter(|id| !shelf.veiled(**id)).count(),
+                    people: s.to.iter().filter(|id| shown(**id).is_some()).count(),
                     seen,
                     placed: book.mailbox.as_ref().map(|_| (here, all)),
                     told: s.told,
@@ -259,18 +264,28 @@ fn announce(client: &Client, t: &mut Tx<'_>, contact: u32, s: &Story) -> Result<
     Ok(())
 }
 
+/// The letter about the story goes to this contact no longer. `true`: they may have heard of it already.
+fn unsay(
+    client: &Client,
+    t: &mut Tx<'_>,
+    contact: u32,
+    s: &Story,
+    after: &mut After,
+) -> Result<bool> {
+    let ours = |i: &Outgoing| tells(i, &s.id);
+    let waits = outbox::of(client, t, contact)?.into_iter().find(|(_, i)| ours(i));
+    after.gone.extend(outbox::cancel(client, t, contact, ours)?);
+    // One that has never been sealed was seen by nobody.
+    Ok(s.told && waits.is_none_or(|(_, i)| i.sealed_ms != 0))
+}
+
 /// The story is over. `early`: its author has taken it back, and those who have heard of it are told so.
 fn finish(client: &Client, t: &mut Tx<'_>, s: Story, early: bool, after: &mut After) -> Result<()> {
-    let ours = |i: &Outgoing| tells(i, &s.id);
     for contact in s.to.iter().copied() {
         if Contact::load(t, contact)?.is_none() {
             continue;
         }
-        let waits = outbox::of(client, t, contact)?.into_iter().find(|(_, i)| ours(i));
-        // One that has never been sealed was seen by nobody.
-        let heard = s.told && waits.is_none_or(|(_, i)| i.sealed_ms != 0);
-        after.gone.extend(outbox::cancel(client, t, contact, ours)?);
-        if early && heard {
+        if unsay(client, t, contact, &s, after)? && early {
             client.enqueue(t, contact, vec![Wire::Enough(s.id)])?;
         }
     }
@@ -578,14 +593,38 @@ pub(crate) fn withdrawn(t: &mut Tx<'_>, contact: u32, id: &MessageId) -> Result<
     Ok(true)
 }
 
+/// All stories of this contact.
+pub(crate) fn hush(t: &mut Tx<'_>, contact: u32) -> Result<()> {
+    for (key, s) in t.scan::<Tale>(&m::tales(contact))? {
+        erase(t, &key, &s)?;
+    }
+    Ok(())
+}
+
+/// Somebody was blocked: nothing is shown from them, and what they have not heard of yet they will not hear of.
+pub(crate) fn part(client: &Client, t: &mut Tx<'_>, contact: u32, after: &mut After) -> Result<()> {
+    hush(t, contact)?;
+    for (key, mut s) in t.scan::<Story>(&m::stories())? {
+        if s.to.contains(&contact) && !unsay(client, t, contact, &s, after)? {
+            s.to.retain(|id| *id != contact);
+            t.put(&key, &s)?;
+        }
+    }
+    Ok(())
+}
+
 /// The contact is gone: with their stories, and with the traces of them in ours. Under another number the same person stays.
 /// Called while the letters to them still wait.
 pub(crate) fn forget(client: &Client, t: &mut Tx<'_>, gone: &Contact) -> Result<()> {
-    for (key, s) in t.scan::<Tale>(&m::tales(gone.id))? {
-        erase(t, &key, &s)?;
-    }
-    let other = audience::same(&t.scan(&m::contacts())?, std::slice::from_ref(gone), gone);
+    hush(t, gone.id)?;
+    let all = t.scan::<Contact>(&m::contacts())?;
+    let other = audience::same(&all, std::slice::from_ref(gone), gone);
     for (key, mut s) in t.scan::<Story>(&m::stories())? {
+        let why = s.why.contains(&gone.id);
+        if why {
+            s.why.retain(|id| *id != gone.id);
+            s.why.extend(other);
+        }
         if s.to.contains(&gone.id) {
             let seen = s.seen.iter().find(|(id, _)| *id == gone.id).map(|(_, at)| *at);
             s.to.retain(|id| *id != gone.id);
@@ -603,8 +642,10 @@ pub(crate) fn forget(client: &Client, t: &mut Tx<'_>, gone: &Contact) -> Result<
                 let known = s.seen.iter().any(|(who, _)| *who == id);
                 s.seen.extend(seen.filter(|_| !known).map(|at| (id, at)));
             }
-            t.put(&key, &s)?;
+        } else if !why {
+            continue;
         }
+        t.put(&key, &s)?;
     }
     Ok(())
 }

@@ -117,7 +117,11 @@ fn head() -> Head {
         hash: channels::digest(&print, &posts()[2].encode().unwrap()),
         reactions: true,
         pins: vec![2],
-        tallies: vec![Tally { views: 10_400, kinds }, Tally { views: 3, kinds: [0; KINDS] }],
+        tallies: vec![
+            Tally::default(),
+            Tally { views: 10_400, kinds },
+            Tally { views: 3, kinds: [0; KINDS] },
+        ],
     }
 }
 

@@ -3,6 +3,7 @@
 
 use std::collections::HashSet;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use futures_util::future::try_join_all;
 use futures_util::stream::{FuturesUnordered, StreamExt};
@@ -125,7 +126,7 @@ pub struct Head {
     pub reactions: bool,
     /// In order.
     pub pins: Vec<u32>,
-    /// Of the latest posts, up to the last one.
+    /// Of the latest posts, up to the last one: of `WINDOW` of them, or of all there are.
     pub tallies: Vec<Tally>,
 }
 
@@ -169,7 +170,8 @@ impl Head {
             for _ in 0..r.u8()? {
                 let (kind, count) = (r.u8()?, r.u32()?);
                 let place = tally.kinds.get_mut(usize::from(kind).wrapping_sub(1));
-                *place.filter(|_| kind > before).ok_or(ClientError::BadInput)? = count;
+                let right = kind > before && count > 0 && rough(count) == count;
+                *place.filter(|_| right).ok_or(ClientError::BadInput)? = count;
                 before = kind;
             }
             tallies.push(tally);
@@ -177,7 +179,8 @@ impl Head {
         let ordered =
             pins.is_sorted_by(|a, b| a < b) && pins.iter().all(|n| (1..=last).contains(n));
         // There are no larger numbers, and the list of missing posts would take all the memory.
-        let counted = (1..=WINDOW.min(last) as usize).contains(&tallies.len());
+        let counted = last > 0 && tallies.len() == WINDOW.min(last) as usize;
+        let counted = counted && tallies.iter().all(|tally| rough(tally.views) == tally.views);
         if !ordered || pins.len() > MAX_PINS || !counted || last > u16::MAX.into() {
             return Err(ClientError::BadInput);
         }
@@ -491,27 +494,37 @@ async fn visit(client: &Client, c: Channel) {
     if read(client, c).await.is_err() {
         return client.missed(id, None, call);
     }
-    client.reached(id);
+    client.known(id);
+    // Our words for a silent channel have waited for this.
+    client.said.notify_one();
     let often = client.live().active.contains(&id);
     client.come_back(id, if often { OPEN } else { QUIET });
 }
 
 /// Takes everything new. Each batch is saved together with the number of the last record.
 async fn read(client: &Client, c: Channel) -> Result<()> {
-    let (to, carried) = (To::person(c.id, c.at, &Queue::new(c.read.clone()))?, client.alone());
+    let to = To::person(c.id, c.at, &Queue::new(c.read.clone()))?;
+    // Whether the service itself has given the head, and not somebody who carried it.
+    let direct = AtomicBool::new(false);
     let id = chunk_id(&c.read, &c.at)?;
     let get = async |index: u32| {
         // Numbers are not larger than u16::MAX: the owner does not write beyond that.
         let index = u16::try_from(index).map_err(|_| ClientError::TooLarge)?;
-        match client.request(&to, &Request::ChunkGet { id, index }, || ()).await {
+        let opened = || {
+            if index == 0 {
+                direct.store(true, Ordering::Relaxed);
+            }
+        };
+        match client.request(&to, &Request::ChunkGet { id, index }, opened).await {
             Ok(Response::Record(page)) => Ok(page),
             _ => Err(ClientError::NoNetwork),
         }
     };
+    let asked_ms = now_ms();
     let (public, head) = open_head(&c.read, &c.print, &get(0).await?)?;
     // Whoever carried it could have slipped in an old head: that is signed too. We believe this only from the service.
-    let direct = || !carried && !client.alone();
-    if head.last < c.last && !direct() {
+    let direct = direct.load(Ordering::Relaxed);
+    if head.last < c.last && !direct {
         return Ok(());
     }
     if head.last < c.last || head.last == c.last && head.hash != c.hash {
@@ -520,9 +533,11 @@ async fn read(client: &Client, c: Channel) -> Result<()> {
     }
     let first = if c.last == 0 { head.first() } else { c.last + 1 };
     let one = async |number: &u32| open_page(&c.read, &public, *number, &get(*number).await?);
-    // Pinned before we came. They are not in the chain of those we read, so they stand on the signature alone.
+    // Pinned before we came. They are not in the chain of those we read, so they stand on the signature alone. An old head
+    // may name what is not pinned any more.
     let mut old = Vec::new();
-    for number in head.pins.iter().filter(|n| **n < first) {
+    let news = direct || head.version > c.version;
+    for number in head.pins.iter().filter(|n| news && **n < first) {
         if !client.db.has(&m::echo(c.id, *number))? {
             old.push(*number);
         }
@@ -539,11 +554,15 @@ async fn read(client: &Client, c: Channel) -> Result<()> {
     }
     let numbers: Vec<u32> = (first..=head.last).collect();
     for batch in numbers.chunks(BATCH) {
-        if !accept(client, c.id, Some(try_join_all(batch.iter().map(one)).await?))? {
+        let posts = try_join_all(batch.iter().map(one)).await?;
+        // The last one has to be the one the head speaks of.
+        let other =
+            posts.last().is_some_and(|(p, hash)| p.number == head.last && *hash != head.hash);
+        if !accept(client, c.id, (!other).then_some(posts))? {
             return Ok(());
         }
     }
-    echoes::apply(client, c.id, &head, direct())
+    echoes::apply(client, c.id, &head, (direct, asked_ms))
 }
 
 /// Saves the checked records if they continue what was read. `None`: it is already clear that they do not.
@@ -581,6 +600,10 @@ fn accept(client: &Client, id: u32, posts: Option<Vec<(Post, Digest)>>) -> Resul
 /// Puts a record into the chat. `false` means there is nothing to show.
 fn show(t: &mut Tx<'_>, id: u32, post: Post, digest: &Digest) -> Result<bool> {
     let key = m::echo(id, post.number);
+    // A pinned one that came before the others, and then the connection broke.
+    if t.has(&key)? {
+        return Ok(false);
+    }
     t.put(&key, &Echo::default())?;
     let body = match post.body {
         Wire::Text { bytes, .. } => match String::from_utf8(bytes) {

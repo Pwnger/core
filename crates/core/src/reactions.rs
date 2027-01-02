@@ -9,7 +9,7 @@ use crate::model::{
     self as m, Body, Channel, Echo, Fading, Group, Message, Outgoing, Payload, Reacted, Reaction,
     Reactions, Said, Ticked,
 };
-use crate::{echoes, fading, groups, outbox};
+use crate::{blocked, echoes, fading, groups, outbox};
 
 /// What the clients offer. Any emoji may come over the network.
 pub const USUAL: [&str; 24] = [
@@ -54,7 +54,10 @@ pub(crate) fn target(t: &Tx<'_>, chat: u32, seq: u64) -> Result<MessageId> {
 /// The letter has come: the reactions that overtook it are no longer extra.
 pub(crate) fn found(t: &mut Tx<'_>, chat: u32, tag: &MessageId) -> Result<()> {
     let key = m::reactions(chat, &t.name(tag)?);
-    if let Some(row) = t.get::<Reactions>(&key)? {
+    if let Some(mut row) = t.get::<Reactions>(&key)? {
+        // Their author may have been blocked meanwhile, and nobody has seen them yet.
+        let blocked = blocked::all(t)?;
+        row.all.retain(|r| row.lost.is_none() || !blocked.contains(&r.peer));
         if let Some((peer, true)) = pin(&row) {
             note(t, chat, &t.name(tag)?, &peer, (true, false))?;
         }
@@ -301,6 +304,11 @@ impl Client {
             }
         }
         let mut all = self.letters(chat, seqs)?;
+        for msg in &mut all {
+            if msg.fading.is_some_and(|f| f.unseen(msg)) {
+                msg.body = Body::Text("…".into());
+            }
+        }
         self.name_authors(&mut all)?;
         Ok(all)
     }
@@ -315,6 +323,7 @@ impl Client {
         let mark = self.mark(chat)?;
         let mut after = After::default();
         let calls = self.db.write(|t| {
+            blocked::stop(t, chat)?;
             let to = target(t, chat, seq)?;
             let msg: Message = t.get(&m::message(chat, seq))?.ok_or(ClientError::NotFound)?;
             let peer = self.fingerprint();

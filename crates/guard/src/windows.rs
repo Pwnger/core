@@ -2,6 +2,7 @@
 #![allow(unsafe_code)]
 
 use std::io;
+use std::os::windows::ffi::OsStrExt;
 use std::ptr::{NonNull, null, null_mut};
 
 use windows_sys::Win32::Foundation::LocalFree;
@@ -15,6 +16,7 @@ use windows_sys::Win32::Security::{DACL_SECURITY_INFORMATION, SetKernelObjectSec
 use windows_sys::Win32::System::Diagnostics::Debug::{
     SEM_FAILCRITICALERRORS, SEM_NOGPFAULTERRORBOX, SetErrorMode,
 };
+use windows_sys::Win32::System::ErrorReporting::WerAddExcludedApplication;
 use windows_sys::Win32::System::Memory::{
     MEM_COMMIT, MEM_RELEASE, MEM_RESERVE, PAGE_READWRITE, VirtualAlloc, VirtualFree, VirtualLock,
 };
@@ -32,6 +34,7 @@ pub fn harden() -> io::Result<()> {
     // A report of a crash carries pieces of memory.
     // SAFETY: takes only a number.
     unsafe { SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX) };
+    let reports = no_reports();
     let text: Vec<u16> = LIST.encode_utf16().chain([0]).collect();
     let mut list = null_mut();
     // SAFETY: a string that ends with zero, and a place for the answer.
@@ -52,7 +55,20 @@ pub fn harden() -> io::Result<()> {
     let done = if set == 0 { Err(io::Error::last_os_error()) } else { Ok(()) };
     // SAFETY: made by the call above, which asks to free it so.
     unsafe { LocalFree(list) };
-    done
+    done.and(reports)
+}
+
+/// A program that gives up by itself (`abort`) heeds no error mode: the report is made all the same. The system keeps a list
+/// of the programs of this person that it makes none for, by the name of the file.
+fn no_reports() -> io::Result<()> {
+    let program = std::env::current_exe()?;
+    let name = program.file_name().unwrap_or_default();
+    let name: Vec<u16> = name.encode_wide().chain([0]).collect();
+    // SAFETY: a string that ends with zero; the list of this person alone.
+    match unsafe { WerAddExcludedApplication(name.as_ptr(), 0) } {
+        0.. => Ok(()),
+        code => Err(io::Error::from_raw_os_error(code)),
+    }
 }
 
 pub struct Page {

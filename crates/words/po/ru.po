@@ -465,6 +465,10 @@ msgid "There are too many already"
 msgstr "Их уже слишком много"
 
 #: client.rs
+msgid "You have blocked this person"
+msgstr "Вы заблокировали этого человека"
+
+#: client.rs
 msgid "Nobody would see it: choose who is shown your stories"
 msgstr "Её никто не увидит: выберите, кому показывать ваши истории"
 
