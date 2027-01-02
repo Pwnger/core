@@ -1214,6 +1214,9 @@ fn a_second_invitation_goes_and_the_number_stays() {
     assert!(b.groups().unwrap().is_empty());
     let kept: Group = b.db.get(&m::group(own)).unwrap().unwrap();
     assert_eq!((kept.standing, kept.shown), (Standing::Out, false));
+    // Acquainted again, they may repeat this very invitation.
+    let guest = load(a).guests.remove(0);
+    assert!(turn(&kept.seat) < turn(&guest.seat));
 }
 
 /// The first half of a letter goes with the group. Its mark goes too: invited again, we still get the whole.
@@ -1232,10 +1235,19 @@ fn half_a_letter_goes_with_its_mark() {
         }
     }
     let [(_, half)] = &halves()[..] else { panic!("one is on its way") };
-    let [(mark, _)] = &half.marks[..] else { panic!("one part has come") };
+    let [(mark, id)] = &half.marks[..] else { panic!("one part has come") };
     assert!(b.db.has(mark).unwrap());
+    // Not confirmed yet, it must not be confirmed any more.
+    let owes = || b.db.get::<Contact>(&m::contact(1)).unwrap().unwrap().acks;
+    b.db.write::<_, DbError>(|t| {
+        let mut c = Contact::load(t, 1)?.unwrap();
+        c.acks = vec![*id, [7; 16]];
+        c.save(t)
+    })
+    .unwrap();
     b.remove_group(view(b).id).unwrap();
     assert!(halves().is_empty() && !b.db.has(mark).unwrap());
+    assert_eq!(owes(), [[7; 16]]);
 }
 
 /// Right after a return from a backup no session works yet, but the leader still learns that we have left.
@@ -2589,6 +2601,67 @@ fn the_blocked_are_listed_by_name() {
     assert_eq!(b.blocked().unwrap().len(), 2, "both were in an open group");
     b.block_person(&all[0].fingerprint(), false).unwrap();
     assert_eq!(listed(), [vera.name]);
+}
+
+/// A name that goes with something else would tell that a hidden chat holds it too.
+#[test]
+fn nothing_else_takes_a_name_from_the_blocked() {
+    let (_dir, all, _) = group("blocked-else", 3);
+    round(&all);
+    round(&all);
+    let (a, b, anna) = (&all[0], &all[1], contact(&all[1]).id);
+    let names = || b.blocked().unwrap().into_iter().map(|p| p.name).collect::<Vec<_>>();
+    b.rename(anna, "Аня с работы").unwrap();
+    b.block(anna, true).unwrap();
+    let (secret, vera) = (view(b).id, all[2].fingerprint());
+    b.hide(secret, "тихий омут").unwrap();
+    b.remove_contact(anna).unwrap();
+    let own = b.create_group("Дача", "Боря").unwrap();
+    b.pin(own, true).unwrap();
+    assert_eq!(names(), ["Аня с работы"]);
+    b.reveal("тихий омут").unwrap();
+    b.block_person(&a.fingerprint(), true).unwrap();
+    b.block_person(&vera, true).unwrap();
+    b.conceal();
+    assert_eq!(names(), ["Аня с работы"]);
+
+    // Seen in the open since then, she stays in the list when the group goes or when she leaves it.
+    let open = |f: &dyn Fn(&mut Group)| {
+        b.db.write(|t| {
+            let mut g = Group::load(t, own)?.unwrap();
+            f(&mut g);
+            g.save(t)
+        })
+        .unwrap();
+    };
+    open(&|g| g.members.push(Entry { peer: vera, leader: false, name: "Вера".into() }));
+    assert_eq!(names(), ["Вера", "Аня с работы"]);
+    b.remove_group(own).unwrap();
+    assert_eq!(names(), ["Вера", "Аня с работы"]);
+}
+
+/// Whoever was blocked can be found again, under the best name there is.
+#[test]
+fn a_guest_and_a_nameless_twin_among_the_blocked() {
+    let (_dir, all) = company("blocked-guest", 3);
+    let a = &all[0];
+    let id = a.create_group("Поход", "Аня").unwrap();
+    a.invite_to_group(id, 1).unwrap();
+    a.remove_contact(1).unwrap();
+    let guest = view(a).invited.remove(0);
+    a.block_person(&guest.peer, true).unwrap();
+    let names = || a.blocked().unwrap().into_iter().map(|p| p.name).collect::<Vec<_>>();
+    assert_eq!(names(), [&*guest.name]);
+    a.remove_member(id, &guest.peer).unwrap();
+    assert_eq!(names(), [&*guest.name]);
+
+    a.block(2, true).unwrap();
+    let twin = |t: &mut Tx<'_>| {
+        let c = Contact::load(t, 2)?.unwrap();
+        Contact { id: 9, name: String::new(), ..c }.save(t)
+    };
+    a.db.write::<_, DbError>(twin).unwrap();
+    assert_eq!(names(), [NAMES[2], &guest.name]);
 }
 
 #[test]

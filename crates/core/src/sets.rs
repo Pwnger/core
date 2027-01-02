@@ -184,9 +184,15 @@ impl Client {
         Ok(self.readable(&record)?.then_some(m::seq_of(&key)))
     }
 
-    /// The person's own stickers, the first added first.
+    /// The person's own stickers, the first added first. Those that the disk has lost are not among them.
     pub fn my_stickers(&self) -> Result<Vec<u64>> {
-        Ok(self.db.keys(&m::mine())?.iter().map(|key| m::seq_of(key)).collect())
+        let mut here = Vec::new();
+        for (key, record) in self.db.scan::<Record>(&m::mine())? {
+            if self.db.has(&m::blob(record.blob))? {
+                here.push(m::seq_of(&key));
+            }
+        }
+        Ok(here)
     }
 
     /// One of them. Every frame of it was decoded before it was added.
@@ -222,14 +228,16 @@ impl Client {
     ) -> Result<u64> {
         let same = |t: &Tx<'_>| {
             // Those that the disk has lost are seen nowhere and take nobody's place.
-            let mut here = 0;
+            let (mut here, mut lost) = (0, None);
             for (key, record) in t.scan::<Record>(&all())? {
-                if record.hash == hash {
-                    return Ok(Some((key, record)));
+                match (t.has(&m::blob(record.blob))?, record.hash == hash) {
+                    (true, true) => return Ok(Some((key, record))),
+                    (true, false) => here += 1,
+                    (false, true) => lost = Some((key, record)),
+                    (false, false) => {}
                 }
-                here += usize::from(t.has(&m::blob(record.blob))?);
             }
-            if here >= most { Err(ClientError::TooMany) } else { Ok(None) }
+            if here >= most { Err(ClientError::TooMany) } else { Ok(lost) }
         };
         // One that the disk has spoiled gives way to the same one from elsewhere, and only when that lies here.
         let spoiled = match self.db.write(|t| same(t))? {

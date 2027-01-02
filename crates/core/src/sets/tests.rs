@@ -81,7 +81,13 @@ fn what_the_disk_has_lost_takes_nobodys_place() {
     assert_eq!(add(&[2; 9]), Err(ClientError::TooMany));
     let (_, record) = a.db.scan::<Record>(&m::mine()).unwrap().remove(0);
     a.db.write(|t| files::drop_blob(t, record.blob)).unwrap();
-    add(&[2; 9]).unwrap();
+    let other = add(&[2; 9]).unwrap();
+    assert_eq!(a.my_stickers().unwrap(), [other]);
+    // It may come back only into a free place.
+    assert_eq!(add(&[1; 9]), Err(ClientError::TooMany));
+    a.remove_my_sticker(other).unwrap();
+    let back = add(&[1; 9]).unwrap();
+    assert_eq!(a.my_stickers().unwrap(), [back]);
 }
 
 #[test]

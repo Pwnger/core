@@ -28,9 +28,10 @@ pub(crate) fn peers(all: Option<Blocked>) -> Vec<Fingerprint> {
     all.unwrap_or_default().into_iter().map(|(peer, _)| peer).collect()
 }
 
-/// Renews the names for the list before a chat is hidden or goes: later there is nowhere to take them from. What is hidden must
-/// not be given away by this list either, not even after it has been deleted.
-pub(crate) fn note(client: &Client, t: &mut Tx<'_>) -> Result<()> {
+/// Renews the names for the list before a chat or a person in it goes: later there is nowhere to take them from. What is hidden
+/// must not be given away by this list either, not even after it has been deleted, so the chat that is being hidden takes the
+/// names with it. Nothing else does: that a name goes would tell that a hidden chat holds it too.
+pub(crate) fn note(client: &Client, t: &mut Tx<'_>, hiding: Option<u32>) -> Result<()> {
     let mut all: Blocked = t.get(m::BLOCKED)?.unwrap_or_default();
     if all.is_empty() {
         return Ok(());
@@ -38,9 +39,13 @@ pub(crate) fn note(client: &Client, t: &mut Tx<'_>) -> Result<()> {
     let shelf = client.shelf_of(t.scan(&m::corners())?);
     let (people, crowds) = (groups::everyone(t)?, groups::all(t)?);
     let open = client.in_sight(&people, &crowds, |id| !shelf.hidden(id));
-    let known = client.in_sight(&people, &crowds, |_| true);
-    for (peer, name) in all.iter_mut().filter(|(peer, _)| known.contains_key(peer)) {
-        *name = open.get(peer).map(|(name, _)| name.clone());
+    let goes = client.in_sight(&people, &crowds, |id| Some(id) == hiding);
+    for (peer, name) in &mut all {
+        match open.get(peer) {
+            Some((now, _)) => *name = Some(now.clone()),
+            None if goes.contains_key(peer) => *name = None,
+            None => {}
+        }
     }
     Ok(t.put(m::BLOCKED, &all)?)
 }
@@ -66,12 +71,24 @@ impl Client {
     ) -> HashMap<Fingerprint, (String, Option<Face>)> {
         let crowds = crowds.iter().filter(|g| g.shown && may(g.id));
         let crowds = crowds.filter(|g| groups::from_somebody(g, people, &may));
+        let guests = crowds.clone().flat_map(groups::awaited);
+        let guests = guests.map(|x| (x.peer, groups::unnamed(&x.peer), None));
         let members = crowds.flat_map(|g| &g.members);
-        let members = members.map(|e| (e.peer, (member_name(&e.name), None)));
+        let members = members.map(|e| (e.peer, member_name(&e.name), None));
         let people = people.iter().filter(|c| !c.hidden && may(c.id));
-        // After the members: here we have given the name ourselves.
-        let people = people.filter_map(|c| Some((c.peer?, (self.title(c), c.card.photo))));
-        members.chain(people).collect()
+        let (named, nameless): (Vec<_>, Vec<_>) = people.partition(|c| !c.name.is_empty());
+        let person = |c: &Contact| Some((c.peer?, self.title(c), c.card.photo));
+        // The name we have given ourselves comes last and stays.
+        let all = guests.chain(nameless.into_iter().filter_map(person));
+        let all = all.chain(members).chain(named.into_iter().filter_map(person));
+        let mut seen = HashMap::new();
+        for (peer, name, photo) in all {
+            let before = seen.insert(peer, (name, photo)).and_then(|(_, photo)| photo);
+            if let Some((_, photo)) = seen.get_mut(&peer) {
+                *photo = photo.or(before);
+            }
+        }
+        seen
     }
 
     /// Everybody who is blocked, the last one first. Of a person from a hidden chat nothing is said while it is out of sight.
@@ -108,10 +125,13 @@ impl Client {
         let mut after = After::default();
         self.db.write(|t| {
             let mut now: Blocked = t.get(m::BLOCKED)?.unwrap_or_default();
-            now.retain(|(p, _)| p != peer);
-            now.extend(on.then_some((*peer, None)));
+            if !on {
+                now.retain(|(p, _)| p != peer);
+            } else if now.iter().all(|(p, _)| p != peer) {
+                now.push((*peer, None));
+            }
             t.put(m::BLOCKED, &now)?;
-            note(self, t)?;
+            note(self, t, None)?;
             let theirs = |c: &Contact| c.peer == Some(*peer);
             for mut c in groups::everyone(t)?.into_iter().filter(theirs) {
                 if on {

@@ -80,7 +80,7 @@ def release(name, place):
 
 def locks():
     for manifest in ("Cargo.toml", "fuzz/Cargo.toml"):
-        if not cargo("metadata", "--format-version", "1", "--manifest-path", manifest, cwd=ROOT):
+        if not cargo("metadata", "--format-version", "1", "--manifest-path", manifest, cwd=ROOT, early=True):
             sys.exit(f"{manifest}: these versions do not fit together")
 
 
@@ -95,9 +95,12 @@ if wanted == "newest":
     taken = tomllib.loads((ROOT / "Cargo.lock").read_text())["package"]
     ours = {(p["name"], p["version"]) for p in taken if p["name"].startswith(("arti-", "tor-"))}
     fresh, wanted = newest("9"), newest(week)
-    # What only a fresh release mends does not wait.
-    if holes((name, wanted) for name, _ in ours) and not holes((name, fresh) for name, _ in ours):
-        wanted = fresh
+    if holes((name, wanted) for name, _ in ours):
+        # A hole that ours does not have is no reason to move. What only a fresh release mends does not wait.
+        if not holes(ours):
+            wanted = have
+        elif not holes((name, fresh) for name, _ in ours):
+            wanted = fresh
     if wanted == have:
         # The run that took it may have been cut short.
         sys.exit(locks())

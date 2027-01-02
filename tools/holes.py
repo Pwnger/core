@@ -6,11 +6,12 @@ import sys
 import urllib.request
 
 
-def cargo(*args, cwd, wait="7 days"):
-    """Whether it has worked out with releases that are old enough. What we have taken early may need others that came with it."""
+def cargo(*args, cwd, wait="7 days", early=False):
+    """Whether it has worked out with releases that are old enough. `early`: one was taken before its time, here or in the core, and
+    it may need others that came with it."""
     done = subprocess.run(["cargo", *args], cwd=cwd, env=os.environ | {"CARGO_REGISTRY_GLOBAL_MIN_PUBLISH_AGE": wait}, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
     sys.stderr.write(done.stderr)
-    if wait != "0" and done.returncode and "is too new" in done.stderr:
+    if early and done.returncode and "is too new" in done.stderr:
         return cargo(*args, cwd=cwd, wait="0")
     return done.returncode == 0
 

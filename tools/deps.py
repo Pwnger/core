@@ -150,14 +150,17 @@ def locked():
 
 def crates():
     def freed(line, last):
-        new = {(name, have): (name, crate(name, have if line else None, last) or have) for name, have in hurt}
+        new = {(name, have): crate(name, have if line else None, last) for name, have in hurt}
+        # Nobody goes back to an older one.
+        new = {(name, have): (name, want if behind(have, want) else have) for (name, have), want in new.items()}
         bad = holes(new.values())
         return {pair for pair, now in new.items() if now not in bad}
 
     renew_manifests(set())
     # What only a fresh release mends does not wait for the week: in the place of the old one, or of another line.
     hurt = holes(locked())
-    hurry, jump = (freed(line, NOW) - freed(line, LAST) for line in (True, False))
+    near = freed(True, NOW)
+    hurry, jump = near - freed(True, LAST), freed(False, NOW) - freed(False, LAST) - near
     if jump:
         # By now the rest stands in the lock file: the week is lifted for the whole run of Cargo.
         renew_manifests(jump)
@@ -165,10 +168,21 @@ def crates():
     lock = sorted(p for p in locked() if not p[0].startswith(TOR))
     with concurrent.futures.ThreadPoolExecutor(8) as pool:
         found = list(pool.map(lambda p: crate(*p, NOW if p in hurry else LAST), lock))
-    ahead = [(name, have) for (name, have), want in zip(lock, found) if behind(have, want)]
-    for wait, some in (("7 days", [p for p in ahead if p not in hurry]), ("0", [p for p in ahead if p in hurry])):
-        if some and not cargo("update", *map("@".join, some), cwd=ROOT, wait=wait):
-            sys.exit("these versions do not fit together")
+    ahead = {"@".join(p): (want, p in hurry) for p, want in zip(lock, found) if moves(*p, want)}
+    calm = [name for name, (_, now) in ahead.items() if not now]
+    if calm and not cargo("update", *calm, cwd=ROOT):
+        # One that has to wait does not hold back the others.
+        for name in calm:
+            cargo("update", name, cwd=ROOT)
+    for name, (want, now) in ahead.items():
+        # Exactly the one that was looked up: another fresh one may have the same hole. If it does not fit, `cargo deny` goes on telling.
+        if now:
+            cargo("update", name, "--precise", want, cwd=ROOT, wait="0")
+
+
+def moves(name, have, want):
+    """Whether it is a step forward. Into a hole that the present one does not have it is none."""
+    return behind(have, want) and (not holes({(name, want)}) or bool(holes({(name, have)})))
 
 
 def renew_manifests(jump):
@@ -183,7 +197,7 @@ def renew_manifests(jump):
                 return line[0]
             last = NOW if any(name == n and fits(have, line[3]) for n, have in jump) else LAST
             want = (crate(name, last=last) or line[3]).partition("+")[0]
-            return line[1] + line[2] + (want if behind(line[3], want) else line[3]) + line[4]
+            return line[1] + line[2] + (want if moves(name, line[3], want) else line[3]) + line[4]
 
         # Before Cargo looks at it: two versions of a library that has a half in C do not stand side by side even for a moment.
         # The version of the package itself is in another section.
@@ -192,7 +206,7 @@ def renew_manifests(jump):
         parts = [line.sub(renew, part) if re.match(r"\[.*dependencies\]", part) else part for part in parts]
         (ROOT / manifest).write_text("".join(parts))
     # Our core may already stand on something younger than a week. It took that because of a hole.
-    if not cargo("update", "--workspace", cwd=ROOT):
+    if not cargo("update", "--workspace", cwd=ROOT, early=bool(jump) or (ROOT / "core").is_dir()):
         sys.exit("these versions do not fit together")
 
 

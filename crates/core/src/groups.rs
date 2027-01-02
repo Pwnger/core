@@ -138,6 +138,16 @@ fn ours(g: &Group) -> bool {
     matches!(g.standing, Standing::Agreed | Standing::Member)
 }
 
+/// Those we have invited who are not in the list yet.
+pub(crate) fn awaited(g: &Group) -> impl Iterator<Item = &Guest> {
+    g.guests.iter().filter(|x| matches!(x.standing, Standing::Invited | Standing::Agreed))
+}
+
+/// Whoever has been deleted from the contacts before they came has no name here, and two of them must not look alike.
+pub(crate) fn unnamed(peer: &Fingerprint) -> String {
+    format!("? {}", hex(peer))
+}
+
 impl Client {
     pub fn groups(&self) -> Result<Vec<GroupView>> {
         let me = self.fingerprint();
@@ -187,13 +197,9 @@ impl Client {
             leads: g.leader == me,
             standing: g.standing,
             unread: g.unread,
-            invited: g
-                .guests
-                .iter()
-                .filter(|x| matches!(x.standing, Standing::Invited | Standing::Agreed))
-                // Whoever has been deleted from the contacts has no name here, and two of them must not look alike.
+            invited: awaited(&g)
                 .map(|x| {
-                    let name = titled(&x.peer).unwrap_or_else(|| format!("? {}", hex(&x.peer)));
+                    let name = titled(&x.peer).unwrap_or_else(|| unnamed(&x.peer));
                     member(x.peer, &name, false)
                 })
                 .collect(),
@@ -440,15 +446,27 @@ impl Client {
     /// Of the `hidden` ones or of those in sight: see `stands`.
     pub(crate) fn drop_group(&self, group: u32, hidden: bool) -> Result<()> {
         self.change_any_group(group, hidden, |t, g, after| {
+            blocked::note(self, t, None)?;
             self.leave(t, g, after)?;
             wipe(t, g.id)?;
             // Marks of what has come stay for their time: invited again, we would take a second copy of a letter for a new one.
-            // But a letter that came in part has not come.
+            // But a letter that came in part has not come, and its parts must not be confirmed any more: we may need them again.
+            let mut lost = Vec::new();
             for (key, part) in t.scan::<Partial>(&m::partials(&m::who(g.id, None)))? {
-                for (mark, _) in part.marks {
+                for (mark, id) in part.marks {
                     t.del(&mark)?;
+                    lost.push((key.clone(), id));
                 }
                 t.del(&key)?;
+            }
+            let people = if lost.is_empty() { Vec::new() } else { everyone(t)? };
+            for mut c in people.into_iter().filter(|c| !c.acks.is_empty()) {
+                let Some(peer) = c.peer else { continue };
+                let from = m::partials(&m::who(g.id, Some(&t.name(&peer[..])?)));
+                lost.iter().filter(|(key, _)| key.starts_with(&from)).for_each(|(_, lost)| {
+                    c.acks.retain(|id| id != lost);
+                });
+                c.save(t)?;
             }
             // Letters that came before the list they wait for.
             for (key, (_, raw)) in t.scan::<(u64, Zeroizing<Vec<u8>>)>(&m::held_all())? {
@@ -726,6 +744,7 @@ fn expel(
 ) -> Result<Option<[u8; 16]>> {
     let guest = g.guests.iter_mut().find(|x| x.peer == *peer && x.standing != Standing::Out);
     let Some(guest) = guest else { return Ok(None) };
+    blocked::note(client, t, None)?;
     guest.standing = Standing::Out;
     // A new one: after a return from a copy they may have a seat we no longer know of.
     let seat = next_seat(Some(guest), g.epoch)?;
@@ -1201,6 +1220,7 @@ pub(crate) fn install(
     if set_timer(t, &g, seconds)? && was == Standing::Member {
         note_timer(t, &g, seconds)?;
     }
+    blocked::note(client, t, None)?;
     g.save(t)?;
     after.tend = true;
     after.events.extend([Event::Contacts, Event::Messages(g.id)]);
@@ -1388,9 +1408,14 @@ pub(crate) fn forget_invitations(t: &mut Tx<'_>, c: &Contact) -> Result<()> {
     if everyone(t)?.iter().any(|x| x.id != c.id && may_invite(x, &peer)) {
         return Ok(());
     }
-    for g in all(t)?.into_iter().filter(|g| waits(g) && g.leader == peer) {
+    for mut g in all(t)?.into_iter().filter(|g| waits(g) && g.leader == peer) {
         // We have been in it before, and the marks of what came then lie under its number.
         if g.epoch > 0 {
+            // Acquainted again, they may repeat this very invitation, and nobody has answered it.
+            let before = turn(&g.seat).saturating_sub(1);
+            if let Some(head) = g.seat.first_chunk_mut() {
+                *head = before.to_be_bytes();
+            }
             withdrawn(t, g)?;
             continue;
         }

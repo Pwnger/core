@@ -1120,7 +1120,7 @@ impl Client {
         self.db.write(|t| {
             self.stands(id, hidden)?;
             let Some(mut c) = Contact::load(t, id)? else { return Ok(()) };
-            blocked::note(self, t)?;
+            blocked::note(self, t, None)?;
             groups::forget_invitations(t, &c)?;
             // What a group knows them by is deleted as well, unless they have another chat here.
             let same = |x: &Contact| x.id != id && x.peer.is_some() && x.peer == c.peer;

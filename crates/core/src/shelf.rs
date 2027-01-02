@@ -114,9 +114,10 @@ impl Client {
                 return Err(ClientError::NotFound);
             }
             let mut corner: Corner = t.get(&m::corner(chat))?.unwrap_or_default();
+            let was = corner.hidden.is_some();
             f(&mut corner);
             t.put(&m::corner(chat), &corner)?;
-            blocked::note(self, t)
+            blocked::note(self, t, (!was && corner.hidden.is_some()).then_some(chat))
         })?;
         self.emit(Event::Contacts);
         Ok(())
