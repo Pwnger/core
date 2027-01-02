@@ -3,8 +3,7 @@
     python3 tools/deps.py --settled   the same, and a release that came out less than a week ago is not behind yet
     python3 tools/deps.py --take      write the newest of what scripts download into them, with the sums; the rest has Dependabot
     python3 tools/deps.py --crates    write the newest crates into Cargo.toml and Cargo.lock, where Dependabot cannot
-Whatever writes waits for the same week: a stolen release is usually noticed by then. What closes a hole does not wait, it
-comes from the security updates of Dependabot.
+Whatever writes waits for the same week: a stolen release is usually noticed by then. Only what has a known hole does not.
 Versions are taken from Cargo.lock (what is actually built), releases from the crates.io index.
 The Android client also has them from gradle/libs.versions.toml, releases from Google Maven, Maven Central
 and the Gradle catalogue. Yanked releases and pre-releases do not count.
@@ -24,6 +23,10 @@ import tomllib
 import urllib.error
 import urllib.request
 
+# The automatic update commits whatever has appeared.
+sys.dont_write_bytecode = True
+from holes import holes
+
 # The repository it was run from: the clients call this same program as core/tools/deps.py.
 ROOT = pathlib.Path(subprocess.run(["git", "rev-parse", "--show-toplevel"], check=True, capture_output=True, text=True).stdout.strip())
 
@@ -31,16 +34,18 @@ ROOT = pathlib.Path(subprocess.run(["git", "rev-parse", "--show-toplevel"], chec
 MODE = sys.argv[1] if sys.argv[1:] else ""
 NOW = datetime.datetime.now(datetime.timezone.utc)
 LAST = NOW - datetime.timedelta(days=7) if MODE else NOW
+# They go together with what we have changed in them: tools/vendor.py.
+TOR = ("arti-", "tor-")
 
 
 def number(version):
     return [int(n) for n in re.findall(r"\d+", version)]
 
 
-def newest(all):
-    """The greatest of the releases that came out before LAST: pairs of a version and what tells when."""
+def newest(all, last=LAST):
+    """The greatest of the releases that came out before `last`: pairs of a version and what tells when."""
     for version, when in sorted(all, key=lambda r: number(r[0]), reverse=True):
-        if when() <= LAST:
+        if when() <= last:
             return version
     return None
 
@@ -98,7 +103,8 @@ def tagged(name):
         return newest([(re.search(r'\[pkg\.rust\]\nversion = "([\d.]+)', about)[1], day(when + "T00:00Z"))])
     releases = json.loads(fetch(f"https://api.github.com/repos/{name}/releases?per_page=30"))
     good = [(re.sub(r"^(v|is-)(?=\d)", "", r["tag_name"]).replace("_", "."), day(r["published_at"])) for r in releases if not r["prerelease"] and not r["draft"]]
-    return newest(r for r in good if r[0][0].isdigit())
+    # It gets into a script, and a tag may hold anything.
+    return newest(r for r in good if re.fullmatch(r"(?!.*(?:rc|beta))\d[\w.-]*", r[0]))
 
 
 def latest(name):
@@ -121,7 +127,7 @@ def latest(name):
     return crate(name)
 
 
-def crate(name, like=None):
+def crate(name, like=None, last=LAST):
     """The newest one; with `like`, of those that Cargo takes in the place of that version."""
     low = name.lower()
     place = {1: "1", 2: "2", 3: f"3/{low[0]}"}.get(len(low), f"{low[:2]}/{low[2:4]}")
@@ -130,7 +136,51 @@ def crate(name, like=None):
     if like:
         same = next((i for i, n in enumerate(number(like)) if n), 2) + 1
         good = [r for r in good if number(r[0])[:same] == number(like)[:same]]
-    return newest(good)
+    return newest(good, last)
+
+
+def locked():
+    lock = tomllib.loads((ROOT / "Cargo.lock").read_text())["package"]
+    return {(p["name"], p["version"]) for p in lock if p.get("source", "").startswith("registry")}
+
+
+def update(*args, wait="7 days"):
+    return subprocess.run(["cargo", "update", *args], cwd=ROOT, env=os.environ | {"CARGO_REGISTRY_GLOBAL_MIN_PUBLISH_AGE": wait}).returncode == 0
+
+
+def crates():
+    # What a fresh release mends does not wait for the week.
+    mended = {(name, crate(name, like, NOW) or have) for name, have in holes(locked()) for like in (have, None)}
+    hurry = {name for name, _ in mended - holes(mended)}
+    last = lambda name: NOW if name in hurry else LAST
+    for manifest in subprocess.run(["git", "ls-files", "*Cargo.toml"], cwd=ROOT, check=True, capture_output=True, text=True).stdout.split():
+        text = (ROOT / manifest).read_text()
+
+        def renew(line):
+            renamed = re.search(r'package = "([^"]+)"', line[0])
+            name = renamed[1] if renamed else line[1]
+            if name.startswith(TOR):
+                return line[0]
+            want = (crate(name, last=last(name)) or line[3]).partition("+")[0]
+            return line[1] + line[2] + (want if behind(line[3], want) else line[3]) + line[4]
+
+        # Before Cargo looks at it: two versions of a library that has a half in C do not stand side by side even for a moment.
+        # The version of the package itself is in another section.
+        parts = re.split(r"(?m)^(?=\[)", text)
+        line = re.compile(r'(?m)^([\w-]+)( = (?:\{(?![^}\n]*path = )[^}\n]*?version = )?")(\d[\d.]*)(".*)$')
+        parts = [line.sub(renew, part) if re.match(r"\[.*dependencies\]", part) else part for part in parts]
+        (ROOT / manifest).write_text("".join(parts))
+    # Our core may already stand on something younger than a week. It took that because of a hole.
+    if not update("--workspace") and not update("--workspace", wait="0"):
+        sys.exit("these versions do not fit together")
+    # By name: a plain update would also go back to older releases of what has been taken early.
+    lock = sorted(p for p in locked() if not p[0].startswith(TOR))
+    with concurrent.futures.ThreadPoolExecutor(8) as pool:
+        found = list(pool.map(lambda p: crate(*p, last(p[0])), lock))
+    ahead = [(name, have) for (name, have), want in zip(lock, found) if behind(have, want)]
+    for wait, some in (("7 days", [p for p in ahead if p[0] not in hurry]), ("0", [p for p in ahead if p[0] in hurry])):
+        if some and not update(*map("@".join, some), wait=wait):
+            sys.exit("these versions do not fit together")
 
 
 def take(tool, have, want, path):
@@ -149,9 +199,10 @@ def take(tool, have, want, path):
             url = re.sub(r"\$\{?(\w+)\}?", lambda v: known[v[1]], address)
             text = re.sub(rf"(?m)^{place}=.*", f"{place}={hashlib.sha256(fetch(url)).hexdigest()}", text)
     if f"VERSION={want}{mark}\nCOMMIT=" in text:
-        found = subprocess.run(["git", "ls-remote", tool, f"refs/tags/*{want}", f"refs/tags/*{want}^{{}}"], check=True, capture_output=True, text=True).stdout
-        # The last line is the commit itself when the tag is an object of its own.
-        text = re.sub(r"(?m)^COMMIT=.*", f"COMMIT={found.splitlines()[-1].split()[0]}", text)
+        found = subprocess.run(["git", "ls-remote", "--tags", tool], check=True, capture_output=True, text=True).stdout
+        # The last one is the commit itself when the tag is an object of its own.
+        commit = re.findall(rf"(?m)^([0-9a-f]{{40}})\trefs/tags/(?:v|go)?{re.escape(want)}(?:\^{{}})?$", found)[-1]
+        text = re.sub(r"(?m)^COMMIT=.*", f"COMMIT={commit}", text)
     path.write_text(text)
     print(f"{path.relative_to(ROOT)}: {tool} {have} → {want}")
 
@@ -167,6 +218,8 @@ if MODE == "--take":
         if behind(have, want := tagged(tool)):
             take(tool, have, want, ROOT / file)
     sys.exit()
+if MODE == "--crates":
+    sys.exit(crates())
 
 direct = {}
 catalog = ROOT / "gradle/libs.versions.toml"
@@ -182,7 +235,7 @@ if catalog.exists():
     direct["gradle"] = {(re.search(r"gradle-([\d.]+)-", wrapper)[1], "gradle")}
 for manifest in filter(lambda m: (ROOT / m).exists(), ["Cargo.toml", "fuzz/Cargo.toml", "tools/emoji/pics/Cargo.toml"]):
     raw = subprocess.run(
-        ["cargo", "metadata", "--format-version", "1", "--manifest-path", ROOT / manifest],
+        ["cargo", "metadata", "--locked", "--format-version", "1", "--manifest-path", ROOT / manifest],
         check=True, capture_output=True).stdout
     meta = json.loads(raw)
     packages = {p["id"]: p for p in meta["packages"]}
@@ -200,23 +253,6 @@ with concurrent.futures.ThreadPoolExecutor(8) as pool:
     asked = sorted({where for where, _, _ in tools})
     fresh = dict(zip(asked, pool.map(tagged, asked)))
 old = [(n, v, fits[n], who) for n, used in sorted(direct.items()) for v, who in sorted(used) if behind(v, fits[n])]
-if MODE == "--crates":
-    names = subprocess.run(["git", "ls-files", "*Cargo.toml"], cwd=ROOT, check=True, capture_output=True, text=True).stdout.split()
-    for manifest in map(ROOT.joinpath, names):
-        text = manifest.read_text()
-        for name, _, want, _ in old:
-            text = re.sub(rf'(?m)^({re.escape(name)} = (?:\{{[^}}\n]*?version = )?")[\d.]+"', rf'\g<1>{want}"', text)
-        manifest.write_text(text)
-
-    # By name: a plain update would also go back to older releases of what has been taken early to close a hole.
-    lock = tomllib.loads((ROOT / "Cargo.lock").read_text())["package"]
-    lock = [(p["name"], p["version"]) for p in lock if p.get("source", "").startswith("registry")]
-    with concurrent.futures.ThreadPoolExecutor(8) as pool:
-        ahead = [f"{name}@{have}" for (name, have), want in zip(lock, pool.map(lambda p: crate(*p), lock)) if behind(have, want)]
-    wait = os.environ | {"CARGO_REGISTRY_GLOBAL_MIN_PUBLISH_AGE": "7 days"}
-    # Without names it would be that plain update.
-    subprocess.run(["cargo", "update", *(ahead or ["--workspace"])], cwd=ROOT, env=wait, check=True)
-    sys.exit()
 old += [(where, have, fresh[where], file) for where, have, file in sorted(tools) if behind(have, fresh[where])]
 for name, have, want, who in old:
     print(f"outdated: {name} {have} → {want} (in {who})")

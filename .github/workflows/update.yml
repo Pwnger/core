@@ -21,12 +21,11 @@ jobs:
           - branch: tools
             title: Newest bridges and tools
             run: python3 tools/bridges.py && python3 tools/deps.py --take
-          # First the files are in our copy, then the program asks for them.
+          # First the files are in our copy, then the program asks for them. Also with nothing new: so a dead key is noticed in time.
           - branch: languages
             title: Newest languages
             run: |
               python3 tools/languages.py
-              git diff --quiet && exit
               python3 -m venv "$RUNNER_TEMP/hub" && "$RUNNER_TEMP/hub/bin/pip" install -q huggingface_hub==2.9.0
               "$RUNNER_TEMP/hub/bin/python" tools/mirror.py
           - branch: arti

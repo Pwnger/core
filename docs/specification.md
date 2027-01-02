@@ -341,6 +341,7 @@ The timer is set for a chat, and every new letter carries it (type 10). A change
 - Between two people either of them changes the timer (type 11). A larger number is newer; if they are equal, the shorter time is in force (0 is the longest). A new number is Unix seconds, but at least one more than the previous one: a database restored from an old copy will not give out one number twice. A number more than 256 ahead of both the known one and the clock is not accepted: otherwise anyone could take the last one.
 - To an outdated number, to an equal one with a longer time, and to a letter with a different lifetime, the recipient answers with its own timer: this is how two people agree again when one of them has lost the database.
 - In a group the leader sets the timer; it lies in the member list (§12). Channels have no timer.
+- A term that cannot be read any more begins anew on that device: the timer of the chat, or a day if it has none.
 
 ### 9.2. Reactions
 

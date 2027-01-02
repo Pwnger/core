@@ -1195,9 +1195,11 @@ impl Client {
                     t.del(&key)?;
                 }
             }
-            // Files of groups: nobody else would bring them, and they would be looked for without end.
+            // Files of groups: nobody else would bring them, and they would be looked for without end. One that is whole is only
+            // being checked.
             for (_, d) in t.scan::<Download>(&m::downloads())? {
-                if d.contact == id && t.has(&m::message(d.chat, d.message))? {
+                let waits = d.contact == id && d.have.contains(&false);
+                if waits && t.has(&m::message(d.chat, d.message))? {
                     attachments::forget(t, d.blob)?;
                     let failed = |msg: &mut Message| msg.status = MessageStatus::Failed;
                     outbox::set_status(t, d.chat, d.message, failed)?;

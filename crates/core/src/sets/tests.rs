@@ -5,7 +5,7 @@ use msgr_pack::Sticker;
 
 use super::*;
 use crate::model::{Message, MessageStatus};
-use crate::testkit::{carry, force, friends, outbox};
+use crate::testkit::{carry, force, friends, options, outbox};
 
 fn picture(red: u8) -> Vec<u8> {
     let mut png = Cursor::new(Vec::new());
@@ -75,7 +75,7 @@ fn a_set_goes_from_hand_to_hand() {
 
 #[test]
 fn a_sticker_from_a_letter_becomes_ones_own() {
-    let (_dir, a, b) = friends("sticker-mine");
+    let (dir, a, b) = friends("sticker-mine");
     let (red, blue) = (picture(200), picture(90));
     for raw in [&red, &blue, &red] {
         a.send_media(1, raw.clone(), check(raw).unwrap().into()).unwrap();
@@ -101,6 +101,14 @@ fn a_sticker_from_a_letter_becomes_ones_own() {
     assert!(!b.has_sticker(1, seqs[1]).unwrap() && b.add_sticker(1, seqs[1]).unwrap() == second);
     assert!(b.has_sticker(1, seqs[1]).unwrap() && b.my_stickers().unwrap().len() == 2);
     assert!(b.db.keys(&m::pieces(record.blob)).unwrap().is_empty());
+    // Not added again at once, it keeps nobody out of the program and stops no backup.
+    let record: Record = b.db.get(&m::my(second)).unwrap().unwrap();
+    b.db.write(|t| t.put(&m::blob(record.blob), &())).unwrap();
+    b.export_backup(&dir.0.join("copy")).unwrap();
+    drop(b);
+    let b = Client::open(&dir.0.join("1"), "x", options(&dir)).unwrap();
+    assert!(b.db.keys(&m::pieces(record.blob)).unwrap().is_empty());
+    assert!(!b.has_sticker(1, seqs[1]).unwrap() && b.add_sticker(1, seqs[1]).unwrap() == second);
     // It is a copy: the letter may go.
     b.remove_message(1, seqs[0]).unwrap();
     assert_eq!(b.my_sticker(first).unwrap().next(8).unwrap().rgba[..4], [200, 0, 0, 255]);

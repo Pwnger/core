@@ -4,7 +4,6 @@ use msgr_net::crypto::h384;
 
 use super::*;
 use crate::content::Body as Wire;
-use crate::db::DbError;
 use crate::media::encode_voice;
 use crate::testkit::{carry, friends, people, texts};
 
@@ -431,6 +430,28 @@ fn a_clock_set_back_does_not_keep_a_letter() {
     })
     .unwrap();
     assert!(sweep(&b).unwrap().unwrap() <= now_ms() + u64::from(HOUR) * 1000);
+}
+
+/// One term that cannot be read holds up neither the other letters nor the chat.
+#[test]
+fn a_spoiled_term_begins_anew() {
+    let (_dir, a, b) = friends("fading-spoiled");
+    a.set_timer(1, HOUR).unwrap();
+    for text in ["испорчено", "на час"] {
+        a.send_text(1, text).unwrap();
+    }
+    meet(&a, &b);
+    crate::testkit::read(&b, 1, u64::MAX);
+    age(&b, HOUR + 1);
+    let first = b.db.keys(&m::fading_all()).unwrap().remove(0);
+    b.db.write(|t| t.put(&first, &())).unwrap();
+    assert!(b.messages(1, 9).is_err());
+    let due = sweep(&b).unwrap().unwrap();
+    assert!(due > now_ms() && due <= now_ms() + u64::from(HOUR) * 1000);
+    assert_eq!(texts(&b), ["испорчено"]);
+    age(&b, HOUR + 1);
+    sweep(&b).unwrap();
+    assert!(texts(&b).is_empty());
 }
 
 /// Read in an answer or in the bar above the chat, it would never begin to disappear.

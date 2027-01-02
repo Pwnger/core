@@ -273,8 +273,11 @@ impl Client {
             let msg = t.get::<m::Message>(&m::message(chat, seq))?.ok_or(ClientError::NotFound)?;
             let Body::Media { blob, .. } = msg.body else { return Err(ClientError::NotFound) };
             if let Some(mut d) = t.get::<Download>(&m::download(blob))? {
-                // The time to give up counts from the request: until then nobody was looking for it.
-                (d.held, d.next_ms, d.tries, d.created_ms) = (held, 0, 0, now_ms());
+                (d.held, d.next_ms, d.tries) = (held, 0, 0);
+                if !held {
+                    // The time to give up counts from the request: until then nobody was looking for it.
+                    d.created_ms = now_ms();
+                }
                 t.put(&m::download(blob), &d)?;
             }
             if !held {

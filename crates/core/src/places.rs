@@ -87,6 +87,7 @@ impl Addresses {
 
     /// New links will name another address. Those that name this one are good until then.
     fn close_door(&mut self, until: u32) {
+        self.shut.retain(|(_, until)| *until >= today());
         self.shut.extend(self.door.take().map(|door| (door, until)));
         // Each is one more service.
         let extra = self.shut.len().saturating_sub(MAX_OLD);
@@ -189,8 +190,8 @@ pub(crate) fn change(s: &mut Settings, mailbox: Option<Mailbox>, direct: bool) {
         // shortcut: whoever goes to and fro more often is found on the second try, see `mailboxes`.
         named.drain(..named.len().saturating_sub(8));
         // Those that are over must not take the place of those that are not.
-        s.former.retain(|old| old.until > today());
         s.former.extend(s.mailbox.take().map(|old| Former { mailbox: old, until, named }));
+        s.former.retain(|old| !old.over(today()));
         if s.former.len() > MAX_FORMER {
             // As with the addresses: the oldest is known to those who were away longest.
             s.former.remove(1);
@@ -250,7 +251,7 @@ pub(crate) fn renew(client: &Client, today: u32) -> Result<()> {
         let named = |door: u32| links().any(|c| c.door == Some(door));
         // A link that nobody has answered yet may name it too.
         let linked = |old: &Former| links().any(|c| c.knows.is_some_and(|n| old.knew(n)));
-        s.former.retain(|old| (!told || linked(old)) && old.until > today);
+        s.former.retain(|old| (!told || linked(old)) && !old.over(today));
         a.door = a.door.filter(|door| named(*door));
         // To the last day: a link is good for as long.
         a.shut.retain(|(door, until)| named(*door) && *until >= today);
@@ -1031,6 +1032,17 @@ mod tests {
         (s.mailbox, s.former) = (Some(at(3)), vec![old(1, 0), old(2, 9)]);
         super::change(&mut s, Some(at(4)), true);
         assert_eq!(s.former.iter().map(|old| old.mailbox.at[0]).collect::<Vec<_>>(), [2, 3]);
+        // The pass of the present one has run out: nobody is let in with it.
+        let terms = msgr_net::pass::Terms { until: today() - 1, megabytes: 1, serial: 1 };
+        s.mailbox.as_mut().unwrap().pass =
+            Zeroizing::new(msgr_net::pass::issue(&Zeroizing::new([1; 32]), terms).unwrap());
+        super::change(&mut s, Some(at(5)), true);
+        assert_eq!(s.former.iter().map(|old| old.mailbox.at[0]).collect::<Vec<_>>(), [2, 3]);
+        let doors = &mut s.addresses;
+        doors.shut = vec![(60, today()), (61, today() - 1), (62, today() + 9)];
+        doors.door = Some(63);
+        doors.close_door(today() + 9);
+        assert_eq!(doors.shut.iter().map(|(at, _)| *at).collect::<Vec<_>>(), [60, 62, 63]);
         // Somebody known only from a group is gone: there is room again, and we move.
         s.addresses.old = vec![(70, today()), (71, today() + 9), (72, today() + 9)];
         let main = s.addresses.main;

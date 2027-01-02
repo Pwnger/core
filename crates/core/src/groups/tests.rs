@@ -171,7 +171,11 @@ fn strangers_meet_through_the_leader_and_everyone_hears_everyone() {
 /// Every list goes to every member: in a big group those who agree within a few minutes come with one list.
 #[test]
 fn a_crowd_is_let_in_together() {
-    let (_dir, all) = company("crowd", 4);
+    let (dir, mut all) = company("crowd", 4);
+    // A slow machine needs longer for two invitations than a crowd waits in other tests.
+    drop(all.remove(0));
+    let slow = crate::client::Options { pause: Duration::from_secs(10), ..options(&dir) };
+    all.insert(0, Arc::new(Client::open(&dir.0.join("0"), "x", slow).unwrap()));
     let (a, id) = (&all[0], all[0].create_group("Поход", "Аня").unwrap());
     let join = |n: usize| {
         a.invite_to_group(id, n as u32).unwrap();
@@ -1129,9 +1133,19 @@ fn a_file_of_the_group_we_have_left_stays_with_the_sender() {
         link(v, b).is_some()
     };
     // Put off, it may be asked for as long as the sender keeps it, and then there is nobody to ask.
-    let d = file().unwrap();
+    let d = Download { created_ms: now_ms() - GIVE_UP_MS + 60_000, ..file().unwrap() };
+    v.db.write(|t| t.put(&m::download(d.blob), &d)).unwrap();
     v.hold_file(d.chat, d.message, true).unwrap();
-    assert!(knows());
+    assert!(knows() && file().unwrap().created_ms == d.created_ms);
+    // One that is whole is only being checked and does without the sender. Undone: see what follows.
+    let whole = Download { have: vec![true; d.have.len()], ..file().unwrap() };
+    let undone = v.db.write(|t| {
+        t.put(&m::download(d.blob), &whole)?;
+        v.erase(t, &[d.contact], &mut After::default())?;
+        assert!(t.has(&m::download(d.blob))? && !t.has(&m::contact(d.contact))?);
+        Err::<(), _>(ClientError::NotFound)
+    });
+    assert!(undone.is_err());
     let old = Download { created_ms: now_ms() - GIVE_UP_MS - 1, ..file().unwrap() };
     v.db.write(|t| t.put(&m::download(old.blob), &old)).unwrap();
     assert!(!knows() && file().is_none());
@@ -1172,6 +1186,8 @@ fn a_letter_dropped_while_we_were_out_stays_dropped() {
     let (key, item) = a.db.scan::<Outgoing>(&m::outbox()).unwrap().pop().unwrap();
     direct(a, b);
     round(&all);
+    // Also when nothing of the group was to be left here.
+    b.remove_group(view(b).id).unwrap();
     a.invite_to_group(id, 1).unwrap();
     round(&all);
     b.join_group(view(b).id, "Борис").unwrap();

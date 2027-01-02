@@ -183,11 +183,18 @@ pub(crate) fn drop_blob(t: &mut Tx<'_>, blob: u64) -> std::result::Result<(), Db
 /// vanish.
 pub(crate) fn sweep(t: &mut Tx<'_>, copy: bool) -> Result<()> {
     let mut lost = false;
-    for (key, header) in t.scan::<Blob>(&m::blobs())? {
+    for key in t.keys(&m::blobs())? {
         let blob = m::seq_of(&key);
-        if header.loose {
+        let (loose, gone) = match t.get::<Blob>(&key) {
+            Ok(Some(b)) => (b.loose, b.key.is_none() && (copy || t.keys.get(blob).is_none())),
+            Ok(None) => continue,
+            // The disk has spoiled it, and nobody opens that file any more. It must not keep the person out of all the rest.
+            Err(DbError::Damaged) => (false, true),
+            Err(e) => return Err(e.into()),
+        };
+        if loose {
             drop_blob(t, blob)?;
-        } else if header.key.is_none() && (copy || t.keys.get(blob).is_none()) {
+        } else if gone {
             lost = true;
             let coming = t.get::<Download>(&m::download(blob))?;
             attachments::forget(t, blob)?;

@@ -4,6 +4,7 @@ use std::ops::RangeInclusive;
 
 use msgr_net::crypto::{Bytes, Digest, Key, expand};
 use msgr_net::net::Onion;
+use msgr_net::pass::terms;
 use msgr_net::store::{Born, ChunkId, Pass, Ticket};
 use msgr_net::tor::Rules;
 use msgr_translate::Listed;
@@ -269,6 +270,11 @@ impl Former {
     /// Whether our place with this number named it.
     pub(crate) fn knew(&self, number: u32) -> bool {
         self.named.iter().any(|(since, last)| (*since..=*last).contains(&number))
+    }
+
+    /// Nothing comes there any more: we were to stop looking, or the box itself does not let us in.
+    pub(crate) fn over(&self, today: u32) -> bool {
+        self.until <= today || terms(&self.mailbox.pass).is_ok_and(|terms| terms.until < today)
     }
 }
 

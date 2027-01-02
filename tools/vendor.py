@@ -35,6 +35,10 @@ import tempfile
 import tomllib
 import urllib.request
 
+# The automatic update commits whatever has appeared.
+sys.dont_write_bytecode = True
+from holes import holes
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CRATES = ["tor-circmgr", "tor-dirclient", "tor-dirmgr", "tor-hsservice", "tor-memquota", "tor-persist"]
 PATCHES = ["arti-expiry.patch", "arti-filter.patch", "arti-in-memory.patch", "arti-ios.patch", "arti-patience.patch", "arti-publish.patch"]
@@ -74,30 +78,25 @@ def release(name, place):
     return version
 
 
-def holes(version):
-    """Whether any of the crates of the Tor Project that we take has a known vulnerability."""
-    taken = tomllib.loads((ROOT / "Cargo.lock").read_text())["package"]
-    names = [p["name"] for p in taken if p["version"] == version and p["name"].startswith(("arti-", "tor-"))]
-    asked = {"queries": [{"package": {"ecosystem": "crates.io", "name": name}, "version": version} for name in names]}
-    request = urllib.request.Request("https://api.osv.dev/v1/querybatch", json.dumps(asked).encode(), {"User-Agent": "deps-check/1.0"})
-    with urllib.request.urlopen(request, timeout=60) as reply:
-        return any(found.get("vulns") for found in json.load(reply)["results"])
-
-
-def locks():
+def locks(days=7):
+    wait = os.environ | {"CARGO_REGISTRY_GLOBAL_MIN_PUBLISH_AGE": f"{days} days"}
     for manifest in ("Cargo.toml", "fuzz/Cargo.toml"):
-        subprocess.run(["cargo", "metadata", "--format-version", "1", "--manifest-path", ROOT / manifest], check=True, stdout=subprocess.DEVNULL)
+        subprocess.run(["cargo", "metadata", "--format-version", "1", "--manifest-path", ROOT / manifest], env=wait, check=True, stdout=subprocess.DEVNULL)
 
 
 wanted = "".join(sys.argv[1:2])
 needs = ROOT / "crates/net/Cargo.toml"
 if wanted == "newest":
     have = re.search(r'(?m)^arti-client = \{ version = "([\d.]+)"', needs.read_text())[1]
-    wait = datetime.timedelta(days=0 if holes(have) else 7)
-    last = (datetime.datetime.now(datetime.timezone.utc) - wait).isoformat()
-    good = [r["vers"] for r in releases_of("arti-client") if not r["yanked"] and "-" not in r["vers"] and r.get("pubtime", "") <= last]
+    week = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=7)).isoformat()
+    good = [r for r in releases_of("arti-client") if not r["yanked"] and "-" not in r["vers"]]
     # Ours may be younger than a week: then there is nothing to go back to.
-    wanted = max([have, *good], key=lambda v: [int(n) for n in v.split(".")])
+    newest = lambda last: max([have, *(r["vers"] for r in good if r.get("pubtime", "") <= last)], key=lambda v: [int(n) for n in v.split(".")])
+    taken = tomllib.loads((ROOT / "Cargo.lock").read_text())["package"]
+    ours = {(p["name"], p["version"]) for p in taken if p["name"].startswith(("arti-", "tor-"))}
+    fresh = newest("9")
+    # What mends a hole does not wait, and only that.
+    wanted = fresh if holes(ours) and not holes((name, fresh) for name, _ in ours) else newest(week)
     if wanted == have:
         # The run that took it may have been cut short.
         sys.exit(locks())

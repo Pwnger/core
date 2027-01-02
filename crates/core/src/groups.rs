@@ -443,8 +443,8 @@ impl Client {
         self.change_any_group(group, hidden, |t, g, after| {
             self.leave(t, g, after)?;
             wipe(t, g.id)?;
-            let who = m::who(g.id, None);
-            for key in [t.keys(&m::seen_by(&who))?, t.keys(&m::partials(&who))?].concat() {
+            // Marks of what has come stay for their time: invited again, we would take a second copy of a letter for a new one.
+            for key in t.keys(&m::partials(&m::who(g.id, None)))? {
                 t.del(&key)?;
             }
             // Letters that came before the list they wait for.

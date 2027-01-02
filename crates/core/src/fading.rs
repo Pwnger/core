@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use crate::client::{Client, ClientError, Event, Result, now_ms, now_secs};
 use crate::content::{Body as Wire, TIMER};
-use crate::db::Tx;
+use crate::db::{DbError, Tx};
 use crate::inbox::After;
 use crate::model::{
     self as m, Body, Channel, Contact, Download, Fading, Group, Message, MessageStatus, Outgoing,
@@ -166,10 +166,42 @@ fn chat_of(key: &[u8]) -> Result<u32> {
     chat.ok_or(ClientError::Internal)
 }
 
+/// Terms that the disk has spoiled begin anew, those of their chats: one such would keep the letters of all the others, and
+/// without a term its own would stay for ever.
+fn mend(client: &Client) -> Result<()> {
+    let chats = client.db.write(|t| {
+        let mut chats = HashSet::new();
+        for key in t.keys(&m::fading_all())? {
+            if matches!(t.get::<Fading>(&key), Err(DbError::Damaged)) {
+                let chat = chat_of(&key)?;
+                let seconds = match seconds(t, chat)? {
+                    0 => 86_400,
+                    seconds => seconds,
+                };
+                t.put(&key, &Fading { seconds, since: Some(now_ms()) })?;
+                chats.insert(chat);
+            }
+        }
+        Ok::<_, ClientError>(chats)
+    })?;
+    // Neither the chat nor the list could be read.
+    for chat in chats {
+        client.emit(Event::Messages(chat));
+        client.emit(Event::Contacts);
+    }
+    Ok(())
+}
+
 /// Erases everything overdue. Returns when the next term is up.
 fn sweep(client: &Client) -> Result<Option<u64>> {
     let now = now_ms();
-    let mut all = client.db.scan::<Fading>(&m::fading_all())?;
+    let mut all = match client.db.scan::<Fading>(&m::fading_all()) {
+        Err(DbError::Damaged) => {
+            mend(client)?;
+            client.db.scan(&m::fading_all())?
+        }
+        all => all?,
+    };
     // The clock was ahead when the letter was read and has been put right: without this the letter would stay for as
     // long as the clock was wrong.
     let ahead = |f: &Fading| f.since.is_some_and(|since| since > now);
