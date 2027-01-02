@@ -194,7 +194,6 @@ fn mend(client: &Client) -> Result<()> {
 
 /// Erases everything overdue. Returns when the next term is up.
 fn sweep(client: &Client) -> Result<Option<u64>> {
-    let now = now_ms();
     let mut all = match client.db.scan::<Fading>(&m::fading_all()) {
         Err(DbError::Damaged) => {
             mend(client)?;
@@ -202,6 +201,8 @@ fn sweep(client: &Client) -> Result<Option<u64>> {
         }
         all => all?,
     };
+    // Later than any term that has begun by the right clock.
+    let now = now_ms();
     // The clock was ahead when the letter was read and has been put right: without this the letter would stay for as
     // long as the clock was wrong.
     let ahead = |f: &Fading| f.since.is_some_and(|since| since > now);

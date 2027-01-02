@@ -17,8 +17,8 @@ use crate::model::{
     self as m, Attached, Body, Download, Draft, Fading, Kind, Message, MessageStatus, Outgoing,
     Spot,
 };
-use crate::outbox;
 use crate::sets::Pack;
+use crate::{cards, outbox, tongues};
 
 /// Seven chunks: with its nonce, tag and key a piece fits a 128 KiB page of the database. Eight would
 /// be a few bytes too long and take twice the room.
@@ -231,7 +231,8 @@ pub(crate) fn sweep(t: &mut Tx<'_>, copy: bool) -> Result<()> {
             outbox::miss(None, t, &key, &item)?;
         }
     }
-    Ok(())
+    cards::mend(t)?;
+    tongues::mend(t)
 }
 
 /// A file taken by a letter or a draft. It has one owner, otherwise deleting one letter would take

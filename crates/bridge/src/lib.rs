@@ -34,8 +34,8 @@ use zeroize::Zeroizing;
 
 use text::Words;
 use views::{
-    Audience, Card, Channel, Contact, Content, Finding, Group, Letter, Listed, Network, Own,
-    Picture, Roster, Shape, Status, Story, TongueHeard, TongueOffer, Tongues, Unsent, count,
+    Audience, Blocked, Card, Channel, Contact, Content, Finding, Group, Letter, Listed, Network,
+    Own, Picture, Roster, Shape, Status, Story, TongueHeard, TongueOffer, Tongues, Unsent, count,
 };
 
 uniffi::setup_scaffolding!("msgr");
@@ -1335,6 +1335,11 @@ impl Session {
         Ok(self.client.block_person(&peer, on)?)
     }
 
+    /// Everybody who is blocked, the last one first.
+    pub fn blocked(&self) -> Result<Vec<Blocked>> {
+        Ok(self.client.blocked()?.into_iter().map(Into::into).collect())
+    }
+
     /// Common groups: while there are any, the link to a removed person remains.
     pub fn shared_groups(&self, contact: i64) -> Result<Vec<String>> {
         Ok(self.client.shared_groups(id(contact)?)?)
@@ -1696,6 +1701,12 @@ mod tests {
         ours.remove_tongue("cs").unwrap();
         let heard = ours.chat_tongue(link.contact).unwrap().unwrap();
         assert_eq!((heard.language.as_deref(), heard.missing.as_deref()), (Some("cs"), Some("cs")));
+        ours.block(link.contact, true).unwrap();
+        let blocked = ours.blocked().unwrap().pop().unwrap();
+        assert_eq!(blocked.name, "Petr");
+        assert!(ours.block_member(vec![1], false).is_err());
+        ours.block_member(blocked.peer, false).unwrap();
+        assert!(ours.blocked().unwrap().is_empty());
         for session in [ours, theirs] {
             session.lock();
         }

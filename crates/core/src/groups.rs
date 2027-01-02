@@ -23,7 +23,7 @@ use crate::inbox::{self, After, PROOF_DAYS, expired};
 use crate::invite::Invite;
 use crate::model::{
     self as m, About, Body, Called, Contact, Corner, Download, Draft, Group, Guest, Later, Message,
-    Outgoing, Payload, Stage, Standing, Timer,
+    Outgoing, Partial, Payload, Stage, Standing, Timer,
 };
 use crate::outbox::{self, GIVE_UP_MS, cancel, kind};
 use crate::reactions;
@@ -125,7 +125,7 @@ pub(crate) fn numbers(t: &Tx<'_>, contact: u32) -> Result<Vec<Contact>> {
     Ok(all)
 }
 
-fn all(t: &Tx<'_>) -> Result<Vec<Group>> {
+pub(crate) fn all(t: &Tx<'_>) -> Result<Vec<Group>> {
     Ok(t.scan(&m::groups())?.into_iter().map(|(_, g)| g).collect())
 }
 
@@ -144,10 +144,9 @@ impl Client {
         // At one moment: a hidden group that comes or is being deleted right now must not be found without its mark.
         let (corners, contacts, groups, blocked) = self.db.view(|v| {
             let contacts = v.scan::<Contact>(&m::contacts())?;
-            let blocked: Option<Vec<Fingerprint>> = v.get(m::BLOCKED)?;
+            let blocked = blocked::peers(v.get(m::BLOCKED)?);
             Ok((v.scan(&m::corners())?, contacts, v.scan::<Group>(&m::groups())?, blocked))
         })?;
-        let blocked = blocked.unwrap_or_default();
         let shelf = self.shelf_of(corners);
         let contacts: Vec<_> = contacts.into_iter().map(|(_, c)| c).collect();
         let groups = groups.into_iter().map(|(_, g)| g);
@@ -444,7 +443,11 @@ impl Client {
             self.leave(t, g, after)?;
             wipe(t, g.id)?;
             // Marks of what has come stay for their time: invited again, we would take a second copy of a letter for a new one.
-            for key in t.keys(&m::partials(&m::who(g.id, None)))? {
+            // But a letter that came in part has not come.
+            for (key, part) in t.scan::<Partial>(&m::partials(&m::who(g.id, None)))? {
+                for (mark, _) in part.marks {
+                    t.del(&mark)?;
+                }
                 t.del(&key)?;
             }
             // Letters that came before the list they wait for.
@@ -1375,7 +1378,7 @@ pub(crate) fn waits(g: &Group) -> bool {
 }
 
 /// An invitation that waits is from a contact who is such as `may` says. Of other groups nothing is asked.
-fn from_somebody(g: &Group, people: &[Contact], may: impl Fn(u32) -> bool) -> bool {
+pub(crate) fn from_somebody(g: &Group, people: &[Contact], may: impl Fn(u32) -> bool) -> bool {
     !waits(g) || people.iter().any(|c| may_invite(c, &g.leader) && may(c.id))
 }
 
@@ -1385,7 +1388,12 @@ pub(crate) fn forget_invitations(t: &mut Tx<'_>, c: &Contact) -> Result<()> {
     if everyone(t)?.iter().any(|x| x.id != c.id && may_invite(x, &peer)) {
         return Ok(());
     }
-    for g in all(t)?.iter().filter(|g| waits(g) && g.leader == peer) {
+    for g in all(t)?.into_iter().filter(|g| waits(g) && g.leader == peer) {
+        // We have been in it before, and the marks of what came then lie under its number.
+        if g.epoch > 0 {
+            withdrawn(t, g)?;
+            continue;
+        }
         wipe(t, g.id)?;
         t.del(&m::group(g.id))?;
     }

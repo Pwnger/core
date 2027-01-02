@@ -2,6 +2,7 @@
 
 use std::os::unix::net::UnixStream;
 
+use msgr_core::blocked::BlockedView;
 use msgr_core::channels::ChannelView;
 use msgr_core::client::ContactView;
 use msgr_core::groups::{GroupView, MemberView};
@@ -277,6 +278,20 @@ impl From<MemberView> for Member {
             verified: m.verified,
             blocked: m.blocked,
         }
+    }
+}
+
+/// Somebody of whom nothing is shown.
+#[derive(uniffi::Record)]
+pub struct Blocked {
+    pub peer: Vec<u8>,
+    pub name: String,
+    pub photo: Option<Portrait>,
+}
+
+impl From<BlockedView> for Blocked {
+    fn from(b: BlockedView) -> Self {
+        Self { peer: b.peer.to_vec(), name: b.name, photo: b.photo.map(Into::into) }
     }
 }
 

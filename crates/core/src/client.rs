@@ -949,7 +949,7 @@ impl Client {
             None => Ok::<_, ClientError>(None),
         };
         let met = all.iter().map(via).collect::<Result<Vec<_>>>()?;
-        let blocked: Vec<Fingerprint> = self.db.get(m::BLOCKED)?.unwrap_or_default();
+        let blocked = blocked::peers(self.db.get(m::BLOCKED)?);
         let live = self.live();
         Ok(all
             .iter()
@@ -1120,6 +1120,7 @@ impl Client {
         self.db.write(|t| {
             self.stands(id, hidden)?;
             let Some(mut c) = Contact::load(t, id)? else { return Ok(()) };
+            blocked::note(self, t)?;
             groups::forget_invitations(t, &c)?;
             // What a group knows them by is deleted as well, unless they have another chat here.
             let same = |x: &Contact| x.id != id && x.peer.is_some() && x.peer == c.peer;
@@ -1419,9 +1420,16 @@ impl Client {
             if let Some(about) = &msg.story {
                 msg.scene = self.scene(chat, msg.outgoing, &about.id)?;
             }
-            if let Body::Media { blob, once: true, ready: true, .. } = msg.body {
-                let file = self.db.get::<files::Blob>(&m::blob(blob))?;
-                msg.spent = file.is_none_or(|b| b.loose);
+            if let Body::Media { blob, once, ready, .. } = &mut msg.body
+                && *ready
+            {
+                if *once {
+                    let file = self.db.get::<files::Blob>(&m::blob(*blob))?;
+                    msg.spent = file.is_none_or(|b| b.loose);
+                } else if !msg.outgoing && !self.db.has(&m::blob(*blob))? {
+                    // The disk has lost it: there is nothing to open or to save.
+                    (*ready, msg.status) = (false, MessageStatus::Failed);
+                }
             }
             if let Body::Media { blob, ready: false, .. } = msg.body
                 && let Some(d) = self.db.get::<Download>(&m::download(blob))?

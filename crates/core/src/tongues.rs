@@ -712,6 +712,19 @@ fn again(t: &mut Tx<'_>, key: &[u8], blob: u64) -> Result<()> {
     Ok(t.put(key, &tongue)?)
 }
 
+/// What the disk has lost comes once more.
+pub(crate) fn mend(t: &mut Tx<'_>) -> Result<()> {
+    for (key, tongue) in t.scan::<Tongue>(&m::tongues())? {
+        for Part { blob, .. } in &tongue.files {
+            if !t.has(&m::blob(*blob))? {
+                files::create(t, *blob, Blob::default(), false)?;
+                again(t, &key, *blob)?;
+            }
+        }
+    }
+    Ok(())
+}
+
 /// A copy has no place for hundreds of megabytes that can be had again, and nobody was asked about downloading on the other device.
 pub(crate) fn strip(t: &mut Tx<'_>) -> Result<()> {
     for (key, tongue) in t.scan::<Tongue>(&m::tongues())? {
@@ -1432,6 +1445,12 @@ mod tests {
         change(&|part| part.whole = true);
         assert_eq!(a.engine("en", "ru").err(), Some(ClientError::Coming));
         assert!(!now().ready());
+        // So is one whose header it has spoiled: it begins anew under the same number.
+        a.db.write(|t| files::write(t, blob, 0, &vec![7; size as usize])).unwrap();
+        change(&|part| part.whole = true);
+        a.db.write(|t| t.put(&m::blob(blob), &())).unwrap();
+        a.db.write(|t| files::sweep(t, false)).unwrap();
+        assert!(!now().ready() && a.file_size(blob).unwrap() == 0);
         // The list names another file now: the unfinished one begins anew.
         change(&|part| part.file.size = 5);
         renew(&a).unwrap();

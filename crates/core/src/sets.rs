@@ -221,11 +221,15 @@ impl Client {
         good: impl FnOnce() -> Result<()>,
     ) -> Result<u64> {
         let same = |t: &Tx<'_>| {
-            let same = t.scan::<Record>(&all())?.into_iter().find(|(_, r)| r.hash == hash);
-            if same.is_none() && t.keys(&all())?.len() >= most {
-                return Err(ClientError::TooMany);
+            // Those that the disk has lost are seen nowhere and take nobody's place.
+            let mut here = 0;
+            for (key, record) in t.scan::<Record>(&all())? {
+                if record.hash == hash {
+                    return Ok(Some((key, record)));
+                }
+                here += usize::from(t.has(&m::blob(record.blob))?);
             }
-            Ok(same)
+            if here >= most { Err(ClientError::TooMany) } else { Ok(None) }
         };
         // One that the disk has spoiled gives way to the same one from elsewhere, and only when that lies here.
         let spoiled = match self.db.write(|t| same(t))? {

@@ -52,6 +52,18 @@ pub(crate) fn tell(client: &Client, t: &mut Tx<'_>, c: &Contact) -> Result<Vec<u
     Ok(gone)
 }
 
+/// The photo of ours that the disk has lost is taken away: nobody could get to know us while it is being looked for.
+pub(crate) fn mend(t: &mut Tx<'_>) -> Result<()> {
+    if let Some(mut card) = t.get::<Card>(m::CARD)?
+        && let Some(face) = card.photo.take()
+        && !t.has(&m::blob(face.blob))?
+    {
+        card.renew();
+        t.put(m::CARD, &card)?;
+    }
+    Ok(())
+}
+
 /// A contact has said something about themselves. `true`: there is nothing to wait for, and the letter can be confirmed.
 pub(crate) fn came(
     t: &mut Tx<'_>,
@@ -160,6 +172,13 @@ pub(crate) fn told(t: &mut Tx<'_>, contact: u32, number: u32) -> Result<()> {
     Ok(c.save(t)?)
 }
 
+impl Card {
+    /// After a return from a copy our contacts remember a later one than we do. The clock is always ahead of both.
+    fn renew(&mut self) {
+        self.number = now_secs().max(self.number.saturating_add(1));
+    }
+}
+
 impl Client {
     /// What we say about ourselves.
     pub fn card(&self) -> Result<Card> {
@@ -170,8 +189,7 @@ impl Client {
         let gone = self.db.write(|t| {
             let mut card: Card = t.get(m::CARD)?.unwrap_or_default();
             f(t, &mut card)?;
-            // After a return from a copy our contacts remember a later one than we do. The clock is always ahead of both.
-            card.number = now_secs().max(card.number.saturating_add(1));
+            card.renew();
             t.put(m::CARD, &card)?;
             let mut gone = Vec::new();
             for (_, c) in t.scan::<Contact>(&m::contacts())? {

@@ -37,7 +37,7 @@ import urllib.request
 
 # The automatic update commits whatever has appeared.
 sys.dont_write_bytecode = True
-from holes import holes
+from holes import cargo, holes
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CRATES = ["tor-circmgr", "tor-dirclient", "tor-dirmgr", "tor-hsservice", "tor-memquota", "tor-persist"]
@@ -78,10 +78,10 @@ def release(name, place):
     return version
 
 
-def locks(days=7):
-    wait = os.environ | {"CARGO_REGISTRY_GLOBAL_MIN_PUBLISH_AGE": f"{days} days"}
+def locks():
     for manifest in ("Cargo.toml", "fuzz/Cargo.toml"):
-        subprocess.run(["cargo", "metadata", "--format-version", "1", "--manifest-path", ROOT / manifest], env=wait, check=True, stdout=subprocess.DEVNULL)
+        if not cargo("metadata", "--format-version", "1", "--manifest-path", manifest, cwd=ROOT):
+            sys.exit(f"{manifest}: these versions do not fit together")
 
 
 wanted = "".join(sys.argv[1:2])
@@ -89,14 +89,15 @@ needs = ROOT / "crates/net/Cargo.toml"
 if wanted == "newest":
     have = re.search(r'(?m)^arti-client = \{ version = "([\d.]+)"', needs.read_text())[1]
     week = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=7)).isoformat()
-    good = [r for r in releases_of("arti-client") if not r["yanked"] and "-" not in r["vers"]]
+    good = [r for r in releases_of("arti-client") if not r["yanked"] and re.fullmatch(r"[\d.]+", r["vers"])]
     # Ours may be younger than a week: then there is nothing to go back to.
     newest = lambda last: max([have, *(r["vers"] for r in good if r.get("pubtime", "") <= last)], key=lambda v: [int(n) for n in v.split(".")])
     taken = tomllib.loads((ROOT / "Cargo.lock").read_text())["package"]
     ours = {(p["name"], p["version"]) for p in taken if p["name"].startswith(("arti-", "tor-"))}
-    fresh = newest("9")
-    # What mends a hole does not wait, and only that.
-    wanted = fresh if holes(ours) and not holes((name, fresh) for name, _ in ours) else newest(week)
+    fresh, wanted = newest("9"), newest(week)
+    # What only a fresh release mends does not wait.
+    if holes((name, wanted) for name, _ in ours) and not holes((name, fresh) for name, _ in ours):
+        wanted = fresh
     if wanted == have:
         # The run that took it may have been cut short.
         sys.exit(locks())

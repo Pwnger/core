@@ -4,7 +4,7 @@ use super::*;
 use crate::content::Content;
 use crate::db::DbError;
 use crate::model::{Download, Outgoing, Upload};
-use crate::testkit::{carry, change, contact, friends, outbox as queue};
+use crate::testkit::{carry, change, contact, friends, options, outbox as queue};
 
 fn picture(red: u8) -> Vec<u8> {
     let image = image::RgbImage::from_fn(700, 400, |x, _| image::Rgb([red, x as u8, 0]));
@@ -82,6 +82,23 @@ fn a_new_photo_and_description_reach_those_who_know_us() {
     meet(&b, &a);
     a.remove_contact(1).unwrap();
     assert_eq!(blobs(&a), 0, "their photo goes with them");
+}
+
+/// The disk has spoiled our own photo: it is gone, and we can still say who we are.
+#[test]
+fn a_spoiled_photo_of_ours_does_not_stop_the_rest() {
+    let (dir, a, b) = friends("card-spoiled");
+    a.set_photo(Some(&picture(200))).unwrap();
+    meet(&a, &b);
+    let Card { number, photo, .. } = a.card().unwrap();
+    assert!(view(&b).1.is_some());
+    a.db.write(|t| t.put(&m::blob(photo.unwrap().blob), &())).unwrap();
+    drop(a);
+    let a = Arc::new(Client::open(&dir.0.join("0"), "x", options(&dir)).unwrap());
+    assert!(a.card().is_ok_and(|card| card.photo.is_none() && card.number > number));
+    a.set_about("снова здесь").unwrap();
+    meet(&a, &b);
+    assert_eq!(view(&b), ("снова здесь".into(), None));
 }
 
 /// The photo has not come for two weeks. When they say the same again, we still want it.

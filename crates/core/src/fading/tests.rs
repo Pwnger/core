@@ -435,7 +435,7 @@ fn a_clock_set_back_does_not_keep_a_letter() {
 /// One term that cannot be read holds up neither the other letters nor the chat.
 #[test]
 fn a_spoiled_term_begins_anew() {
-    let (_dir, a, b) = friends("fading-spoiled");
+    let (dir, a, b) = friends("fading-spoiled");
     a.set_timer(1, HOUR).unwrap();
     for text in ["испорчено", "на час"] {
         a.send_text(1, text).unwrap();
@@ -446,6 +446,7 @@ fn a_spoiled_term_begins_anew() {
     let first = b.db.keys(&m::fading_all()).unwrap().remove(0);
     b.db.write(|t| t.put(&first, &())).unwrap();
     assert!(b.messages(1, 9).is_err());
+    b.export_backup(&dir.0.join("copy")).unwrap();
     let due = sweep(&b).unwrap().unwrap();
     assert!(due > now_ms() && due <= now_ms() + u64::from(HOUR) * 1000);
     assert_eq!(texts(&b), ["испорчено"]);

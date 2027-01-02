@@ -25,7 +25,7 @@ import urllib.request
 
 # The automatic update commits whatever has appeared.
 sys.dont_write_bytecode = True
-from holes import holes
+from holes import cargo, holes
 
 # The repository it was run from: the clients call this same program as core/tools/deps.py.
 ROOT = pathlib.Path(subprocess.run(["git", "rev-parse", "--show-toplevel"], check=True, capture_output=True, text=True).stdout.strip())
@@ -102,7 +102,7 @@ def tagged(name):
         when = re.search(r'^date = "([\d-]+)"', about, re.M)[1]
         return newest([(re.search(r'\[pkg\.rust\]\nversion = "([\d.]+)', about)[1], day(when + "T00:00Z"))])
     releases = json.loads(fetch(f"https://api.github.com/repos/{name}/releases?per_page=30"))
-    good = [(re.sub(r"^(v|is-)(?=\d)", "", r["tag_name"]).replace("_", "."), day(r["published_at"])) for r in releases if not r["prerelease"] and not r["draft"]]
+    good = [(re.sub(r"^(v|is-)(?=\d)", "", r["tag_name"]).replace("_", "."), day(r["published_at"] or "9999-01-01T00:00Z")) for r in releases if not r["prerelease"] and not r["draft"]]
     # It gets into a script, and a tag may hold anything.
     return newest(r for r in good if re.fullmatch(r"(?!.*(?:rc|beta))\d[\w.-]*", r[0]))
 
@@ -132,11 +132,15 @@ def crate(name, like=None, last=LAST):
     low = name.lower()
     place = {1: "1", 2: "2", 3: f"3/{low[0]}"}.get(len(low), f"{low[:2]}/{low[2:4]}")
     releases = [json.loads(line) for line in fetch(f"https://index.crates.io/{place}/{low}").splitlines()]
-    good = [(r["vers"], day(r.get("pubtime"))) for r in releases if not r["yanked"] and "-" not in r["vers"]]
-    if like:
-        same = next((i for i, n in enumerate(number(like)) if n), 2) + 1
-        good = [r for r in good if number(r[0])[:same] == number(like)[:same]]
-    return newest(good, last)
+    # It gets into a manifest.
+    good = [(r["vers"], day(r.get("pubtime"))) for r in releases if not r["yanked"] and re.fullmatch(r"\d+\.\d+\.\d+(\+[\w.-]+)?", r["vers"])]
+    return newest((r for r in good if not like or fits(r[0], like)), last)
+
+
+def fits(version, like):
+    """Whether Cargo takes it in the place of the other one."""
+    same = next((i for i, n in enumerate(number(like)) if n), 2) + 1
+    return number(version)[:same] == number(like)[:same]
 
 
 def locked():
@@ -144,15 +148,31 @@ def locked():
     return {(p["name"], p["version"]) for p in lock if p.get("source", "").startswith("registry")}
 
 
-def update(*args, wait="7 days"):
-    return subprocess.run(["cargo", "update", *args], cwd=ROOT, env=os.environ | {"CARGO_REGISTRY_GLOBAL_MIN_PUBLISH_AGE": wait}).returncode == 0
-
-
 def crates():
-    # What a fresh release mends does not wait for the week.
-    mended = {(name, crate(name, like, NOW) or have) for name, have in holes(locked()) for like in (have, None)}
-    hurry = {name for name, _ in mended - holes(mended)}
-    last = lambda name: NOW if name in hurry else LAST
+    def freed(line, last):
+        new = {(name, have): (name, crate(name, have if line else None, last) or have) for name, have in hurt}
+        bad = holes(new.values())
+        return {pair for pair, now in new.items() if now not in bad}
+
+    renew_manifests(set())
+    # What only a fresh release mends does not wait for the week: in the place of the old one, or of another line.
+    hurt = holes(locked())
+    hurry, jump = (freed(line, NOW) - freed(line, LAST) for line in (True, False))
+    if jump:
+        # By now the rest stands in the lock file: the week is lifted for the whole run of Cargo.
+        renew_manifests(jump)
+    # By name: a plain update would also go back to older releases of what has been taken early.
+    lock = sorted(p for p in locked() if not p[0].startswith(TOR))
+    with concurrent.futures.ThreadPoolExecutor(8) as pool:
+        found = list(pool.map(lambda p: crate(*p, NOW if p in hurry else LAST), lock))
+    ahead = [(name, have) for (name, have), want in zip(lock, found) if behind(have, want)]
+    for wait, some in (("7 days", [p for p in ahead if p not in hurry]), ("0", [p for p in ahead if p in hurry])):
+        if some and not cargo("update", *map("@".join, some), cwd=ROOT, wait=wait):
+            sys.exit("these versions do not fit together")
+
+
+def renew_manifests(jump):
+    """The newest releases that are old enough, and at once for the pairs of `jump`."""
     for manifest in subprocess.run(["git", "ls-files", "*Cargo.toml"], cwd=ROOT, check=True, capture_output=True, text=True).stdout.split():
         text = (ROOT / manifest).read_text()
 
@@ -161,7 +181,8 @@ def crates():
             name = renamed[1] if renamed else line[1]
             if name.startswith(TOR):
                 return line[0]
-            want = (crate(name, last=last(name)) or line[3]).partition("+")[0]
+            last = NOW if any(name == n and fits(have, line[3]) for n, have in jump) else LAST
+            want = (crate(name, last=last) or line[3]).partition("+")[0]
             return line[1] + line[2] + (want if behind(line[3], want) else line[3]) + line[4]
 
         # Before Cargo looks at it: two versions of a library that has a half in C do not stand side by side even for a moment.
@@ -171,16 +192,8 @@ def crates():
         parts = [line.sub(renew, part) if re.match(r"\[.*dependencies\]", part) else part for part in parts]
         (ROOT / manifest).write_text("".join(parts))
     # Our core may already stand on something younger than a week. It took that because of a hole.
-    if not update("--workspace") and not update("--workspace", wait="0"):
+    if not cargo("update", "--workspace", cwd=ROOT):
         sys.exit("these versions do not fit together")
-    # By name: a plain update would also go back to older releases of what has been taken early.
-    lock = sorted(p for p in locked() if not p[0].startswith(TOR))
-    with concurrent.futures.ThreadPoolExecutor(8) as pool:
-        found = list(pool.map(lambda p: crate(*p, last(p[0])), lock))
-    ahead = [(name, have) for (name, have), want in zip(lock, found) if behind(have, want)]
-    for wait, some in (("7 days", [p for p in ahead if p[0] not in hurry]), ("0", [p for p in ahead if p[0] in hurry])):
-        if some and not update(*map("@".join, some), wait=wait):
-            sys.exit("these versions do not fit together")
 
 
 def take(tool, have, want, path):

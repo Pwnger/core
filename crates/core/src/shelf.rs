@@ -9,6 +9,7 @@ use msgr_guard::Secret;
 use msgr_net::crypto::Key;
 use zeroize::Zeroizing;
 
+use crate::blocked;
 use crate::client::{Client, ClientError, Event, Result, chats, now_ms};
 use crate::db::{DbError, argon2id};
 use crate::model::{self as m, Body, Channel, Corner, Fading, Group, Kind, Message};
@@ -114,7 +115,8 @@ impl Client {
             }
             let mut corner: Corner = t.get(&m::corner(chat))?.unwrap_or_default();
             f(&mut corner);
-            Ok(t.put(&m::corner(chat), &corner)?)
+            t.put(&m::corner(chat), &corner)?;
+            blocked::note(self, t)
         })?;
         self.emit(Event::Contacts);
         Ok(())
@@ -309,8 +311,12 @@ impl Client {
     pub fn gallery(&self, chat: u32) -> Result<Vec<Message>> {
         self.shown(chat)?;
         let mut all = Vec::new();
+        // What the disk has lost is not here either.
+        let here: HashSet<_> =
+            self.db.keys(&m::blobs())?.iter().map(|key| m::seq_of(key)).collect();
         self.look_through(Some(chat), |_, message| {
-            if let Body::Media { kind, ready: true, once: false, .. } = message.body
+            if let Body::Media { kind, blob, ready: true, once: false, .. } = message.body
+                && here.contains(&blob)
                 && !matches!(kind, Kind::Sticker { .. } | Kind::Set { .. })
             {
                 all.push(message);
@@ -524,7 +530,7 @@ mod tests {
     #[test]
     fn the_gallery_has_what_can_be_opened_again_from_the_earliest_on() {
         use crate::model::Kind;
-        let (_dir, a, _b) = friends("gallery");
+        let (_dir, a, b) = friends("gallery");
         let send = |kind, once| a.answer_media(1, None, vec![7; 100], kind, once).unwrap();
         send(Kind::File, false);
         a.send_text(1, "между ними").unwrap();
@@ -536,6 +542,15 @@ mod tests {
             a.gallery(1).unwrap().into_iter().map(kind).collect::<Vec<_>>()
         };
         assert_eq!(kinds(), [Some(Kind::File), Some(Kind::Voice { ms: 7 })]);
+        // What the disk has lost is there no more, and the chat says so.
+        crate::testkit::carry(&a, &b);
+        let lost = b.gallery(1).unwrap().remove(0);
+        let Body::Media { blob, .. } = lost.body else { panic!() };
+        b.db.write(|t| crate::files::drop_blob(t, blob)).unwrap();
+        assert_eq!(b.gallery(1).unwrap().len(), 1);
+        let letter = b.messages(1, 10).unwrap().into_iter().find(|m| m.seq == lost.seq).unwrap();
+        assert!(matches!(letter.body, Body::Media { ready: false, .. }));
+        assert_eq!(letter.status, crate::model::MessageStatus::Failed);
         a.hide(1, "тихий омут").unwrap();
         assert_eq!(a.gallery(1).err(), Some(ClientError::NotFound));
     }

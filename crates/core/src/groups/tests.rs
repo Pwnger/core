@@ -1198,6 +1198,46 @@ fn a_letter_dropped_while_we_were_out_stays_dropped() {
     assert_eq!(said(b), ["Анна: с возвращением"]);
 }
 
+/// We have been in this group, and the marks of what came then lie under its number. A new invitation goes with its sender.
+#[test]
+fn a_second_invitation_goes_and_the_number_stays() {
+    let (_dir, all, id) = group("number", 2);
+    round(&all);
+    let (a, b) = (&all[0], &all[1]);
+    let own = view(b).id;
+    b.remove_group(own).unwrap();
+    round(&all);
+    a.invite_to_group(id, 1).unwrap();
+    round(&all);
+    assert_eq!((view(b).id, view(b).standing), (own, Standing::Invited));
+    b.remove_contact(1).unwrap();
+    assert!(b.groups().unwrap().is_empty());
+    let kept: Group = b.db.get(&m::group(own)).unwrap().unwrap();
+    assert_eq!((kept.standing, kept.shown), (Standing::Out, false));
+}
+
+/// The first half of a letter goes with the group. Its mark goes too: invited again, we still get the whole.
+#[test]
+fn half_a_letter_goes_with_its_mark() {
+    let (_dir, all, id) = group("half", 2);
+    round(&all);
+    let (a, b) = (&all[0], &all[1]);
+    a.send_text(id, "половина ".repeat(200)).unwrap();
+    let mut records = parse_bundle(&a.export_bundle().unwrap()).unwrap();
+    records.retain(|r| r.kind == 1);
+    let halves = || b.db.scan::<Partial>(&m::partials_all()).unwrap();
+    for r in records {
+        if halves().is_empty() {
+            b.import_bundle(&bundle(&[r])).unwrap();
+        }
+    }
+    let [(_, half)] = &halves()[..] else { panic!("one is on its way") };
+    let [(mark, _)] = &half.marks[..] else { panic!("one part has come") };
+    assert!(b.db.has(mark).unwrap());
+    b.remove_group(view(b).id).unwrap();
+    assert!(halves().is_empty() && !b.db.has(mark).unwrap());
+}
+
 /// Right after a return from a backup no session works yet, but the leader still learns that we have left.
 #[test]
 fn leaving_right_after_a_return_from_a_backup() {
@@ -2520,4 +2560,57 @@ fn what_waits_does_not_get_past_the_block() {
     let seat = next_seat(load(a).guests.first(), now_secs()).unwrap();
     forge(a, b, Affair::Invite { seat, name: "Поход".into() });
     assert_eq!((view(b).standing, view(b).unread), (Standing::Out, 0));
+}
+
+/// The list of the blocked names everybody, except for those who are known only from what is hidden.
+#[test]
+fn the_blocked_are_listed_by_name() {
+    let (_dir, all, _) = group("blocked-list", 3);
+    round(&all);
+    round(&all);
+    let (b, anna) = (&all[1], contact(&all[1]).id);
+    let listed = || b.blocked().unwrap().into_iter().map(|p| p.name).collect::<Vec<_>>();
+    let vera = view(b).members.into_iter().find(|m| m.peer == all[2].fingerprint()).unwrap();
+    b.block(anna, true).unwrap();
+    b.block_person(&vera.peer, true).unwrap();
+    b.rename(anna, "Аня с работы").unwrap();
+    assert_eq!(listed(), [vera.name.clone(), "Аня с работы".into()]);
+    // She is in the common group too, under the name she has chosen there.
+    b.hide(anna, "тихий омут").unwrap();
+    assert_eq!(listed(), [vera.name.clone(), view(b).leader]);
+    b.hide(view(b).id, "тихий омут").unwrap();
+    assert!(listed().is_empty(), "nothing tells of a hidden chat");
+    b.reveal("тихий омут").unwrap();
+    assert_eq!(listed(), [vera.name.clone(), "Аня с работы".into()]);
+    // Nor once it has been deleted.
+    b.remove_contact(anna).unwrap();
+    b.unhide(view(b).id).unwrap();
+    b.remove_group(view(b).id).unwrap();
+    assert_eq!(b.blocked().unwrap().len(), 2, "both were in an open group");
+    b.block_person(&all[0].fingerprint(), false).unwrap();
+    assert_eq!(listed(), [vera.name]);
+}
+
+#[test]
+fn a_deleted_hidden_chat_leaves_no_name_among_the_blocked() {
+    let (_dir, a, _b) = friends("blocked-hidden");
+    a.rename(1, "Боря").unwrap();
+    a.block(1, true).unwrap();
+    a.hide(1, "тихий омут").unwrap();
+    a.reveal("тихий омут").unwrap();
+    assert_eq!(a.blocked().unwrap()[0].name, "Боря");
+    a.remove_contact(1).unwrap();
+    assert!(a.blocked().unwrap().is_empty() && a.readers().unwrap().is_empty());
+}
+
+#[test]
+fn a_deleted_contact_is_still_listed_among_the_blocked() {
+    let (_dir, a, _b) = friends("blocked-deleted");
+    a.block(1, true).unwrap();
+    a.rename(1, "Боря").unwrap();
+    a.remove_contact(1).unwrap();
+    let all = a.blocked().unwrap();
+    assert_eq!(all.iter().map(|p| &*p.name).collect::<Vec<_>>(), ["Боря"]);
+    a.block_person(&all[0].peer, false).unwrap();
+    assert!(a.blocked().unwrap().is_empty());
 }

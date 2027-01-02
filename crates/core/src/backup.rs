@@ -22,8 +22,8 @@ use crate::identity::{Identity, Seed};
 use crate::inbox::After;
 use crate::invite::Invite;
 use crate::model::{
-    self as m, Again, Body, Card, Contact, Download, Fading, Inbox, Message, Outgoing, Partial,
-    Payload, Reactions, Settings, Stage,
+    self as m, Again, Body, Card, Contact, Download, Inbox, Message, Outgoing, Partial, Payload,
+    Reactions, Settings, Stage,
 };
 use crate::{fading, files, groups, outbox, places, reactions, stories, tongues};
 
@@ -187,7 +187,7 @@ fn strip(t: &mut Tx<'_>) -> Result<()> {
     tongues::strip(t)?;
     // What is disappearing must disappear, not lie in a file.
     let (mut fades, mut faded) = (HashSet::new(), HashSet::new());
-    for (key, _) in t.scan::<Fading>(&m::fading_all())? {
+    for key in t.keys(&m::fading_all())? {
         let chat = key.get(1..5).and_then(|c| c.try_into().ok()).map_or(0, u32::from_be_bytes);
         if let Some(msg) = t.get::<Message>(&m::message(chat, m::seq_of(&key)))? {
             let load = match msg.body {

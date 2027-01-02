@@ -74,6 +74,17 @@ fn a_set_goes_from_hand_to_hand() {
 }
 
 #[test]
+fn what_the_disk_has_lost_takes_nobodys_place() {
+    let (_dir, a, _b) = friends("sticker-place");
+    let add = |raw: &[u8]| a.add((MINE.0, MINE.1, 1), (raw, h384(&[raw])), Kind::File, || Ok(()));
+    add(&[1; 9]).unwrap();
+    assert_eq!(add(&[2; 9]), Err(ClientError::TooMany));
+    let (_, record) = a.db.scan::<Record>(&m::mine()).unwrap().remove(0);
+    a.db.write(|t| files::drop_blob(t, record.blob)).unwrap();
+    add(&[2; 9]).unwrap();
+}
+
+#[test]
 fn a_sticker_from_a_letter_becomes_ones_own() {
     let (dir, a, b) = friends("sticker-mine");
     let (red, blue) = (picture(200), picture(90));
