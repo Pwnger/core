@@ -157,7 +157,16 @@ pub(crate) fn cut(t: &mut Tx<'_>, blob: u64, size: u32) -> Result<()> {
 }
 
 pub(crate) fn drop_blob(t: &mut Tx<'_>, blob: u64) -> std::result::Result<(), DbError> {
-    if let Some(header) = t.get::<Blob>(&m::blob(blob))? {
+    let header = t.get::<Blob>(&m::blob(blob));
+    if matches!(header, Err(DbError::Damaged)) {
+        // It does not say any more how many pieces there are.
+        for key in t.keys(&m::pieces(blob))? {
+            t.del(&key)?;
+        }
+        t.gone.push(blob);
+        return t.del(&m::blob(blob));
+    }
+    if let Some(header) = header? {
         for index in 0..header.size.div_ceil(PIECE as u32) {
             t.del(&m::piece(blob, index as u16))?;
         }

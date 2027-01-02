@@ -1117,7 +1117,69 @@ fn a_file_of_the_group_we_have_left_stays_with_the_sender() {
     v.block_person(&b.fingerprint(), true).unwrap();
     again(5);
     assert!(before > 0 && uploads() == before, "{before}");
-    assert!(v.db.scan::<m::Download>(&m::downloads()).unwrap().len() == 1);
+    let file = || v.db.scan::<Download>(&m::downloads()).unwrap().pop().map(|(_, d)| d);
+    let knows = || {
+        let moved = |t: &mut Tx<'_>| {
+            let mut s: Settings = t.get(m::SETTINGS)?.unwrap();
+            s.addresses.moved = 0;
+            t.put(m::SETTINGS, &s)
+        };
+        v.db.write::<_, DbError>(moved).unwrap();
+        tend(v).unwrap();
+        link(v, b).is_some()
+    };
+    // Put off, it may be asked for as long as the sender keeps it, and then there is nobody to ask.
+    let d = file().unwrap();
+    v.hold_file(d.chat, d.message, true).unwrap();
+    assert!(knows());
+    let old = Download { created_ms: now_ms() - GIVE_UP_MS - 1, ..file().unwrap() };
+    v.db.write(|t| t.put(&m::download(old.blob), &old)).unwrap();
+    assert!(!knows() && file().is_none());
+    let letter: Message = v.db.get(&m::message(old.chat, old.message)).unwrap().unwrap();
+    assert_eq!(letter.status, MessageStatus::Failed);
+}
+
+/// The photo of a profile belongs to no group: one that never comes does not keep the connection.
+#[test]
+fn a_photo_on_its_way_does_not_keep_a_contact() {
+    let (_dir, all, _) = group("left-photo", 3);
+    round(&all);
+    round(&all);
+    let (b, v) = (&all[1], &all[2]);
+    let c = link(v, b).unwrap();
+    v.db.write::<_, ClientError>(|t| {
+        let mut s: Settings = t.get(m::SETTINGS)?.unwrap();
+        s.addresses.moved = 0;
+        t.put(m::SETTINGS, &s)?;
+        let file = (Zeroizing::new([1; 32]), 9, Bytes([2; 48]));
+        attachments::begin(t, Download::new((c.id, c.id), [3; 16], vec![4], file), false)?;
+        Ok(())
+    })
+    .unwrap();
+    v.leave_group(view(v).id).unwrap();
+    round(&all);
+    assert!(link(v, b).is_none());
+}
+
+/// Two copies of one letter: the first came while we were out of the group, the second one after our return.
+#[test]
+fn a_letter_dropped_while_we_were_out_stays_dropped() {
+    let (_dir, all, id) = group("dropped", 2);
+    round(&all);
+    let (a, b) = (&all[0], &all[1]);
+    b.leave_group(view(b).id).unwrap();
+    a.send_text(id, "без тебя").unwrap();
+    let (key, item) = a.db.scan::<Outgoing>(&m::outbox()).unwrap().pop().unwrap();
+    direct(a, b);
+    round(&all);
+    a.invite_to_group(id, 1).unwrap();
+    round(&all);
+    b.join_group(view(b).id, "Борис").unwrap();
+    round(&all);
+    a.db.write(|t| t.put(&key, &Outgoing { envelope: None, relay: None, ..item })).unwrap();
+    a.send_text(id, "с возвращением").unwrap();
+    round(&all);
+    assert_eq!(said(b), ["Анна: с возвращением"]);
 }
 
 /// Right after a return from a backup no session works yet, but the leader still learns that we have left.

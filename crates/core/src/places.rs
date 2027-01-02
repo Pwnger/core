@@ -188,6 +188,8 @@ pub(crate) fn change(s: &mut Settings, mailbox: Option<Mailbox>, direct: bool) {
         named.push((std::mem::replace(&mut s.since, s.addresses.number), last));
         // shortcut: whoever goes to and fro more often is found on the second try, see `mailboxes`.
         named.drain(..named.len().saturating_sub(8));
+        // Those that are over must not take the place of those that are not.
+        s.former.retain(|old| old.until > today());
         s.former.extend(s.mailbox.take().map(|old| Former { mailbox: old, until, named }));
         if s.former.len() > MAX_FORMER {
             // As with the addresses: the oldest is known to those who were away longest.
@@ -209,6 +211,7 @@ pub(crate) fn part(s: &mut Settings, all: &[Contact]) {
         let last = today() + days;
         let a = &mut s.addresses;
         a.old.iter_mut().chain(&mut a.shut).for_each(|(_, until)| *until = last.min(*until));
+        a.forget_old();
         // The one that nobody was told of has no need to be left. And a group that changes every day must not push out the
         // addresses by which others still look for us.
         if s.direct && (days == PARTED_DAYS || s.addresses.old.len() < MAX_OLD) {
@@ -1016,6 +1019,23 @@ mod tests {
         let old = after([1, 1, 1]);
         assert!(old.starts_with(&[70, 72]) && old.len() == 2 + MAX_OLD, "{old:?}");
         assert!(after([0, 1, 2]).starts_with(&[71, 72]), "the first one is over");
+    }
+
+    #[test]
+    fn what_is_over_does_not_take_the_place_of_what_is_not() {
+        let (_dir, a, _b) = friends("over");
+        let mut s = a.settings().unwrap();
+        let pass = || Zeroizing::new([1; 48]);
+        let at = |n| Mailbox { at: [n; 32], pass: pass() };
+        let old = |n, days| Former { mailbox: at(n), until: today() + days, named: vec![] };
+        (s.mailbox, s.former) = (Some(at(3)), vec![old(1, 0), old(2, 9)]);
+        super::change(&mut s, Some(at(4)), true);
+        assert_eq!(s.former.iter().map(|old| old.mailbox.at[0]).collect::<Vec<_>>(), [2, 3]);
+        // Somebody known only from a group is gone: there is room again, and we move.
+        s.addresses.old = vec![(70, today()), (71, today() + 9), (72, today() + 9)];
+        let main = s.addresses.main;
+        part(&mut s, &[Contact { hidden: true, ..contact(&a) }]);
+        assert_eq!(s.addresses.old.iter().map(|(at, _)| *at).collect::<Vec<_>>(), [71, 72, main]);
     }
 
     /// The removed one keeps a ticket to the mailbox but no place in it, and former addresses soon fall silent.

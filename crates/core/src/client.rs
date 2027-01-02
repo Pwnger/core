@@ -1195,6 +1195,15 @@ impl Client {
                     t.del(&key)?;
                 }
             }
+            // Files of groups: nobody else would bring them, and they would be looked for without end.
+            for (_, d) in t.scan::<Download>(&m::downloads())? {
+                if d.contact == id && t.has(&m::message(d.chat, d.message))? {
+                    attachments::forget(t, d.blob)?;
+                    let failed = |msg: &mut Message| msg.status = MessageStatus::Failed;
+                    outbox::set_status(t, d.chat, d.message, failed)?;
+                    after.events.push(Event::Messages(d.chat));
+                }
+            }
             t.del(&m::contact(id))?;
             parted.push(c);
             after.erased.push(id);
@@ -1351,14 +1360,9 @@ impl Client {
         let least = limit.max(OVERTAKEN + 1);
         // Their times are from the same moment: one that vanishes in between must not look like one that stays.
         let mut all = self.db.view(|v| {
-            let fading: HashMap<u64, Fading> = v
-                .scan::<Fading>(&m::fading_in(chat))?
-                .into_iter()
-                .map(|(key, f)| (m::seq_of(&key), f))
-                .collect();
             // The term could have run out while the program was asleep. A short page would say that there is nothing before it.
             Ok::<_, ClientError>(v.latest(&m::messages(chat), least, |mut msg: Message| {
-                msg.fading = fading.get(&msg.seq).copied();
+                msg.fading = v.get(&m::fading(chat, msg.seq))?;
                 Ok((!msg.fading.is_some_and(|f| f.over(&msg, now))).then_some(msg))
             })?)
         })?;

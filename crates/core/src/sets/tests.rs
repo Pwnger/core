@@ -95,6 +95,12 @@ fn a_sticker_from_a_letter_becomes_ones_own() {
     b.db.write(|t| t.del(&m::piece(record.blob, 0))).unwrap();
     assert!(!b.has_sticker(1, seqs[1]).unwrap() && b.add_sticker(1, seqs[1]).unwrap() == second);
     assert!(b.has_sticker(1, seqs[1]).unwrap() && b.my_stickers().unwrap().len() == 2);
+    // Nothing of it stays, even when it does not say any more how long it was.
+    let record: Record = b.db.get(&m::my(second)).unwrap().unwrap();
+    b.db.write(|t| t.put(&m::blob(record.blob), &())).unwrap();
+    assert!(!b.has_sticker(1, seqs[1]).unwrap() && b.add_sticker(1, seqs[1]).unwrap() == second);
+    assert!(b.has_sticker(1, seqs[1]).unwrap() && b.my_stickers().unwrap().len() == 2);
+    assert!(b.db.keys(&m::pieces(record.blob)).unwrap().is_empty());
     // It is a copy: the letter may go.
     b.remove_message(1, seqs[0]).unwrap();
     assert_eq!(b.my_sticker(first).unwrap().next(8).unwrap().rgba[..4], [200, 0, 0, 255]);

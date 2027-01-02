@@ -33,7 +33,7 @@ def shape(text):
 
 
 failed, pairs = False, 0
-ALONE = {"CONTRIBUTING.md", "SECURITY.md"}  # for those who write code
+ALONE = {"CONTRIBUTING.md", "SECURITY.md", "LICENSE-APP-STORE.md"}  # for those who write code, and a licence
 OTHER = re.compile(r"(PRIVACY|TERMS)\.(?!ru\.)[\w-]+\.md$")  # further languages: tools/words.py
 files = [f for f in [*sorted(ROOT.glob("*.md")), *sorted((ROOT / "docs").rglob("*.md"))] if f.name not in ALONE and not (f.parent == ROOT and OTHER.match(f.name))]
 for en in files:

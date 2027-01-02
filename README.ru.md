@@ -95,4 +95,4 @@ cargo test --workspace
 
 ## Лицензия
 
-[GNU AGPL 3.0](LICENSE). В `vendor/` лежат крейты проекта Tor с правками из `patches/`, они под MIT или Apache 2.0. Страны узлов Tor берутся из базы [IPFire Location](https://www.ipfire.org/location), CC BY-SA 4.0.
+[GNU AGPL 3.0](LICENSE) с [дополнительным разрешением](LICENSE-APP-STORE.md), по которому издатель выпускает программу в App Store. В `vendor/` лежат крейты проекта Tor с правками из `patches/`, они под MIT или Apache 2.0. Страны узлов Tor берутся из базы [IPFire Location](https://www.ipfire.org/location), CC BY-SA 4.0.

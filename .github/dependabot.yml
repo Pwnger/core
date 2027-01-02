@@ -1,9 +1,10 @@
+# A week is usually enough for a stolen release to be noticed. Updates that close a known hole do not wait for it.
 version: 2
 updates:
   - package-ecosystem: cargo
     directory: /
     schedule: {interval: weekly}
-    cooldown: {default-days: 3}
+    cooldown: {default-days: 7}
     # They move together with vendor/: .github/workflows/update.yml
     ignore:
       - dependency-name: 'arti*'
@@ -15,16 +16,16 @@ updates:
     schedule: {interval: weekly}
     # Otherwise it also rewrites the manifests in vendor/, on which fuzz/ depends by path.
     versioning-strategy: lockfile-only
-    cooldown: {default-days: 3}
+    cooldown: {default-days: 7}
     groups:
       fuzz: {patterns: ['*']}
   - package-ecosystem: rust-toolchain
     directory: /
     schedule: {interval: weekly}
+    cooldown: {default-days: 7}
   - package-ecosystem: github-actions
     directory: /
     schedule: {interval: weekly}
-    # Some of them run beside the keys of a signature: a week is enough for a stolen one to be noticed.
     cooldown: {default-days: 7}
     groups:
       actions: {patterns: ['*']}

@@ -95,4 +95,4 @@ Report a vulnerability in private: [SECURITY.md](SECURITY.md).
 
 ## Licence
 
-[GNU AGPL 3.0](LICENSE). `vendor/` holds crates of the Tor Project with the changes from `patches/`, under MIT or Apache 2.0. Countries of Tor relays come from the [IPFire Location](https://www.ipfire.org/location) database, CC BY-SA 4.0.
+[GNU AGPL 3.0](LICENSE) with an [additional permission](LICENSE-APP-STORE.md) for the publisher to distribute the program in the App Store. `vendor/` holds crates of the Tor Project with the changes from `patches/`, under MIT or Apache 2.0. Countries of Tor relays come from the [IPFire Location](https://www.ipfire.org/location) database, CC BY-SA 4.0.

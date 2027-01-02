@@ -1076,9 +1076,15 @@ pub(crate) fn before(
     id: &[u8; 16],
 ) -> Result<Option<(u32, (Fingerprint, String))>> {
     let (Some(peer), Some(g)) = (c.peer, find(t, group)?) else { return Ok(None) };
-    let who = m::who(g.id, Some(&t.name(&peer[..])?));
+    let Some(who) = place(t, c, group)? else { return Ok(None) };
     let here = t.has(&m::seen(&who, &t.name(id)?))?;
     Ok(here.then(|| (g.id, (peer, String::new()))))
+}
+
+/// Where the marks of their letters to this group lie, if we know it.
+pub(crate) fn place(t: &Tx<'_>, c: &Contact, group: &GroupId) -> Result<Option<Vec<u8>>> {
+    let (Some(peer), Some(g)) = (c.peer, find(t, group)?) else { return Ok(None) };
+    Ok(Some(m::who(g.id, Some(&t.name(&peer[..])?))))
 }
 
 /// They write without knowing that they were removed or that the group is gone: the earlier letter about it could have
@@ -1921,8 +1927,9 @@ fn retire(
         let over = expired(c) || spare(contacts, c) && waited;
         let wanted = c.peer.is_some_and(|p| needed.contains(&p)) && late && !over;
         let news = outbox::of(client, t, c.id)?.iter().any(|(_, i)| kind(i) == Some(AFFAIR));
-        // A file of a group that we have left: nobody else would bring it.
-        let file = coming.iter().any(|(_, d)| d.contact == c.id && !d.held);
+        // A file of a group that we have left: nobody else would bring it. One that is put off, as long as they keep it.
+        let kept = |d: &Download| now_ms().saturating_sub(d.created_ms) <= GIVE_UP_MS;
+        let file = coming.iter().any(|(_, d)| d.contact == c.id && d.chat != c.id && kept(d));
         if !wanted && !news && !file && (settled || !active && !c.restored) {
             idle.push(c.id);
         }

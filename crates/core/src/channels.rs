@@ -501,13 +501,11 @@ async fn visit(client: &Client, c: Channel) {
     client.come_back(id, if often { OPEN } else { QUIET });
 }
 
-/// The latest post we know of. A new reader may have only one that was pinned, when the connection broke after it.
+/// The latest post we know of. One that was pinned may be ahead of the others, when the connection broke after it.
 fn latest(db: &Db, c: &Channel) -> Result<u32> {
-    if c.last != 0 {
-        return Ok(c.last);
-    }
-    let number = |key: &Vec<u8>| key.last_chunk().map_or(0, |b| u32::from_be_bytes(*b));
-    Ok(db.keys(&m::echoes(c.id))?.iter().map(number).max().unwrap_or(0))
+    let keys = db.keys(&m::echoes(c.id))?;
+    let ahead = keys.last().and_then(|key| key.last_chunk()).map_or(0, |b| u32::from_be_bytes(*b));
+    Ok(c.last.max(ahead))
 }
 
 /// Takes everything new. Each batch is saved together with the number of the last record.
@@ -564,6 +562,7 @@ async fn read(client: &Client, c: Channel) -> Result<()> {
             }
             Ok::<_, ClientError>(t.put(&m::channel(c.id), &c)?)
         })?;
+        come(client, c.id);
     }
     let numbers: Vec<u32> = (first..=head.last).collect();
     for batch in numbers.chunks(BATCH) {
@@ -602,13 +601,18 @@ fn accept(client: &Client, id: u32, posts: Option<Vec<(Post, Digest)>>) -> Resul
         t.put(&m::channel(id), &c)?;
         Ok::<_, ClientError>(!c.broken)
     })?;
+    come(client, id);
+    Ok(goes_on)
+}
+
+/// Some posts have been saved.
+fn come(client: &Client, id: u32) {
     // Chunks of a new file could already have come through people nearby.
     client.live().recheck = true;
     // The post may have brought a file, and transfers sleep until there is one.
     client.wake.notify_waiters();
     client.emit(Event::Contacts);
     client.emit(Event::Messages(id));
-    Ok(goes_on)
 }
 
 /// Puts a record into the chat. `false` means there is nothing to show.

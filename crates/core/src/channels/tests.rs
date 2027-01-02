@@ -57,7 +57,9 @@ fn a_pinned_post_that_came_before_the_others_is_not_shown_again() {
     assert_eq!((come(), come()), (true, false));
     assert_eq!(texts(&all[1], there), ["раз"]);
     let reader = load(&all[1], there);
-    assert_eq!((reader.last, latest(&all[1].db, &reader).unwrap()), (0, post.number));
+    let known = |last| latest(&all[1].db, &Channel { last, ..load(&all[1], there) }).unwrap();
+    // Nor is it forgotten when some of the others have come.
+    assert_eq!((reader.last, known(0), known(1), known(9)), (0, post.number, post.number, 9));
     // In its turn comes another one: the owner has gone back to a copy and written anew.
     let ahead = |hash: Digest| {
         let key = m::echo(there, post.number);

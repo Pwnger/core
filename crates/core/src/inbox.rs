@@ -233,7 +233,11 @@ fn take(
                     who = m::who(chat, Some(&t.name(&from.0[..])?));
                     (chat, Some(from), *body)
                 }
-                None => (c.id, None, Wire::Unknown),
+                None => {
+                    // Another copy may come when we are in the group again, and it must not pass for a new letter.
+                    who = groups::place(t, c, &group)?.unwrap_or(who);
+                    (c.id, None, Wire::Unknown)
+                }
             }
         }
         body => (c.id, None, body),

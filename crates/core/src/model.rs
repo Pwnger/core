@@ -116,6 +116,7 @@ keys! {
     partials_all() = b'p';
     blobs() = b'b';
     blob(id: u64) = b'b';
+    pieces(id: u64) = b'a';
     piece(id: u64, index: u16) = b'a';
     uploads() = b'u';
     upload(id: u64) = b'u';

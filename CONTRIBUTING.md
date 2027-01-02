@@ -1,6 +1,6 @@
 # Contributing
 
-Open an issue before a large change. Small fixes can go straight into a pull request.
+A change is taken only after the publisher has agreed to it: open an issue and wait for the answer before you write the code. This goes for small fixes too.
 
 Checked for every pull request:
 
@@ -20,4 +20,4 @@ Run it yourself before a large change: `python3 tools/coverage.py` wants 90 % of
 - Primitives come from reviewed libraries only.
 - A change of the protocol changes the [specification](docs/specification.md) and the test vectors in the same pull request.
 
-Contributions are accepted under the [AGPL-3.0](LICENSE).
+Whoever sends a change gives it under the [AGPL-3.0](LICENSE) and gives the publisher the same [additional permission](LICENSE-APP-STORE.md) for it. Without that the change could not go into the App Store.

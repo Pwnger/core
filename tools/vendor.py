@@ -2,7 +2,8 @@
 
     python3 tools/vendor.py            compare (code 1 if it differs)
     python3 tools/vendor.py 0.50.0     take this version and apply the changes
-    python3 tools/vendor.py newest     the same with the newest one, if we do not have it yet
+    python3 tools/vendor.py newest     the same with the newest one, if we do not have it yet. It has to be a week old: a stolen
+                                       release is usually noticed by then. That is not waited for when ours has a known hole
 
 arti-filter: `arti` 0.49 no longer asks our choice of relays. Without the change the entry nodes would be new at
 every start, and excluded countries would exclude nothing. msgr-net does not build without it.
@@ -19,6 +20,7 @@ points; a new list of relays could go unnoticed for an hour; descriptions of rel
 upload began a series of its own; after an upload of a part the service looked as if the rest had never been uploaded; a
 late failure took the place of a later success; every change in the directory put off an upload that was already due;
 while one shared random value was missing, a service that everybody could reach looked unreachable."""
+import datetime
 import filecmp
 import hashlib
 import io
@@ -72,6 +74,16 @@ def release(name, place):
     return version
 
 
+def holes(version):
+    """Whether any of the crates of the Tor Project that we take has a known vulnerability."""
+    taken = tomllib.loads((ROOT / "Cargo.lock").read_text())["package"]
+    names = [p["name"] for p in taken if p["version"] == version and p["name"].startswith(("arti-", "tor-"))]
+    asked = {"queries": [{"package": {"ecosystem": "crates.io", "name": name}, "version": version} for name in names]}
+    request = urllib.request.Request("https://api.osv.dev/v1/querybatch", json.dumps(asked).encode(), {"User-Agent": "deps-check/1.0"})
+    with urllib.request.urlopen(request, timeout=60) as reply:
+        return any(found.get("vulns") for found in json.load(reply)["results"])
+
+
 def locks():
     for manifest in ("Cargo.toml", "fuzz/Cargo.toml"):
         subprocess.run(["cargo", "metadata", "--format-version", "1", "--manifest-path", ROOT / manifest], check=True, stdout=subprocess.DEVNULL)
@@ -80,9 +92,13 @@ def locks():
 wanted = "".join(sys.argv[1:2])
 needs = ROOT / "crates/net/Cargo.toml"
 if wanted == "newest":
-    good = [r["vers"] for r in releases_of("arti-client") if not r["yanked"] and "-" not in r["vers"]]
-    wanted = max(good, key=lambda v: [int(n) for n in v.split(".")])
-    if f'arti-client = {{ version = "{wanted}"' in needs.read_text():
+    have = re.search(r'(?m)^arti-client = \{ version = "([\d.]+)"', needs.read_text())[1]
+    wait = datetime.timedelta(days=0 if holes(have) else 7)
+    last = (datetime.datetime.now(datetime.timezone.utc) - wait).isoformat()
+    good = [r["vers"] for r in releases_of("arti-client") if not r["yanked"] and "-" not in r["vers"] and r.get("pubtime", "") <= last]
+    # Ours may be younger than a week: then there is nothing to go back to.
+    wanted = max([have, *good], key=lambda v: [int(n) for n in v.split(".")])
+    if wanted == have:
         # The run that took it may have been cut short.
         sys.exit(locks())
 if not wanted and (extra := {p.name for p in (ROOT / "vendor").iterdir()} ^ set(CRATES)):
